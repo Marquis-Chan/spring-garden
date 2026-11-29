@@ -98,7 +98,7 @@ test('切夜时先收动作，睡稳后点动物再出现睡眠符号，回到�
  const events=[],state=createBamboo(e=>events.push(e));
  state.tap('panda-left');play(state,.65);state.tap('panda-bamboo');play(state,.05,true);
  state.tap('panda-left');assert.ok(!events.some(e=>e.type==='panda-sleep'));
- const t=state.time;state.step(.05,false,true);assert.equal(t,state.time);
+ const t=state.time;state.step(.05,false,true);assert.ok(state.time>t);
  play(state,9.4,true);
  for(const k of bambooKinds.slice(0,3))state.tap(k);
  assert.ok(state.bears.every(b=>b.sleep>.94));

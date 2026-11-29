@@ -17,6 +17,7 @@ const pulse=t=>t<=0||t>=1?0:Math.sin(Math.PI*t);
 
 export function createCroc(emit=()=>{}){
  let time=0,age=0,rest=0,waveId=-1,waveAt=-20,calledAt=-20;
+ let manualReturn=false;
  const croc={x:0,y:0,z:0,yaw:0,phase:'bask',u:0,stride:0,motion:0,gape:0,lift:0,bob:0,time:0};
  function place(u,dt){
   const distance=(u-croc.u)*length;
@@ -31,8 +32,8 @@ export function createCroc(emit=()=>{}){
   calledAt=time;emit({type:'croc-call',x:croc.x,z:croc.z});
  }
  function tap(){
-  if(croc.phase==='bask'){phase('gape');call();}
-  else if(croc.phase==='float'){phase('turn-back');call();}
+  if(croc.phase==='bask')phase('gape');
+  else if(croc.phase==='float'){manualReturn=true;phase('turn-back');}
  }
  function step(dt,active=true,waves=[]){
   if(!active||dt<=0)return;
@@ -49,6 +50,7 @@ export function createCroc(emit=()=>{}){
   croc.bob=pulse((time-waveAt)/1.12);
   if(croc.phase==='gape'){
    croc.gape=ease(age/.42)*(1-ease((age-1.01)/.42));
+   if(age-dt<.16&&age>=.16)call();
    croc.lift=ease(age/.35)*(1-ease((age-1.08)/.45));
    if(age>=1.55)phase('enter-water');
   }else if(croc.phase==='enter-water'){
@@ -58,9 +60,11 @@ export function createCroc(emit=()=>{}){
    if(age>=2.78)phase('float');
   }else if(croc.phase==='float'){
    croc.lift=.92*croc.bob;
-   if(rest>23&&time-waveAt>2)phase('turn-back');
+   if(rest>23&&time-waveAt>2){manualReturn=false;phase('turn-back');}
   }else if(croc.phase==='turn-back'){
    croc.lift=.86*pulse(age/.82);
+   croc.gape=.44*pulse(age/.53);
+   if(age-dt<.15&&age>=.15&&manualReturn)call();
    if(age>.82)phase('climb');
   }else if(croc.phase==='climb'){
    place(mix(shallows,1,ease(age/3.03)),dt);

@@ -63,5 +63,5 @@ test('点夜晚的洞出睡眠反馈，白天先探头、再走进落叶闻甲�
  play(s,.15,true);s.tap('hedgehog-den');assert.notEqual(events.at(-1),'hedgehog-den-sleep');
  play(s,4.5,true);v.tick(s);assert.equal(events.at(-1),'hedgehog-den-sleep');assert.equal(beetle.visible,true,'回窝后下次仍能再找到甲虫');
  assert.equal(b.action,'den');assert.equal(b.visible,false);assert.ok(!s.canTap('hedgehog'));
- const before=s.ground.time;s.step(dt,false,true);assert.equal(s.ground.time,before);
+ s.step(dt,false,true);assert.equal(b.action,'den');
 });

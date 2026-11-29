@@ -139,8 +139,6 @@ export function createSavanna(emit = () => {}) {
     const aligned = distance(elephant, points.elephant) < .013 && Math.abs(angleDelta(elephant.yaw, 0)) < .012;
     watering = { index: flowerChoice, at: aligned ? time : null, scooped: false, sprayedAt: null, hit: false };
     hoofHeardAt = sniffAt = -Infinity;
-    elephantCallAt = time;
-    emit({ type: 'elephant-call' });
   }
 
   function stepElephant(dt, active) {
@@ -187,6 +185,9 @@ export function createSavanna(emit = () => {}) {
       }
       if (action.sprayedAt === null && age >= sprayTime) {
         action.sprayedAt = time;
+        elephantCallAt = time;
+        elephant.call = .01;
+        emit({ type: 'elephant-call' });
         emit({ type: 'spray', index: action.index, ...target });
       }
       if (action.sprayedAt !== null) {

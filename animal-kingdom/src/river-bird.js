@@ -7,7 +7,7 @@ const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function createRiverBird(emit) {
   const bird={x:0,y:0,z:0,yaw:0,site:'rhino',to:null,time:0,flight:0,flap:0,look:0,sleep:0};
   let from=null, elapsed=0, duration=1, rest=16, ready=false, night=false, hippoFree=true;
-  let anchors=null;
+  let anchors=null,sleepTap=false;
   function launch(to,reason) {
     from={x:bird.x,y:bird.y,z:bird.z,yaw:bird.yaw};
     bird.to=to;
@@ -22,13 +22,15 @@ export function createRiverBird(emit) {
     return next==='hippo'&&!hippoFree?'branch':next;
   }
   function tap() {
-    if(!ready || bird.to)return;
-    if(night)emit({type:'sleep',animal:'river-bird'});
-    else launch(nextSite(),'tap');
+    if(!ready)return;
+    if(night){
+      if(bird.sleep>.55)emit({type:'sleep',animal:'river-bird'});else sleepTap=true;
+    }else if(!bird.to)launch(nextSite(),'tap');
   }
   function step(dt,active,dark,available,perches) {
     anchors=perches;
     night=dark;
+    if(!active||!night)sleepTap=false;
     hippoFree=available;
     bird.time+=dt;
     const p=anchors[bird.site];
@@ -36,6 +38,7 @@ export function createRiverBird(emit) {
       bird.x=p.x;bird.y=p.y;bird.z=p.z;
       bird.yaw=p.yaw;ready=true;
       bird.sleep=sleepStep(bird.sleep,night&&bird.site==='branch',dt);
+      if(sleepTap&&bird.sleep>.55){sleepTap=false;emit({type:'sleep',animal:'river-bird'});}
       if(active&&!night)rest-=dt*idleClockRate;
     }
     if((night && (bird.to??bird.site)!=='branch') ||

@@ -113,13 +113,15 @@ export function makePanda(parent,index){
  function pose(b,play,time){
   const s=b.index===1?-1:1;
   // 小个子平时前趴，把两掌放在脸颊下；较大的幼崽喜欢挺着圆肚子坐。
-  const restingLow=index===2?(1-b.walk)*(1-b.tuck)*(1-b.reach)*(1-b.attention):0;
+  const lounging=index===2?(1-b.walk)*(1-b.tuck)*(1-b.reach)*(1-b.attention):0;
+  const restingLow=Math.max(lounging,b.sleep*.97);
   root.position.set(b.x,0,b.z);root.rotation.y=b.yaw;root.scale.setScalar(b.size);
   tumble.rotation.x=b.roll;
+  tumble.rotation.z=(index===2?-.33:.29)*b.sleep;
   body.rotation.x=.055+.69*b.walk+.16*b.tuck+.82*restingLow+.055*b.sleep+.015*Math.sin(time*1.35+index);
   body.rotation.z=.036*b.walk*b.stride;
   head.position.set(0,.48-.098*b.tuck-.05*b.sleep,.075+.075*b.walk+.058*b.tuck);
-  head.rotation.set(.012+.18*b.tuck-.56*b.walk-.73*restingLow+.18*b.sleep-.115*b.attention-.13*b.voice+.044*b.nibble,
+  head.rotation.set(.012+.18*b.tuck-.56*b.walk-.73*restingLow+.31*b.sleep-.115*b.attention-.13*b.voice+.044*b.nibble,
    b.look,.032*Math.sin(time*.72+index)+.069*b.ear*s);
   chin.position.y=-.157-.057*b.voice-.030*b.nibble;
   mouth.visible=b.voice>.045;mouth.scale.y=.034*b.voice;
@@ -149,6 +151,8 @@ export function makePanda(parent,index){
     if(side===-s)goal.lerp(loc.set(side*.170,.205,.588),b.reach);
     else goal.lerp(loc.set(side*.27,.08,.39),b.reach*.72);
    }
+   // 合眼后前掌收进胸下，腹部和下巴自然降到坡面。
+   goal.lerp(loc.set(side*.29,.055,.348),b.sleep);
    arm.solve(goal);
   }
   root.position.y+=.008-clearance();

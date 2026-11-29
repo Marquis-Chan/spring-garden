@@ -77,7 +77,8 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
   let bearAction = null;
   const bearRoutine = { index: 0, next: .92 };
   const tigerRoutine = { index: 0, next: 2.03 };
-  let pendingFruit = null;
+  const pendingFruit=[];
+  let leafWanted=false;
   let sharedDropAt = -Infinity;
   let sharedReadyAt = Infinity;
   let sharedDuel = null;
@@ -134,10 +135,11 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
   }
 
   function tapBear() {
+    if(leaf.phase==='spent'){leafWanted=true;return;}
     if (bearAction || sharedDuel) return;
     const approach=distance(bear,points.leaf)>.68;
     const wellAimed=!approach && Math.abs(turn(bear.yaw,bearing(bear,points.leaf)))<1.03;
-    bearAction = { kind: 'leaf', at: wellAimed ? time : null, approach, prop: leaf.phase === 'branch' ? leaf : null };
+    bearAction = { kind: 'leaf', at: wellAimed ? time : null, approach, prop: leaf };
     if (wellAimed) emit({ type: 'bear-rise', ...position(bear) });
   }
 
@@ -260,7 +262,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       falling[id] = null;
       emit({ type: 'fruit-land', id, ...to });
       // 以落地当帧的距离决定。远果留在地面，稍后路过也不自动补播追果。
-      if (pendingFruit === null && distance(bear, fruit) < bearRange) pendingFruit = fruit;
+      if (distance(bear, fruit) < bearRange) pendingFruit.push(fruit);
     }
   }
 
@@ -274,8 +276,8 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
   }
 
   function fetchFruit() {
-    const fruit = pendingFruit;
-    pendingFruit = null;
+    // 连续掉下的果子分别留在落点。上一颗吃完再查仍在地面且够近的果子。
+    const fruit = pendingFruit.shift();
     if (!fruit || fruit.phase !== 'ground') return;
     const gap = distance(bear, fruit);
     if (gap >= bearRange) return;
@@ -316,6 +318,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
   function stepBear(dt,active) {
     if (leaf.phase === 'spent' && time >= leafRegrow) leaf.phase = 'branch';
     bear.stand = bear.reach = bear.chew = bear.hold = bear.bring = bear.gait = 0;
+    if(leafWanted&&leaf.phase==='branch'&&!bearAction){leafWanted=false;tapBear();}
     if (!bearAction) fetchFruit();
     if (!bearAction) {
       if (active) forestPatrol(bear,bearRoutine,bearHabit,dt,.50,15,2.68);

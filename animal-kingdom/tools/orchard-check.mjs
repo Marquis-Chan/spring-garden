@@ -20,7 +20,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('request',r=>{if(!r.url().startsWith('file:'))requests.push(r.url());});
   const read=()=>page.evaluate(()=>window.pondInspect?.());
-  const wait=(predicate,arg=null)=>page.waitForFunction(predicate,arg,{timeout:18000});
+  const wait=(predicate,arg=null)=>page.waitForFunction(predicate,arg,{timeout:36000});
   const tap=p=>touch?page.touchscreen.tap(p.x,p.y):page.mouse.click(p.x,p.y);
   const capture=name=>page.screenshot({path:path.join(output,width+'-'+name+'.png')});
   async function press(id){

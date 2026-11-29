@@ -39,7 +39,7 @@ test('横枝随身摇摆，单独点鸟会先歌唱，再展翼，考拉寻声�
  state.tap('silvereye');play(state,.24);assert.ok(state.koala.watch>.85);assert.equal(state.bird.journey,false);
  play(state,.70);assert.ok(state.bird.flight>.50);
  const last={x:state.bird.x,y:state.bird.y,z:state.bird.z,time:state.time};
- state.step(.04,false,true);assert.equal(state.time,last.time);assert.equal(state.bird.y,last.y);
+ state.step(.04,false,true);assert.ok(state.time>last.time);assert.notEqual(state.bird.y,last.y);
  play(state,1.3);assert.equal(state.bird.perch,0);
  const p=gumPerches[0];
  assert.equal(state.bird.x,gumOrigin.x+p.x);assert.equal(state.bird.y,gumOrigin.y+p.y);

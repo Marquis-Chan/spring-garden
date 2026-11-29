@@ -1,10 +1,12 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
 import {createCorgiWalk} from './corgi-walk.js';
+import {createCatToy,catToyRest} from './cat-toy.js';
 
 export const orchardPoints = {
   floor: .38,
   apples: [{ x: 3.35, y: 1.78, z: 5.43 }, { x: 4.13, y: 2.20, z: 5.40 }, { x: 4.83, y: 1.89, z: 5.48 }],
   basket: { x: 5.53, y: .38, z: 6.68 },
+  catToy: catToyRest,
   dog: { x: 4.54, y: .38, z: 7.22 },
   cat: { x: 2.57, y: .38, z: 6.56 },
   butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 2.20, y: .86, z: 7.95 }, { x: 3.57, y: .75, z: 8.35 }],
@@ -41,6 +43,7 @@ export function createOrchard(emit = () => {}) {
   const dog = { ...points.dog, yaw: -.15, time: 0, stride: 0, gait: 0, sniff: 0, bark: 0, sleep: 0 };
   const advanceDogFeet=createCorgiWalk(dog);
   const cat = { ...points.cat, yaw: -.09, time: 0, stride: 0, gait: 0, stretch: 0, look: 0, lookDown: 0, lookUp: 0, paw: 0, sleep: 0 };
+  const catToy=createCatToy(cat,emit);
   const butterfly = {...insectAt(points.butterfly[0], 0, true),sleep:0};
   const bees = [{ ...insectAt(points.hiveIdle, null, true), hiveIdle: true }, insectAt(points.hive, null, false)];
   const beeMoves = bees.map(() => null);
@@ -50,7 +53,7 @@ export function createOrchard(emit = () => {}) {
   let basketAt = -Infinity;
   let dogCallAt = -Infinity;
   let catCallAt = -Infinity;
-  let sniffAt = -Infinity;
+  let sniffAt = -Infinity, nudgeAt = null;
   let trackedApple = null;
   let catGlance = null;
   let butterflyMove = null;
@@ -85,7 +88,7 @@ export function createOrchard(emit = () => {}) {
 
   function stepApple(apple) {
     const move = appleMoves[apple.id];
-    if (!move) return;
+    if (!move || apple.phase === 'waiting') return;
     const progress = clamp((time - move.at) / move.duration);
     const travel = apple.phase === 'recover' ? ease(progress) : progress;
     apple.x = mix(move.from.x, move.to.x, travel);
@@ -106,8 +109,7 @@ export function createOrchard(emit = () => {}) {
 
     Object.assign(apple, move.to);
     if (apple.phase === 'drop') {
-      const slot = basketSlots[apple.id];
-      moveApple(apple, 'roll', slot, .70 + distance(apple, slot) * .19, move.pursuable && !night);
+      apple.phase = 'waiting';
       emit({ type: 'apple-land', id: apple.id, ...position(apple) });
       return;
     }
@@ -140,12 +142,12 @@ export function createOrchard(emit = () => {}) {
     emit({ type: 'cat-call' });
   }
 
-  function chooseRollingApple() {
+  function chooseWaitingApple() {
     let chosen = null;
     let nearest = 3.3;
     for (const apple of apples) {
       const gap = distance(apple, dog);
-      if (apple.phase === 'roll' && appleMoves[apple.id].pursuable && gap < nearest) {
+      if (apple.phase === 'waiting' && gap < nearest) {
         chosen = apple;
         nearest = gap;
       }
@@ -204,24 +206,51 @@ export function createOrchard(emit = () => {}) {
     let travel = 0;
     dog.bark = night ? 0 : pulse((time - dogCallAt) / .52);
     dog.sniff = night ? 0 : pulse((time - sniffAt) / .90);
-    if (!night && time - sniffAt >= .90) {
-      if (trackedApple && trackedApple.phase !== 'roll' && trackedApple.phase !== 'basket') trackedApple = null;
+    if (!night && dog.sleep < .20 && time - sniffAt >= .90) {
+      if (trackedApple && !['waiting','roll','basket'].includes(trackedApple.phase)) {
+        trackedApple = null;nudgeAt = null;
+      }
       if (!trackedApple) {
-        trackedApple = chooseRollingApple();
+        trackedApple = chooseWaitingApple();
         if (trackedApple) emit({ type: 'dog-chase', id: trackedApple.id, ...position(dog) });
       }
-      if (trackedApple?.phase === 'roll') travel = walkDog(trackedApple, .46, dt);
+      if (trackedApple?.phase === 'waiting') {
+        const apple=trackedApple;
+        // 先从果子外侧靠近，鼻尖对准果子中心后才让它滚向篮口。
+        const facing=bearing(apple,basketSlots[apple.id]);
+        const approach={x:apple.x-.75*Math.sin(facing),z:apple.z-.75*Math.cos(facing)};
+        if(distance(dog,approach)>.045&&nudgeAt===null)travel=walkDog(approach,.032,dt);
+        else {
+          turnDog(apple,dt);
+          if(nudgeAt===null&&Math.abs(angleDelta(dog.yaw,bearing(dog,apple)))<.055)nudgeAt=time;
+          if(nudgeAt!==null){
+            const age=time-nudgeAt;
+            dog.sniff=ease(age/.32)*(1-ease((age-.44)/.34));
+            if(age>=.34){
+              const slot=basketSlots[apple.id];
+              const catSaw=appleMoves[apple.id].catSaw;
+              moveApple(apple,'roll',slot,.62+distance(apple,slot)*.19,true);
+              appleMoves[apple.id].catSaw=catSaw;
+              emit({type:'dog-nudge',id:apple.id,...position(apple)});
+              sniffAt=time-.29;nudgeAt=null;
+            }
+          }
+        }
+      }
       if (trackedApple?.phase === 'basket') {
         if (distance(dog, sniffSpot) < .09) {
-          sniffAt = time;
-          emit({ type: 'dog-sniff', id: trackedApple.id, ...position(dog) });
-          trackedApple = null;
+          turnDog(points.basket,dt);
+          if(Math.abs(angleDelta(dog.yaw,bearing(dog,points.basket)))<.13){
+            sniffAt = time;
+            emit({ type: 'dog-sniff', id: trackedApple.id, ...position(dog) });
+            trackedApple = null;
+          }
         } else {
           travel = walkDog(sniffSpot, .04, dt);
         }
       }
     }
-    if (dog.sniff) turnDog(points.basket, dt);
+    if (dog.sniff && trackedApple?.phase!=='waiting' && trackedApple?.phase!=='roll') turnDog(points.basket, dt);
     const canStroll = daily && !trackedApple && time - sniffAt >= .90 && time - dogCallAt > .62;
     const wandering = stroll(dog, dogRoutine, dogStroll, .66, 1.8, dt, canStroll);
     travel += wandering;
@@ -236,7 +265,7 @@ export function createOrchard(emit = () => {}) {
   }
 
   function nearbyRollingApple() {
-    return apples.find(apple => apple.phase === 'roll' && appleMoves[apple.id]?.pursuable
+    return apples.find(apple => (apple.phase === 'waiting'||apple.phase==='roll') && appleMoves[apple.id]?.pursuable
       && !appleMoves[apple.id].catSaw && distance(cat, apple) < 1.48);
   }
 
@@ -244,8 +273,8 @@ export function createOrchard(emit = () => {}) {
     const age = time - catCallAt;
     cat.stretch = night ? 0 : pulse(age / 1.34);
     cat.paw = night ? 0 : pulse((age - .14) / 1.04);
-    if (night || !daily || (catGlance && time > catGlance.until)) catGlance = null;
-    if (daily && !catGlance && age > 1.34) {
+    if (night || !daily || (catGlance && time > catGlance.until) || catToy.toy.phase==='carry') catGlance = null;
+    if (daily && !catGlance && age > 1.34 && catToy.toy.phase!=='carry') {
       const apple = nearbyRollingApple();
       if (apple) {
         // 眼睛追过身旁的一颗果，猫留在树根外侧，不踏进落果和柯基的路线。
@@ -258,7 +287,7 @@ export function createOrchard(emit = () => {}) {
     const sight = butterflyMove?.manual ? 2.15 : .90;
     const flyingNearby = !night && butterfly.flight > 0 && distance(cat, butterfly) < sight;
     const target = catGlance?.point ?? (flyingNearby ? butterfly : null);
-    const moved = stroll(cat, catRoutine, catStroll, .36, 1.9, dt, daily && !target && age > 1.34);
+    const moved = stroll(cat, catRoutine, catStroll, .36, 1.9, dt, daily && !target && age > 1.34 && catToy.toy.phase!=='carry');
     if (catGlance) {
       const turn = angleDelta(cat.yaw, bearing(cat, catGlance.point));
       if (Math.abs(turn) > .42) cat.yaw += clamp(turn, -dt * 4.6, dt * 4.6);
@@ -272,6 +301,7 @@ export function createOrchard(emit = () => {}) {
     cat.gait = mix(cat.gait, dt ? clamp(moved / (dt * .36)) : 0, Math.min(1, dt * 11));
     if (Math.abs(cat.look) < .001) cat.look = 0;
     cat.sleep = sleepStep(cat.sleep, night, dt);
+    catToy.step(dt);
   }
 
   function flight(insect, to, perch, duration, height, delay = 0, visible = true) {
@@ -370,6 +400,7 @@ export function createOrchard(emit = () => {}) {
     const next = Boolean(value);
     if (next === night) return;
     night = next;
+    if(night)catToy.putDown();
     guideBees(false,true);
     if (!night) {
       dogRoutine.next = dayTime + 1.2;
@@ -378,8 +409,8 @@ export function createOrchard(emit = () => {}) {
       return;
     }
 
-    // 休息只中止追嗅和出巢，已脱枝的水果仍会落地并进篮。
-    trackedApple = null;
+    // 天黑前推出的果子会滚入篮，尚未碰到的果子落在原地，等柯基醒来。
+    trackedApple = null;nudgeAt = null;
     catGlance = null;
     dogCallAt = catCallAt = sniffAt = -Infinity;
     for (const move of appleMoves) if (move) move.pursuable = false;
@@ -416,10 +447,12 @@ export function createOrchard(emit = () => {}) {
   }
 
   return {
-    apples, dog, cat, butterfly, bees,
+    apples, dog, cat, butterfly, bees,toy:catToy.toy,
     get time() { return time; },
     get basketCount() { return apples.filter(apple => apple.phase === 'basket').length; },
     get basketTilt() { return pulse((time - basketAt) / basketActionDuration); },
-    step, setNight, tapApple, tapDog, tapCat, tapButterfly, tapHive, tapBasket
+    step, setNight, tapApple, tapDog, tapCat, tapButterfly, tapHive, tapBasket,
+    tapToy(yaw=0){if(!night&&cat.sleep<.2){catGlance=null;catCallAt=-Infinity;catToy.tap(yaw);}},
+    guideToy:catToy.guide,putToyDown:catToy.putDown
   };
 }

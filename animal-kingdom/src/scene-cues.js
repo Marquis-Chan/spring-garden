@@ -5,7 +5,7 @@ export const sceneCues = {
   pond: [{kind:'duckling',index:0}, {kind:'site'}],
   ice: [{kind:'ice-fish'}, {kind:'ice-cave'}, {kind:'polar-bear'}],
   grove: [{kind:'grass',index:0}, {kind:'wood',index:0}],
-  orchard: [{kind:'rabbit-carrot'}, {kind:'apple',index:0}],
+  orchard: [{kind:'cat-toy'}, {kind:'rabbit-carrot'}, {kind:'apple',index:0}],
   savanna: [{kind:'bough',index:0}, {kind:'elephant'}],
   river: [{kind:'hippo-brush'}, {kind:'hippo'}, {kind:'river-grass',index:0}, {kind:'croc'}],
   asia: [{kind:'shared-fruit'}, {kind:'tiger-tuft'}],

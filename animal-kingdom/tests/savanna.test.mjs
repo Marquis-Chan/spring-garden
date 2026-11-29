@@ -46,7 +46,7 @@ test('大象走开时点下就回应，归位对准水面再取水，实际洒�
   assert.ok(savanna.elephant.x < savannaPoints.elephant.x - .20);
   savanna.tapFlower(1);
   savanna.tapElephant();
-  assert.equal(events.at(-1).type, 'elephant-call');
+  assert.equal(events.at(-1).type, 'flower-select');
   advance(.23, true);
   assert.equal(savanna.elephant.scoop, 0);
   while (savanna.time < 8 && !events.some(({ type }) => type === 'scoop')) advance(.05, true);
@@ -278,7 +278,7 @@ test('夜里斑马休息、鹿只哼叫，已经喷出的水仍然落花', () =>
 test('大象慢慢下探、吸水、举鼻，持鼻角与真实水弧吻合，浇花后缓缓放低',()=>{
  for(const i of [0,1]){
   const events=[],s=createSavanna(e=>events.push({...e,t:s.time})),rig=makeElephant(T);
-  s.tapFlower(i);assert.equal(events.at(-1).type,'elephant-call');
+  s.tapFlower(i);assert.equal(events.at(-1).type,'flower-select');
   let held=0,drinking=0,sprayAt=null;
   for(let f=0;f<150;f++){
    s.step(1/60,true);const e=s.elephant;
@@ -295,6 +295,7 @@ test('大象慢慢下探、吸水、举鼻，持鼻角与真实水弧吻合，�
    }
   }
   assert.ok(drinking>=8&&held>=30);
+  assert.equal(events.find(e=>e.type==='elephant-call').t,sprayAt);
   const scoop=events.find(e=>e.type==='scoop'),land=events.find(e=>e.type==='water-hit');
   assert.ok(scoop.t>=.52&&sprayAt-scoop.t>.68&&land.t-sprayAt>=.42);
   assert.equal(s.elephant.lift,0);

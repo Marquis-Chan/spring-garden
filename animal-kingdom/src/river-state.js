@@ -107,8 +107,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   function tapHippo() {
     if (toothbrush.phase !== 'rest') return;
     if (hippoMotion) return;
-    hippoMotion = { at: Math.abs(turn(hippo.yaw, 0)) < .018 ? time : null, splashed: false };
-    emit({ type: 'hippo-call' });
+    hippoMotion = { at: Math.abs(turn(hippo.yaw, 0)) < .018 ? time : null, called: false, splashed: false };
   }
 
   function tapToothbrush() {
@@ -139,6 +138,8 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     const moved = Math.hypot(x - toothbrush.u, (y - toothbrush.v) * .18);
     toothbrush.u = x;
     toothbrush.v = y;
+    // 移到牙列附近才计刷动。手在外面晃动时不凭空起泡。
+    if(Math.abs(u)>1.33||Math.abs(v)>1.22)return;
     if (moved < .008) return;
     brushMovedAt = time;
     brushTravel += moved;
@@ -226,6 +227,10 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     const age = time - hippoMotion.at;
     hippo.lift = ease(age / .30) * (1 - ease((age - .45) / .35));
     hippo.gape = ease((age - .08) / .23) * (1 - ease((age - .59) / .29));
+    if (!hippoMotion.called && age >= .19) {
+      hippoMotion.called = true;
+      emit({ type: 'hippo-call' });
+    }
     hippo.sink = ease((age - .58) / (hippoContact - .58)) * (1 - ease((age - .90) / .22));
     if (!hippoMotion.splashed && age >= hippoContact) {
       hippoMotion.splashed = true;

@@ -17,7 +17,13 @@ export function createBamboo(emit=()=>{}){
  const bears=homes.map(([x,z,yaw,size],index)=>({index,x,z,yaw,size,homeYaw:yaw,roll:0,tuck:0,walk:0,
   stride:0,sleep:0,attention:0,look:0,reach:0,nibble:0,voice:0,ear:0,greet:0}));
  const play={phase:'idle',age:0,lead:1,bend:0,bite:0,side:1,signal:0,night:false};
- let time=0,meal=0,turn=0,queued=null,nextIdle=13;
+ let time=0,meal=0,turn=0,queued=null,wakeTap=null,nextIdle=13;
+ const sleepTaps=new Set();
+ function setNight(value){
+  const night=Boolean(value);
+  if(night===play.night)return;
+  play.night=night;queued=wakeTap=null;sleepTaps.clear();
+ }
  function start(kind){
   play.age=0;
   if(kind==='panda-mother'){
@@ -36,9 +42,10 @@ export function createBamboo(emit=()=>{}){
   if(play.night){
    const resting=bears[i<3?i:0];
    if(resting.sleep>.52)emit({type:'panda-sleep',animal:bambooKinds[resting.index]});
-   else resting.ear=1;
+   else sleepTaps.add(resting.index);
    return;
   }
+  if(bears[i<3?i:0].sleep>.20){wakeTap=kind;return;}
   if(i<3)bears[i].ear=1;else play.signal=1;
   if(play.phase==='idle')start(kind);else queued=kind;
  }
@@ -47,8 +54,9 @@ export function createBamboo(emit=()=>{}){
   if(!play.night&&queued){const kind=queued;queued=null;start(kind);}
  }
  function step(dt,active=true,night=false){
-  play.night=Boolean(night);
-  if(!active)return;
+  setNight(night);
+  if(!active){wakeTap=null;sleepTaps.clear();}
+  if(!active&&!play.night&&play.phase==='idle'&&bears.every(b=>b.sleep===0))return;
   dt=clamp(dt,0,.065);if(!dt)return;
   time+=dt;const prev=play.age;play.age+=dt;const t=play.age;
   if(play.night)queued=null;
@@ -57,10 +65,15 @@ export function createBamboo(emit=()=>{}){
    b.ear=Math.max(0,b.ear-1.8*dt);
    b.x=homes[i][0];b.z=homes[i][1];b.yaw=homes[i][2];b.roll=b.tuck=b.walk=b.stride=b.reach=b.nibble=b.voice=b.greet=0;
    b.sleep=sleepStep(b.sleep,play.night&&play.phase==='idle',dt);
+   if(b.sleep>.54&&sleepTaps.delete(i))emit({type:'panda-sleep',animal:bambooKinds[i]});
    b.look=.12*Math.sin(time*.59+i*1.8)*(1-b.sleep);b.attention=0;
   }
+  const wakingIndex=bambooKinds.indexOf(wakeTap);
+  if(wakeTap&&bears[wakingIndex<3?wakingIndex:0].sleep<=.20){
+   const kind=wakeTap;wakeTap=null;tap(kind);
+  }
   if(play.phase==='call'){
-   if(play.night&&prev<.45){finish();return;}
+   if(play.night){finish();return;}
    const [mother,older,younger]=bears;
    mother.greet=hold(0,.32,.86,1.46,t);mother.look=-.52*hold(0,.43,2.64,3.30,t);
    mother.attention=mother.greet*.84;
@@ -104,10 +117,10 @@ export function createBamboo(emit=()=>{}){
    }
    bears[0].look=(play.lead===1?-1:1)*(.55*hold(.08,.61,1.31,1.88,t)-.55*hold(1.47,2.0,2.78,3.73,t));
    if(t>6.85)finish();
-  }else if(!play.night&&time>=nextIdle){
+  }else if(active&&!play.night&&time>=nextIdle){
    // 自发活动只给一点小动作，双崽打滚和掰竹保留给宝宝来触发。
    const b=bears[Math.floor(time/17)%3];b.ear=1;nextIdle=time+17;
   }
  }
- return {bears,play,tap,step,get time(){return time;}};
+ return {bears,play,tap,step,setNight,get time(){return time;}};
 }

@@ -30,21 +30,26 @@ test('苹果从枝头落地再滚入篮，柯基接地后才追，在篮边嗅',
   assert.equal(events.some(event => event.type === 'dog-chase'), false);
 
   advance(.55);
-  assert.equal(apple.phase, 'roll');
+  assert.equal(apple.phase, 'waiting');
   assert.ok(apple.y <= .56 && apple.rotation > 0);
   assert.ok(orchard.dog.gait > 0);
   const land = events.findIndex(event => event.type === 'apple-land');
   const chase = events.findIndex(event => event.type === 'dog-chase');
   assert.ok(land >= 0 && land < chase);
 
-  advance(2.5);
+  const landed = position(apple);
+  advance(1);
+  assert.deepEqual(position(apple),landed);
+  assert.equal(apple.phase,'waiting');
+  advance(6);
   assert.equal(apple.phase, 'basket');
   assert.equal(orchard.basketCount, 1);
   assert.ok(distance(apple, orchardPoints.basket) < .3);
   assert.ok(orchard.dog.x > orchardPoints.dog.x);
   const settled = events.findIndex(event => event.type === 'apple-basket');
   const sniff = events.findIndex(event => event.type === 'dog-sniff');
-  assert.ok(chase < settled && settled < sniff);
+  const nudge = events.findIndex(event => event.type === 'dog-nudge');
+  assert.ok(chase < nudge && nudge < settled && settled < sniff);
 });
 
 test('快速重复和交错摘三颗苹果时不重复创建果，柯基不会中途换目标', () => {
@@ -55,7 +60,7 @@ test('快速重复和交错摘三颗苹果时不重复创建果，柯基不会�
   orchard.tapApple(1);
   orchard.tapApple(2);
   orchard.tapApple(1);
-  advance(4);
+  advance(24);
 
   assert.deepEqual(orchard.apples.map(apple => apple.id), [0, 1, 2]);
   assert.equal(orchard.basketCount, 3);
@@ -74,27 +79,27 @@ test('快速重复和交错摘三颗苹果时不重复创建果，柯基不会�
 test('篮子只送回已入篮果，重复倾篮无法吞掉另一颗在途的果', () => {
   const { orchard, events, advance } = setup();
   orchard.tapApple(0);
-  advance(2.1);
+  advance(8);
   assert.equal(orchard.basketCount, 1);
 
   orchard.tapApple(2);
   advance(.57);
-  assert.equal(orchard.apples[2].phase, 'roll');
+  assert.equal(orchard.apples[2].phase, 'waiting');
   orchard.tapBasket();
   orchard.tapBasket();
   advance(.2);
   assert.ok(orchard.basketTilt > 0);
   assert.equal(orchard.apples[0].phase, 'recover');
-  assert.equal(orchard.apples[2].phase, 'roll');
+  assert.equal(orchard.apples[2].phase, 'waiting');
   assert.equal(orchard.basketCount, 0);
 
-  advance(1.4);
+  advance(8);
   assert.equal(orchard.apples[0].phase, 'branch');
   assert.deepEqual(position(orchard.apples[0]), orchardPoints.apples[0]);
   assert.equal(orchard.apples[2].phase, 'basket');
   assert.equal(orchard.basketCount, 1);
   orchard.tapApple(0);
-  advance(2.2);
+  advance(8);
   assert.equal(events.filter(event => event.type === 'apple-basket' && event.id === 0).length, 2);
   assert.equal(orchard.basketCount, 2);
 });
@@ -143,12 +148,12 @@ test('蝴蝶与两只蜜蜂各有花点，飞行结束后可以再次换花或�
   assert.deepEqual(orchard.bees.map(position), [orchardPoints.hiveIdle, orchardPoints.hive]);
 });
 
-test('入夜让正在飞的蜜蜂归巢、猫狗渐睡，苹果继续滚动入篮', () => {
+test('入夜蜜蜂归巢、猫狗渐睡。未推的苹果留在原处，醒来后再推入篮', () => {
   const { orchard, events, advance } = setup();
   orchard.tapApple(0);
   orchard.tapHive();
   advance(.7);
-  assert.equal(orchard.apples[0].phase, 'roll');
+  assert.equal(orchard.apples[0].phase, 'waiting');
   assert.ok(orchard.bees.some(bee => bee.flight > 0));
   orchard.setNight(true);
   const atRest = position(orchard.dog);
@@ -167,7 +172,8 @@ test('入夜让正在飞的蜜蜂归巢、猫狗渐睡，苹果继续滚动入�
   assert.equal(orchard.cat.sleep, 1);
   assert.deepEqual(position(orchard.dog), atRest);
   assert.ok(orchard.bees.every(bee => !bee.visible));
-  assert.equal(orchard.basketCount, 2);
+  assert.equal(orchard.basketCount, 0);
+  assert.equal(orchard.apples.filter(a=>a.phase==='waiting').length,2);
   assert.deepEqual(events.filter(event => event.type === 'sleep').map(event => event.animal), ['cat', 'dog']);
   assert.equal(events.filter(event => event.type === 'bee-flight').length, beeCount);
   assert.equal(events.some(event => event.type === 'dog-call' || event.type === 'cat-call'), false);
@@ -179,10 +185,11 @@ test('入夜让正在飞的蜜蜂归巢、猫狗渐睡，苹果继续滚动入�
   assert.equal(orchard.cat.sleep, 0);
   assert.deepEqual(orchard.bees.map(bee => bee.visible), [true, false]);
   assert.deepEqual(position(orchard.bees[0]), orchardPoints.hiveIdle);
-  assert.equal(events.filter(event => event.type === 'dog-chase').length, chases);
+  assert.equal(events.filter(event => event.type === 'dog-chase').length, chases+1);
   orchard.tapApple(1);
-  advance(1);
-  assert.ok(events.some(event => event.type === 'dog-chase' && event.id === 1));
+  advance(24);
+  assert.equal(orchard.basketCount,3);
+  assert.deepEqual(events.filter(e=>e.type==='dog-nudge').map(e=>e.id).sort(),[0,1,2]);
 });
 
 test('蝴蝶入夜完成在途飞行后停息，夜点只回应休息，天亮可再换花', () => {
@@ -265,7 +272,7 @@ test('猫只看实际滚过身旁的苹果，柯基仍会追并把果留篮', ()
   orchard.tapCat();
   advance(.2, true);
   assert.ok(orchard.cat.stretch > .1);
-  advance(1.6, true);
+  advance(15, true);
   assert.equal(events.filter(({ type }) => type === 'cat-apple-look').length, 1);
   assert.equal(orchard.basketCount, 2);
   assert.ok(events.some(({ id, type }) => id === 0 && type === 'dog-chase'));

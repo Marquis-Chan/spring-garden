@@ -687,6 +687,7 @@ export function makeCat(T) {
   mesh(T, head, 'Cat nose', small, nose, [0, -0.034, 0.219], [0.042, 0.026, 0.033]);
   cord(T, head, 'Mouth crease', [[0, -0.058, 0.236], [0, -0.078, 0.216], [0, -0.085, 0.197]],
     0.0045, nose, 6);
+  const mouth=mesh(T,head,'Meow opening',small,black,[0,-.089,.189],[.049,.016,.044]);
 
   const tailPath = [[0, 0, 0], [0.004, 0.072, -0.135], [0.039, 0.159, -0.261], [0.066, 0.326, -0.323],
     [0.049, 0.420, -0.309], [0.004, 0.440, -0.254], [-0.038, 0.408, -0.218]];
@@ -731,11 +732,14 @@ export function makeCat(T) {
     }
   }
 
-  function pose({ time = 0, stride = 0, gait = 0, stretch = 0, look = 0, lookDown = 0, lookUp = 0, paw = 0, sleep = 0 } = {}) {
+  function pose({ time = 0, stride = 0, gait = 0, stretch = 0, look = 0, lookDown = 0, lookUp = 0, paw = 0, sleep = 0,
+    toyReach=0,toyPawX=0,toyPawY=0,toyPawZ=0,voice=0 } = {}) {
     const rest = s(sleep, 0, 1);
     const reach = stretch * (1 - rest);
     const swat = paw * (1 - rest);
     const gaze = look * (1 - rest);
+    const opening=voice*(1-rest);
+    mouth.visible=opening>.055;mouth.scale.y=.007+.024*opening;mouth.position.y=-.083-.019*opening;
     const gazeDown = lookDown * (1 - rest) * (1 - reach);
     const walk = gait * (1 - rest) * (1 - Math.max(reach, swat));
     const inhale = Math.sin(time * (4.0 - rest * 1.65)) * 0.005;
@@ -758,6 +762,7 @@ export function makeCat(T) {
         sign * (-0.089 - rest * 0.20));
     }
     for (const { sign, front, place } of legs) {
+      const toyLift=front&&sign*toyPawX>0?toyReach*(1-rest):0;
       const lift = front && sign > 0 ? swat : 0;
       const x = sign * (front ? 0.138 : 0.155);
       const z = front ? 0.237 : -0.348;
@@ -772,8 +777,9 @@ export function makeCat(T) {
         (front ? 0.339 : 0.310) - lower + shoulderBob + x * weightShift * 0.038, z - 0.019 + reach * 0.045],
         [x + sign * (lift * 0.049 + rest * 0.037), 0.164 - lower * 0.48 + lift * 0.113 + clearance * 0.044,
           z + (front ? 0.02 : 0.093) + reach * 0.104 + lift * 0.062 + step * 0.072],
-        [x + sign * (lift * 0.053 + rest * 0.035), 0.041 + lift * 0.255 + clearance * 0.086,
-          z + 0.049 + reach * (front ? 0.223 : -0.033) + lift * 0.149 + rest * (front ? 0.088 : 0.038) + step * 0.132],
+        [T.MathUtils.lerp(x + sign*(lift*.053+rest*.035),toyPawX,toyLift),
+          T.MathUtils.lerp(.041+lift*.255+clearance*.086,toyPawY-.018,toyLift),
+          T.MathUtils.lerp(z+.049+reach*(front?.223:-.033)+lift*.149+rest*(front?.088:.038)+step*.132,toyPawZ-.080,toyLift)],
         lift * -0.28 - clearance * 0.21, sign * (0.045 + rest * 0.27));
     }
   }

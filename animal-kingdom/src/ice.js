@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {blink,closedShape,group,mesh,tube} from './savanna-actors.js';
-import {clamp,ease,idleClockRate,mix} from './state.js';
+import {clamp,ease,idleClockRate,mix,sleepStep} from './state.js';
 import {makeSilverFry} from './coast-tidepool.js';
 
 const floor=.48,home={x:42.13,z:19.35};
@@ -30,7 +30,7 @@ function fishRoute(fish){
 
 export function createIce(emit=()=>{}){
  const bear={x:home.x,y:floor,z:home.z,yaw:0,phase:'den',stride:0,gait:0,crouch:.27,
-  sniff:0,shake:0,look:0,progress:0,time:0,reach:0,dip:0,offer:0,bite:0,mealScale:0};
+  sniff:0,shake:0,look:0,progress:0,time:0,reach:0,dip:0,offer:0,bite:0,mealScale:0,sleep:0};
  const fish=swimSpots.map((_,index)=>{
   const swimmer={index,mode:'swim',size:1,clock:0,swallow:0};
   cruise(swimmer,0);
@@ -38,8 +38,26 @@ export function createIce(emit=()=>{}){
  });
  let trip=null,attempt=0,firstInPair=true,splashAge=10;
  let time=0,age=0,lastCall=-Infinity,rest=0,action=null,queued=false;
+ let night=false,sleepRequested=false,wakeRequested=null;
  function enter(phase){bear.phase=phase;age=0;}
+ function requestSleep(){
+  if(bear.sleep>.68)emit({type:'polar-bear-sleep'});else sleepRequested=true;
+ }
+ function setNight(value){
+  if(night===Boolean(value))return;
+  night=Boolean(value);queued=false;sleepRequested=false;wakeRequested=null;
+  if(!night)return;
+  action=null;
+  if(bear.phase==='peek')enter('den');
+  if(trip?.f.mode==='approach'){
+   trip.f.mode='retreat';trip.f.retreat={route:trip.route,progress:trip.progress};
+   trip=null;
+   if(bear.phase==='fishing')enter('outside');
+  }
+ }
  function tapCave(){
+  if(night){requestSleep();return;}
+  if(bear.sleep>.20){wakeRequested=tapCave;return;}
   if(trip&&bear.phase!=='den'){queued=true;return;}
   if(bear.phase==='den'){action=null;enter('peek');emit({type:'den-peek'});}
   else if(bear.phase==='outside'){action=null;enter('turn-home');emit({type:'den-return'});}
@@ -51,16 +69,21 @@ export function createIce(emit=()=>{}){
   return true;
  }
  function tapBear(){
-  if(!call()||trip)return;
+  if(night){requestSleep();return;}
+  if(bear.sleep>.20){wakeRequested=tapBear;return;}
+  if(trip)return;
+  if(!['den','outside'].includes(bear.phase))return;
+  if(!call())return;
   if(bear.phase==='den')tapCave();
   else if(bear.phase==='outside'){enter('outside');action='shake';rest=0;}
  }
  function canFish(index){
   const f=fish[index];
-  return !trip&&f?.mode==='swim'&&f.size>=.85&&['den','peek','leaving','outside'].includes(bear.phase);
+  return !night&&!trip&&f?.mode==='swim'&&f.size>=.85&&['den','peek','leaving','outside'].includes(bear.phase);
  }
  function tapFish(index){
   if(!canFish(index))return;
+  if(bear.sleep>.20){wakeRequested=()=>tapFish(index);return;}
   const f=fish[index];
   if(attempt%2===0)firstInPair=attempt===0||Math.random()<.5;
   const caught=attempt++%2===0?firstInPair:!firstInPair;
@@ -71,7 +94,7 @@ export function createIce(emit=()=>{}){
     new T.Vector3(47.13,waterY,25.78),new T.Vector3(46.68,waterY,26.91),
     new T.Vector3(45.82,waterY,27.27),new T.Vector3(f.x,waterY,f.z)]);
   }
-  f.mode='approach';f.noticedAt=time;action=null;call();
+  f.mode='approach';f.noticedAt=time;action=null;
   if(bear.phase==='den')tapCave();
   emit({type:'fish-noticed',index});
  }
@@ -90,6 +113,12 @@ export function createIce(emit=()=>{}){
  }
  function fishing(dt){
   for(const f of fish){
+   if(f.mode==='retreat'){
+    const back=f.retreat;back.progress=Math.max(0,back.progress-dt*.42);
+    follow(f,back.route,back.progress,dt);
+    if(back.progress===0){f.mode='swim';f.retreat=null;}
+    continue;
+   }
    if(f.mode==='away'){
     f.clock+=dt;if(f.clock<2.5)continue;
     f.mode='swim';f.swallow=0;
@@ -106,6 +135,7 @@ export function createIce(emit=()=>{}){
    if(bear.phase==='outside'){bear.gait=0;enter('fishing');}
    if(trip.progress<.999){if(bear.phase==='fishing')age=0;return;}
    f.mode='ready';age=0;
+   if(!night)call();
   }
   const ramp=(start,end)=>ease(clamp((age-start)/(end-start)));
   bear.reach=ramp(0,.57)*(1-ramp(caught?2.12:1.20,caught?2.58:1.85));
@@ -133,15 +163,21 @@ export function createIce(emit=()=>{}){
   bear.crouch=.27*(1-ease(progress/.42));
  }
  function step(dt,active=false){
-  if(!active)return;
+  if(!active){wakeRequested=null;sleepRequested=false;}
+  if(!active&&!night&&bear.sleep===0)return;
   dt=clamp(dt,0,.05);if(!dt)return;
   time+=dt;age+=dt;bear.time=time;
   splashAge+=dt;
   bear.reach=bear.dip=bear.offer=bear.bite=0;
   bear.sniff=bear.shake=0;bear.look=.09*Math.sin(time*.86);
+  bear.sleep=sleepStep(bear.sleep,night&&bear.phase==='den',dt);
+  if(bear.sleep>.68&&sleepRequested){sleepRequested=false;emit({type:'polar-bear-sleep'});}
+  if(!night&&bear.sleep<=.20&&wakeRequested){
+   const request=wakeRequested;wakeRequested=null;request();
+  }
   switch(bear.phase){
    case 'den':
-    bear.gait=0;bear.crouch=.27;bear.sniff=.10+.07*Math.sin(time*1.4);break;
+    bear.gait=0;bear.crouch=.27+.74*ease(bear.sleep);bear.sniff=(1-bear.sleep)*(.10+.07*Math.sin(time*1.4));break;
    case 'peek':
     bear.sniff=pulse(age/.66);bear.look=-.19*bear.sniff;
     if(age>=.63)enter('leaving');
@@ -152,6 +188,7 @@ export function createIce(emit=()=>{}){
     break;
    case 'outside':
     bear.gait=0;rest+=dt*idleClockRate;
+    if(night&&!trip){enter('turn-home');emit({type:'den-return'});break;}
     if(queued&&!trip){queued=false;tapCave();break;}
     if(action==='shake'){bear.shake=pulse(age/1.28);bear.look=-.38*bear.shake;if(age>1.28)action=null;}
     else if(rest>6.4){bear.sniff=pulse((rest-6.4)/.98);bear.look=-.30*bear.sniff;if(rest>7.38)rest=0;}
@@ -171,7 +208,7 @@ export function createIce(emit=()=>{}){
   }
   fishing(dt);
  }
- return {bear,fish,get time(){return time;},get splashAge(){return splashAge;},step,tapCave,tapBear,tapFish,canFish};
+ return {bear,fish,get time(){return time;},get splashAge(){return splashAge;},step,setNight,tapCave,tapBear,tapFish,canFish};
 }
 
 const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
@@ -216,7 +253,8 @@ function polarBear(root){
   oval(ear,'耳窝',earInside,side*.005,.039,.051,.062,.066,.018);
   const eye=group(T,face,'杏形眼',[side*.220,1.088,1.074]);eye.rotation.y=side*.61;
   oval(eye,'深褐眼',coal,0,0,0,.047,.046,.030);oval(eye,'眼神光',light,-.011,.014,.025,.011,.011,.006);
-  eyes.push(eye);
+  const lid=tube(T,face,'合眼的弧线',[[side*.177,1.088,1.100],[side*.220,1.076,1.107],[side*.254,1.089,1.070]],.006,coal,8);
+  eyes.push({eye,lid});
   tube(T,face,'口角',[[side*.08,.915,1.335],[side*.15,.902,1.246],[side*.187,.916,1.18]],.009,earInside,8);
  }
  oval(face,'宽黑鼻',nose,0,.967,1.341,.128,.077,.073);
@@ -262,13 +300,15 @@ function polarBear(root){
    s.look+.19*shake-.16*s.offer,.085*shake-.09*s.reach);
   neck.rotation.x+=.26*s.offer;
   grip.position.x=-.21*s.mealScale*s.offer;
-  jaw.rotation.x=.58*s.bite;
+  jaw.rotation.x=Math.max(.58*s.bite,.33*(s.voice??0)*(1-s.sleep));
   if(s.offer>0){
    bear.worldToLocal(lips.getWorldPosition(foodAtLips));
    // 靠近鱼鳃处托起，鱼头与嘴接触时前掌自然折回胸前。
    foodAtLips.x-=.27*s.mealScale;
   }
-  for(const eye of eyes)eye.scale.y=blink(s.time+.55,4.7);
+  for(const {eye,lid} of eyes){
+   eye.scale.y=Math.max(.035,blink(s.time+.55,4.7)*(1-s.sleep));eye.visible=s.sleep<.92;lid.visible=!eye.visible;
+  }
   for(const {side,front,skin,paw,pts,rings,segments} of legs){
    const phase=s.stride+(side>0?Math.PI:0)+(front?.42:2.93);
    const scoop=front&&side===-1;
@@ -474,8 +514,8 @@ export function makeIceDiorama(scene){
  bear.pose(createIce().bear);
  return {root,hintNodes:{cave,bear:bear.root,fish:fishing.nodes},setMapMode(on){water.visible=iceLight.visible=!on;},
   bearScreenPoint(v){return bear.focus.getWorldPosition(v);},
-  tick(state,night=0,shade=0){
-   bear.pose(state.bear);printPaws(state.bear);fishing.tick(state);
+  tick(state,night=0,shade=0,voice=0){
+   bear.pose({...state.bear,voice});printPaws(state.bear);fishing.tick(state);
    iceLight.intensity=1.04*(1-night*.80-shade*.12);
    water.material.uniforms.clock.value=state.time;water.material.uniforms.dim.value=night+.16*shade;
   }

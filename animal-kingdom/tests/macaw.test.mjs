@@ -76,10 +76,10 @@ test('两只脚都停在实枝，翼腕连续拍打，飞行避开原栖枝，�
  });
  assert.ok(nearest<.032,'梳羽时喙尖应贴到朝向镜头的右翼');
 });
-test('切夜后飞行仍落到枝上，离开场景期间保持原位',()=>{
+test('切夜后即使离开场景，飞行仍落到枝上并睡稳',()=>{
  const m=createMacaw();m.tap();run(1.7,dt=>m.step(dt,true));m.tap();run(.55,dt=>m.step(dt,true));
- m.setNight(true);const before={...m.bird};run(20,dt=>m.step(dt,false));assert.deepEqual(m.bird,before);
- run(3.8,dt=>m.step(dt,true));assert.equal(m.bird.sleep,1);assert.equal(m.bird.y,macawPerches[1].y);
+ m.setNight(true);run(3.8,dt=>m.step(dt,false));assert.equal(m.bird.sleep,1);
+ assert.equal(m.bird.y,macawPerches[1].y);
 });
 
 test('较低帧率时，巨嘴鸟仍按实录时间接话；切夜会取消尚未播放的答声',()=>{

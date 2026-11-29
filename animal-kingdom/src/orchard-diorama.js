@@ -143,6 +143,23 @@ function gardenDetails(root){
  mesh(root,round,clay('#b2a48a'),2.10,.31,6.35,[.45,.19,.31]);
  mesh(root,round,clay('#c8b69a'),7.12,.36,7.23,[.38,.14,.27]);
 }
+function makeFoxtail(root){
+ const toy=group(root),tail=group(toy);
+ toy.name='猫咪的狗尾巴草';
+ tube(toy,[[.29,-.27,.045],[.15,-.16,.018],[.038,-.052,0],[0,0,0]],.014,greens[3]);
+ const wheat=clay('#bcbc62'),tip=clay('#e0cc81');
+ mesh(tail,round,wheat,0,.034,0,[.049,.151,.044]).rotation.z=-.34;
+ for(let i=0;i<31;i++){
+  const t=i/30,a=i*2.40,r=.045*Math.sin(Math.PI*(.08+.84*t));
+  const spike=mesh(tail,leafBody,i%3?tip:wheat,r*Math.cos(a)-.032*t,.17*t-.066,r*Math.sin(a),[.010,.040,.011]);
+  spike.rotation.set(.42*Math.sin(a),0,.42*Math.cos(a)-.28);
+ }
+ return {root:toy,tick(state,time){
+  toy.position.set(state.x,state.y,state.z);
+  tail.rotation.z=(.32*state.shake+.41*state.contact)*Math.sin(time*18);
+  toy.rotation.y=.14*Math.sin(time*2)*state.shake;
+ }};
+}
 export function makeOrchardDiorama(scene,points){
  const root=group(scene);
  pathStrip(root,[[3.27,3.24],[3.95,3.30],[4.67,3.21],[5.38,3.43]],.34,'#c1a673',.018);
@@ -155,17 +172,18 @@ export function makeOrchardDiorama(scene,points){
  const hive=makeHive(root,points.hive),basket=makeBasket(root,points.basket);
  const apples=points.apples.map((_,i)=>fruit(root,i));
  const carrot=makeRabbitCarrot(root);
+ const foxtail=makeFoxtail(root);
  let hiveAt=-99;
  return {
   root,
-  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root},
+  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root,catToy:foxtail.root},
   react(event,time){if(event.type==='bee-flight')hiveAt=time;},
   tick(model,hover,family){
    carrot.tick(family?.carrot);
+   foxtail.tick(model.toy,model.time);
    for(const [i,a] of model.apples.entries()){
     const f=apples[i];
     f.root.position.set(a.x,a.y,a.z);f.root.rotation.x=a.rotation;
-    f.root.visible=a.phase!=='recover';
     f.material.emissiveIntensity=hover===i&&a.phase==='branch'?.21:0;
     f.material.emissive.set('#fb8752');
    }

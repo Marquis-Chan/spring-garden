@@ -13,14 +13,17 @@ const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export function createMacaw(emit=()=>{}){
  const bird={...macawPerches[0],site:0,action:'rest',flight:0,flap:0,stretch:0,bank:0,
   crouch:0,look:0,bow:0,fan:0,bill:0,preen:0,sleep:0,time:0};
- let night=false,age=0,nextTap=0,idleAt=17,idleFlight=false,trip=null,pendingBanana=false,pendingTap=false;
+ let night=false,age=0,nextTap=0,idleAt=17,idleFlight=false,trip=null,pendingBanana=false,pendingTap=false,sleepTap=false;
  function act(action){bird.action=action;age=0;idleAt=bird.time+20;}
  function fly(to,banana=false){
   trip={from:macawPerches[bird.site],to:macawPerches[to],site:to,banana};
   act('flight');emit({type:'macaw-takeoff',banana,to});
  }
  function tap(){
-  if(night){emit({type:'sleep',animal:'macaw'});return;}
+  if(night){
+   if(bird.sleep>.54)emit({type:'sleep',animal:'macaw'});else sleepTap=true;
+   return;
+  }
   if(bird.action==='flight'){pendingTap=true;return;}
   if(bird.action==='call'&&age<.30)return;
   const choice=nextTap++%3;
@@ -44,11 +47,13 @@ export function createMacaw(emit=()=>{}){
   else if(pendingTap){pendingTap=false;tap();}
  }
  function step(dt,active=true){
-  if(!active)return;
+  if(!active){pendingTap=sleepTap=false;}
+  if(!active&&!night&&bird.sleep===0)return;
   dt=clamp(dt,0,.05);age+=dt;bird.time+=dt;
   bird.flight=bird.flap=bird.bank=bird.stretch=bird.crouch=bird.fan=bird.bill=bird.preen=bird.bow=0;
   bird.look=.14*Math.sin(bird.time*.72)+.035*Math.sin(bird.time*1.6);
   bird.sleep=sleepStep(bird.sleep,night&&bird.action!=='flight',dt);
+  if(sleepTap&&bird.sleep>.54){sleepTap=false;emit({type:'sleep',animal:'macaw'});}
   if(bird.action==='flight'){
    const p=clamp((age-.17)/1.24),hop=pulse(p),travel=ease(p),{from,to,site,banana}=trip;
    // 从树懒脸前略向外绕，向上穿过两条栖枝之间的空隙。
@@ -83,7 +88,7 @@ export function createMacaw(emit=()=>{}){
    const watch=ease(age/.24)*(1-ease((age-1.20)/.48));
    bird.look=-.80*watch;bird.bow=.67*watch;bird.fan=.72*watch;
    if(age>1.76)finish();
-  }else if(bird.time>=idleAt){
+  }else if(active&&bird.time>=idleAt){
    if(idleFlight)fly(1-bird.site);
    else act('preen');
    idleFlight=!idleFlight;
@@ -91,7 +96,7 @@ export function createMacaw(emit=()=>{}){
  }
  function setNight(value){
   if(night===Boolean(value))return;
-  night=Boolean(value);pendingBanana=pendingTap=false;
+  night=Boolean(value);pendingBanana=pendingTap=sleepTap=false;
   if(bird.action!=='flight')act('rest');
  }
  return {bird,tap,onBananaDrop,step,setNight};

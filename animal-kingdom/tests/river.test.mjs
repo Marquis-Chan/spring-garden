@@ -115,8 +115,9 @@ test('点常驻鸭请出第二只，客鸭回到遮蔽后不接收点击', () =>
 test('河马沉回水线后才发一圈波，先到近叶再到远叶', () => {
   const { river, events, advance } = setup();
   river.tapHippo();
-  assert.equal(events[0].type, 'hippo-call');
+  assert.equal(events.length,0);
   advance(.35);
+  assert.equal(events[0].type,'hippo-call');
   assert.ok(river.hippo.lift > .7 && river.hippo.gape > 0);
   assert.equal(river.waves.length, 0);
   river.tapHippo();
@@ -356,7 +357,7 @@ test('河马安静换位后仍从鼻前的实际水面推出波，不回跳到�
   const body = position(river.hippo);
   assert.ok(gap(body, riverPoints.hippo) > .24);
   river.tapHippo();
-  assert.equal(events.at(-1).type, 'hippo-call');
+  assert.ok(!events.some(e=>e.type==='hippo-call'));
   const tapped=river.time;
   while (river.time-tapped < 2.5 && !events.some(({ type }) => type === 'wave')) advance(.05, true);
   const wave = events.find(({ type }) => type === 'wave');

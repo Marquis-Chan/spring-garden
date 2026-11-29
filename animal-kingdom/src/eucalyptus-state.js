@@ -16,6 +16,13 @@ export function createEucalyptus(emit=()=>{}){
  const leaf={pluck:0,eaten:0},bough={angle:0};
  let time=0,age=0,night=false,from=0,to=0,flightAge=0,singAge=10,listenAge=10,drowse=0;
  let dayAwake=0,dayRest=0,flightInvited=false;
+ let sleepTap=false,queuedBird=false;
+ function setNight(value){
+  const next=Boolean(value);
+  if(next===night)return;
+  night=bird.night=next;sleepTap=queuedBird=false;
+  if(next){singAge=listenAge=10;dayAwake=dayRest=0;}
+ }
  function placeBird(x,y,z){bird.x=x+gumOrigin.x;bird.y=y+gumOrigin.y;bird.z=z+gumOrigin.z;}
  const home=gumPerches[0];
  placeBird(home.x,home.y,home.z);bird.yaw=home.yaw;
@@ -31,7 +38,8 @@ export function createEucalyptus(emit=()=>{}){
  function tap(kind){
   if(['wallaby','wallaby-grass','hedgehog-den','hedgehog'].includes(kind)){ground.tap(kind);return;}
   if(kind==='silvereye'){
-   if(night&&!bird.journey){emit({type:'silvereye-sleep'});return;}
+   if(night){if(bird.sleep>.56)emit({type:'silvereye-sleep'});else sleepTap=true;return;}
+   if(bird.sleep>.20){queuedBird=true;return;}
    if(bird.journey||singAge<1.1)return;
    singAge=0;listenAge=0;emit({type:'silvereye-call'});
    if(koala.sleep<.6)emit({type:'koala-listen'});
@@ -47,9 +55,10 @@ export function createEucalyptus(emit=()=>{}){
   }
  }
  function step(dt,active=true,nightValue=false){
-  if(!active)return;
+  setNight(Number(nightValue)>.55);
+  if(!active){sleepTap=queuedBird=false;}
+  if(!active&&!night&&bird.sleep===0)return;
   dt=clamp(dt,0,.05);if(!dt)return;
-  night=Number(nightValue)>.55;bird.night=night;
   ground.step(dt,night);
   time+=dt;age+=dt;singAge+=dt;listenAge+=dt;
   if(!night&&koala.action==='rest'){
@@ -87,8 +96,10 @@ export function createEucalyptus(emit=()=>{}){
    if(t===1){bird.journey=false;bird.perch=to;bird.yaw=b.yaw;emit({type:'silvereye-land',perch:to});}
   }
   bird.sleep=sleepStep(bird.sleep,night&&!bird.journey,dt);
+  if(sleepTap&&bird.sleep>.56){sleepTap=false;emit({type:'silvereye-sleep'});}
+  if(queuedBird&&bird.sleep<=.20){queuedBird=false;tap('silvereye');}
   const listening=window(listenAge,0,.27,1.62,2.32)*(1-koala.sleep);
   koala.watch=listening;koala.ears=listening*pulse(listenAge/.47)+koala.stretch*.58;
  }
- return {koala,bird,leaf,bough,ground,canTap:ground.canTap,get time(){return time;},tap,step};
+ return {koala,bird,leaf,bough,ground,canTap:ground.canTap,get time(){return time;},tap,step,setNight};
 }

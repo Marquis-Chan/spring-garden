@@ -219,10 +219,12 @@ export function makeRanchDiorama(scene,ranch){
   const m=s.kind==='hay'?makeHay(root,s):makeGrain(root,s);
   target(s,m.root,m.root,s.kind==='hay'?.45:.29,.25,17);return m;
  });
- function tick(){
+ function tick(voice){
   ranch.animals.forEach((s,i)=>{
    const m=animals[i];m.root.position.set(s.x,level(s.x,s.z)+s.y,s.z);m.root.rotation.y=s.yaw;
-   m.pose(s.kind==='dog'?{...s,groundAt:level}:s);
+   const name=s.kind==='dog'?'dog':'ranch-'+s.kind;
+   const pose=voice?{...s,call:voice(name,s.index)}:s;
+   m.pose(s.kind==='dog'?{...pose,groundAt:level}:pose);
   });props.forEach(p=>p.tick());
  }
  tick();return {root,indexedHints,targets,tick,point(target,body=false){return (body?target.body:target.anchor).getWorldPosition(point);}};

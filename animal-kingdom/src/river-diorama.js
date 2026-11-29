@@ -173,7 +173,7 @@ function hippoToothbrush(root,point){
  const tray=new T.Group();tray.name='河马牙刷小托盘';root.add(tray);
  tray.position.set(point.x,point.y-.075,point.z);
  const wood=mat('#d6bc83'),mint=mat('#4b9b91'),pearl=mat('#f4e8c9');
- const bristle=mat('#e9f0dd',{roughness:.73}),foamMat=mat('#eef5df',{transparent:true,opacity:.78,depthWrite:false});
+ const bristle=mat('#e9f0dd',{roughness:.73});
  object(tray,blade,wood,.12,-.012,0,[.47,.047,.20]);
  object(tray,blade,mat('#dce4b8'),.12,.009,0,[.39,.025,.15]);
  const brush=new T.Group();brush.name='河马的薄荷色牙刷';root.add(brush);
@@ -188,10 +188,14 @@ function hippoToothbrush(root,point){
   strand.name='河马牙刷柔软刷毛';
   strands.push(strand);
  }
- const bubbles=Array.from({length:5},(_,i)=>{
-  const bubble=object(root,blade,foamMat,0,0,0,[.014,.014,.014],false);
-  bubble.name='刷牙小泡泡';bubble.visible=false;return bubble;
+ const bubbles=Array.from({length:18},()=>{
+  const m=mat('#e6f8f4',{transparent:true,opacity:0,depthWrite:false,roughness:.28});
+  const bubble=object(root,blade,m,0,0,0,[.014,.014,.014],false);
+  bubble.name='从牙面浮起来的泡泡';bubble.visible=false;
+  const light=object(bubble,blade,mat('#fff7e3'),-.27,.40,.48,[.22,.18,.12],false);
+  return {bubble,m,light,at:-Infinity,from:new T.Vector3(),radius:0,x:0,z:0};
  });
+ let lastStroke=0,nextBubble=0;
  const holder=new T.Vector3(point.x,point.y,point.z);
  const side=new T.Vector3(),front=new T.Vector3(),contact=new T.Vector3();
  const resting=new T.Quaternion().setFromEuler(new T.Euler(.11,-.20,-.10));
@@ -202,7 +206,8 @@ function hippoToothbrush(root,point){
   if(!state||!hippo||state.amount===0){
    brush.position.copy(holder);brush.quaternion.copy(resting);
    for(const strand of strands){strand.position.y=.034;strand.scale.y=1;}
-   for(const bubble of bubbles)bubble.visible=false;
+   for(const {bubble} of bubbles)bubble.visible=false;
+   lastStroke=state?.strokes??0;
    return;
   }
   const frame=hippo.brushFrame(state.u,state.v);
@@ -220,16 +225,24 @@ function hippoToothbrush(root,point){
    strand.scale.y=(.063-tip)/.058;
   });
   brush.updateWorldMatrix(true,true);
-  const brushing=state.phase==='active'&&frame.touching&&state.stroke>.08;
-  for(const [i,bubble] of bubbles.entries()){
-   bubble.visible=brushing;
-   if(!brushing)continue;
-   const age=(model.time*.82+i*.19)%1;
-   bubble.position.copy(contact).add(new T.Vector3(
-    Math.cos(i*2.4)*.045,.015+age*.14,Math.sin(i*2.4)*.045));
-   bubble.scale.setScalar(.010+.010*Math.sin(age*Math.PI));
+  if(state.phase==='active'&&frame.touching&&state.strokes!==lastStroke&&state.strokes>=2){
+   for(let i=0;i<3;i++){
+    const index=nextBubble++,p=bubbles[index%bubbles.length],angle=index*2.4;
+    p.at=model.time+.05*i;p.radius=.042+.027*(index%4)/3;
+    p.x=.17*Math.sin(angle);p.z=.18+.08*Math.cos(angle);
+    p.from.copy(frame.point);p.from.x+=(i-1)*.047;p.from.y+=.039;p.from.z+=.105;
+   }
   }
- }};
+  lastStroke=state.strokes;
+  for(const p of bubbles){
+   const age=model.time-p.at;p.bubble.visible=age>=0&&age<1.32;
+   if(!p.bubble.visible)continue;
+   const t=age/1.32;
+   p.bubble.position.set(p.from.x+p.x*t+.026*Math.sin(t*6),p.from.y+.44*t,p.from.z+p.z*t);
+   p.bubble.scale.setScalar(p.radius*(.60+.40*ease(t/.25)));
+   p.m.opacity=.87*(1-ease((t-.68)/.32));p.light.visible=t<.82;
+  }
+ },get bubbleCount(){return bubbles.filter(p=>p.bubble.visible).length;}};
 }
 
 export function makeRiverDiorama(scene,points,groundAt){
@@ -294,7 +307,7 @@ export function makeRiverDiorama(scene,points,groundAt){
  return {
   root,hintNodes:{stones,grass:tufts.map(grass=>grass.tuft),toothbrush:dental.brush},stoneTopAt,
   grassTips:tufts.map(grass=>grass.tip),
-  toothbrush:dental.brush,toothbrushHead:dental.head,
+  toothbrush:dental.brush,toothbrushHead:dental.head,get toothpasteBubbles(){return dental.bubbleCount;},
   splash(x,z,time){water.tap.value.set(x,time,z);},
   tick(model,night,shade,hippo){
    dental.tick(model,hippo);
