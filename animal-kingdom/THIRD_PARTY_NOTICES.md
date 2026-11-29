@@ -20,7 +20,7 @@ Recordings are processed clips, not covered by the game's MIT license. Preserve 
 
 - Bee: Félix Blume, Bee recorded individually | Johanna, CC0 1.0; https://freesound.org/people/felix.blume/sounds/588533/ — mono excerpt, filtered and faded.
 
-- Elephant: Tuoichen, Samburu African savanna elephant recording, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; https://www.inaturalist.org/observations/48825579 — mono excerpt, filtered and faded.
+- Elephant: தகவலுழவன் (Info-farmer), Elephant voice - trumpeting, CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ ; https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg — cleaned mono excerpt at its original pitch.
 
 - Giraffe: Anton Baotic, Florian Sicks and Angela S. Stoeger; processed by AntumDeluge, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ ; https://opengameart.org/content/giraffe-hum
 
