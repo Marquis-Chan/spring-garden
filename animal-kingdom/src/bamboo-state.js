@@ -1,7 +1,8 @@
 import {sleepStep, clamp,ease,mix} from './state.js';
+import {createSeesaw} from './bamboo-seesaw.js';
 
 export const bambooOrigin={x:19,y:.38,z:-12};
-export const bambooKinds=['panda-mother','panda-left','panda-right','panda-bamboo','panda-slope'];
+export const bambooKinds=['panda-mother','panda-left','panda-right','panda-bamboo','panda-slope','panda-seesaw'];
 const homes=[[0,-.96,.05,1.12],[-1.53,.36,.32,.79],[1.52,.53,-.34,.72]];
 const beat=(a,b,t)=>ease((t-a)/(b-a));
 const hold=(a,b,c,d,t)=>beat(a,b,t)*(1-beat(c,d,t));
@@ -15,18 +16,24 @@ export function hillHeight(x,z){
 
 export function createBamboo(emit=()=>{}){
  const bears=homes.map(([x,z,yaw,size],index)=>({index,x,z,yaw,size,homeYaw:yaw,roll:0,tuck:0,walk:0,
-  stride:0,sleep:0,attention:0,look:0,reach:0,nibble:0,voice:0,ear:0,greet:0}));
+  stride:0,sleep:0,attention:0,look:0,reach:0,nibble:0,voice:0,ear:0,greet:0,
+  boardSupport:0,boardLift:0,boardTilt:0,boardSurface:0}));
  const play={phase:'idle',age:0,lead:1,bend:0,bite:0,side:1,signal:0,night:false};
+ const board=createSeesaw({...bears[2]},emit);
+ let held=false;
  let time=0,meal=0,turn=0,queued=null,wakeTap=null,nextIdle=13;
  const sleepTaps=new Set();
  function setNight(value){
   const night=Boolean(value);
   if(night===play.night)return;
   play.night=night;queued=wakeTap=null;sleepTaps.clear();
+  if(night){held=false;board.leave();}
  }
  function start(kind){
   play.age=0;
-  if(kind==='panda-mother'){
+  if(kind==='panda-seesaw'){
+   play.phase='seesaw';board.invite(held);
+  }else if(kind==='panda-mother'){
    play.phase='call';emit({type:'panda-greeting',animal:kind});
   }else if(kind==='panda-bamboo'){
    play.phase='share';play.lead=1+(meal++%2);play.side=play.lead===1?-1:1;
@@ -36,18 +43,36 @@ export function createBamboo(emit=()=>{}){
    emit({type:'panda-roll-start',animal:bambooKinds[play.lead]});
   }
  }
- function tap(kind){
+ function tap(kind,holding=false){
   if(!bambooKinds.includes(kind))return;
   const i=bambooKinds.indexOf(kind);
   if(play.night){
-   const resting=bears[i<3?i:0];
+   const resting=bears[kind==='panda-seesaw'?2:i<3?i:0];
    if(resting.sleep>.52)emit({type:'panda-sleep',animal:bambooKinds[resting.index]});
    else sleepTaps.add(resting.index);
    return;
   }
-  if(bears[i<3?i:0].sleep>.20){wakeTap=kind;return;}
-  if(i<3)bears[i].ear=1;else play.signal=1;
+  if(kind==='panda-seesaw'){
+   held=holding;
+   if(play.phase!=='seesaw')board.cue(held);
+  }
+  if(bears[kind==='panda-seesaw'?2:i<3?i:0].sleep>.20){wakeTap=kind;return;}
+  if(i<3)bears[i].ear=1;else if(kind!=='panda-seesaw')play.signal=1;
+  if(play.phase==='seesaw'){
+   const stage=board.state.phase;
+   if(kind==='panda-seesaw'||(kind==='panda-right'&&stage==='ride')){
+    if(board.leaving)queued='panda-seesaw';
+    else board.press(holding);
+   }else{queued=kind;board.leave();}
+   return;
+  }
   if(play.phase==='idle')start(kind);else queued=kind;
+ }
+ function releaseSeesaw(){held=false;board.release();}
+ function leaveSeesaw(){
+  releaseSeesaw();board.leave();
+  if(queued==='panda-seesaw'||play.phase==='seesaw')queued=null;
+  if(wakeTap==='panda-seesaw')wakeTap=null;
  }
  function finish(){
   play.phase='idle';nextIdle=time+17;
@@ -56,23 +81,34 @@ export function createBamboo(emit=()=>{}){
  function step(dt,active=true,night=false){
   setNight(night);
   if(!active){wakeTap=null;sleepTaps.clear();}
-  if(!active&&!play.night&&play.phase==='idle'&&bears.every(b=>b.sleep===0))return;
+  if(!active&&!play.night&&play.phase==='idle'&&board.state.angle===0&&board.state.press===0&&bears.every(b=>b.sleep===0))return;
   dt=clamp(dt,0,.065);if(!dt)return;
   time+=dt;const prev=play.age;play.age+=dt;const t=play.age;
+  if(play.phase!=='seesaw')board.tick(dt,bears[2]);
   if(play.night)queued=null;
   play.bend=0;play.bite=0;play.signal=Math.max(0,play.signal-2*dt);
   for(const [i,b] of bears.entries()){
    b.ear=Math.max(0,b.ear-1.8*dt);
    b.x=homes[i][0];b.z=homes[i][1];b.yaw=homes[i][2];b.roll=b.tuck=b.walk=b.stride=b.reach=b.nibble=b.voice=b.greet=0;
-   b.sleep=sleepStep(b.sleep,play.night&&play.phase==='idle',dt);
+   b.boardSupport=b.boardLift=b.boardTilt=b.boardSurface=0;
+   b.sleep=sleepStep(b.sleep,play.night&&(play.phase==='idle'||(play.phase==='seesaw'&&i!==2)),dt);
    if(b.sleep>.54&&sleepTaps.delete(i))emit({type:'panda-sleep',animal:bambooKinds[i]});
    b.look=.12*Math.sin(time*.59+i*1.8)*(1-b.sleep);b.attention=0;
   }
   const wakingIndex=bambooKinds.indexOf(wakeTap);
-  if(wakeTap&&bears[wakingIndex<3?wakingIndex:0].sleep<=.20){
-   const kind=wakeTap;wakeTap=null;tap(kind);
+  if(wakeTap&&bears[wakeTap==='panda-seesaw'?2:wakingIndex<3?wakingIndex:0].sleep<=.20){
+   const kind=wakeTap;wakeTap=null;tap(kind,kind==='panda-seesaw'&&held);
   }
-  if(play.phase==='call'){
+  if(play.phase==='seesaw'){
+   const done=board.tick(dt,bears[2]);
+   if(!play.night){
+    const cheering=board.state.cheer;
+    bears[0].look=.25+(board.state.angle+.185)*.3;
+    bears[0].greet=cheering;bears[1].attention=.45+.50*cheering;
+    bears[1].look=.65;bears[1].ear=Math.max(bears[1].ear,cheering);
+   }
+   if(done)finish();
+  }else if(play.phase==='call'){
    if(play.night){finish();return;}
    const [mother,older,younger]=bears;
    mother.greet=hold(0,.32,.86,1.46,t);mother.look=-.52*hold(0,.43,2.64,3.30,t);
@@ -122,5 +158,6 @@ export function createBamboo(emit=()=>{}){
    const b=bears[Math.floor(time/17)%3];b.ear=1;nextIdle=time+17;
   }
  }
- return {bears,play,tap,step,setNight,get time(){return time;}};
+ return {bears,play,seesaw:board.state,tap,step,setNight,leaveSeesaw,releaseSeesaw,
+  pressSeesaw(){tap('panda-seesaw',true);},get time(){return time;}};
 }

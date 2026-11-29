@@ -44,11 +44,12 @@ test('猫在前爪够到穗尖时才拨草，入夜松手回到原位',()=>{
   touches.push(e);
  });
  orchard.tapToy();orchard.guideToy(.96,.90);advance(orchard,2,true);
- assert.equal(touches.length,0);
- orchard.guideToy(-.42,.46);advance(orchard,1.5,true);assert.equal(touches.length,1);
+ assert.deepEqual(touches.map(e=>e.move),['stand']);
+ orchard.guideToy(-.42,.46);advance(orchard,1.5,true);
+ assert.deepEqual(touches.map(e=>e.move),['stand','bat']);
  orchard.setNight(true);advance(orchard,3,true);
  assert.equal(orchard.toy.phase,'rest');assert.equal(orchard.cat.sleep,1);
- assert.equal(touches.length,1);
+ assert.equal(touches.length,2);
 });
 
 test('夜色在别处也会推进熊猫入睡与北极熊回洞，夜点没有叫声',()=>{

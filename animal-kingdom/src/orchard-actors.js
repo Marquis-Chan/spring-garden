@@ -733,7 +733,8 @@ export function makeCat(T) {
   }
 
   function pose({ time = 0, stride = 0, gait = 0, stretch = 0, look = 0, lookDown = 0, lookUp = 0, paw = 0, sleep = 0,
-    toyReach=0,toyPawX=0,toyPawY=0,toyPawZ=0,voice=0 } = {}) {
+    toyReach=0,toyPawX=0,toyPawY=0,toyPawZ=0,toySide=1,toyRear=0,toyCoil=0,
+    toyLunge=0,toyBrace=0,voice=0 } = {}) {
     const rest = s(sleep, 0, 1);
     const reach = stretch * (1 - rest);
     const swat = paw * (1 - rest);
@@ -748,13 +749,23 @@ export function makeCat(T) {
     body.position.set(rest * -0.044 + weightShift * 0.012,
       0.421 - reach * 0.081 - rest * 0.170 + inhale + shoulderBob, -0.072 + reach * 0.059);
     body.rotation.set(reach * 0.22 + rest * 0.082, rest * -0.09, rest * -0.23 + weightShift * 0.038);
+    // 两后脚留在地面，胸口绕后胯抬起；前扑先压肩，再把胸和前掌送出去。
+    const pitch=-.93*toyRear+.23*toyCoil+.13*toyLunge;
+    const cos=Math.cos(pitch),sin=Math.sin(pitch);
+    const shiftY=(y,z)=>(cos-1)*(y-.31)-sin*(z+.348)-.056*toyCoil;
+    const shiftZ=(y,z)=>sin*(y-.31)+(cos-1)*(z+.348)+.094*toyLunge;
+    body.position.y+=shiftY(.421,-.072);body.position.z+=shiftZ(.421,-.072);
+    body.rotation.x+=pitch;
     head.position.set(rest * 0.026, 0.216 - rest * 0.094 - swat * 0.020 - gazeDown * 0.048,
       0.305 + reach * 0.027 - rest * 0.011);
       head.rotation.set(reach * -0.09 - swat * 0.11 + rest * 0.31 + gazeDown * 0.48 - lookUp * .32 * (1 - rest),
       gaze * 0.53 + rest * 0.37, gaze * -0.06 + rest * -0.25 - weightShift * 0.024);
+    // 起身时脖子逆向补偿背脊的仰角，视线仍落在胸前的草穗上。
+    head.rotation.x+=1.41*toyRear;
     tail.rotation.set(rest * -0.51 + reach * -0.12,
       rest * -0.94 + gaze * 0.21 + Math.sin(time * 2.6) * (0.10 + swat * 0.18) * (1 - rest) - weightShift * 0.15,
       rest * -0.56 + Math.sin(time * 3.4) * 0.06 * (1 - rest));
+    tail.rotation.y+=toyCoil*.33*Math.sin(time*15);
     const blink = blinking(time + 0.61, 5.2, 0.16);
     for (const closeEye of eyes) closeEye(rest, blink);
     for (const { sign, ear } of ears) {
@@ -762,7 +773,10 @@ export function makeCat(T) {
         sign * (-0.089 - rest * 0.20));
     }
     for (const { sign, front, place } of legs) {
-      const toyLift=front&&sign*toyPawX>0?toyReach*(1-rest):0;
+      const leading=sign===toySide;
+      const toyLift=front?(leading?toyReach:toyBrace)*(1-rest):0;
+      const pawX=leading?toyPawX:sign*Math.max(.075,sign*toyPawX+.10);
+      const pawY=toyPawY-(leading?.018:.045),pawZ=toyPawZ-(leading?.067:.09);
       const lift = front && sign > 0 ? swat : 0;
       const x = sign * (front ? 0.138 : 0.155);
       const z = front ? 0.237 : -0.348;
@@ -773,13 +787,16 @@ export function makeCat(T) {
       const swing = s(cycle, support, 1);
       const step = walk * (cycle < support ? 1 - 2 * cycle / support : 2 * swing - 1);
       const clearance = walk * Math.sin(Math.PI * swing);
-      place([x - rest * 0.033 + weightShift * 0.012,
-        (front ? 0.339 : 0.310) - lower + shoulderBob + x * weightShift * 0.038, z - 0.019 + reach * 0.045],
-        [x + sign * (lift * 0.049 + rest * 0.037), 0.164 - lower * 0.48 + lift * 0.113 + clearance * 0.044,
-          z + (front ? 0.02 : 0.093) + reach * 0.104 + lift * 0.062 + step * 0.072],
-        [T.MathUtils.lerp(x + sign*(lift*.053+rest*.035),toyPawX,toyLift),
-          T.MathUtils.lerp(.041+lift*.255+clearance*.086,toyPawY-.018,toyLift),
-          T.MathUtils.lerp(z+.049+reach*(front?.223:-.033)+lift*.149+rest*(front?.088:.038)+step*.132,toyPawZ-.080,toyLift)],
+      const hipY=(front?.339:.310)-lower+shoulderBob+x*weightShift*.038+shiftY(front?.339:.310,z-.019);
+      const hipZ=z-.019+reach*.045+shiftZ(front?.339:.310,z-.019);
+      const tuck=front?toyRear*(1-toyLift):0;
+      place([x-rest*.033+weightShift*.012,hipY,hipZ],
+        [T.MathUtils.lerp(x+sign*(lift*.049+rest*.037),(x+pawX)*.5,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(.164-lower*.48+lift*.113+clearance*.044,hipY-.13,tuck),(hipY+pawY)*.5-.074,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(z+(front?.02:.093)+reach*.104+lift*.062+step*.072,hipZ-.043,tuck),(hipZ+pawZ)*.5-.06,toyLift)],
+        [T.MathUtils.lerp(x+sign*(lift*.053+rest*.035),pawX,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(.041+lift*.255+clearance*.086,hipY-.21,tuck),pawY,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(z+.049+reach*(front?.223:-.033)+lift*.149+rest*(front?.088:.038)+step*.132,hipZ+.045,tuck),pawZ,toyLift)],
         lift * -0.28 - clearance * 0.21, sign * (0.045 + rest * 0.27));
     }
   }

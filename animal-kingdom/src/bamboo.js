@@ -4,6 +4,7 @@ import {group,mesh} from './savanna-actors.js';
 import {bambooKinds,bambooOrigin,createBamboo,hillHeight} from './bamboo-state.js';
 import {ease} from './state.js';
 import {makePanda} from './bamboo-pandas.js';
+import {makeBambooSeesaw} from './bamboo-seesaw-view.js';
 export {bambooKinds,bambooOrigin,createBamboo} from './bamboo-state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Y=V(0,1,0),tau=Math.PI*2;
@@ -176,16 +177,18 @@ export function makeBambooDiorama(scene){
   const a=tau*i/9,bladeNode=mesh(T,slope,'松软竹叶',blade,fallen[i%3],[Math.sin(a)*.19,.009*i,Math.cos(a)*.13],[.80,.18,.38+.08*Math.sin(i)]);
   bladeNode.rotation.order='YXZ';bladeNode.rotation.set(-.11,.86+Math.sin(i*4)*1.21+(i%3===0?Math.PI:0),.11*Math.sin(i));
  }
- const bears=[0,1,2].map(i=>makePanda(root,i)),shoot=bambooShoot(root);
+ const bears=[0,1,2].map(i=>makePanda(root,i)),shoot=bambooShoot(root),seesaw=makeBambooSeesaw(root);
  const hints={},anchors={};
  for(const [i,b] of bears.entries()){hints[bambooKinds[i]]=b.root;anchors[bambooKinds[i]]=b.head;}
  hints['panda-slope']=anchors['panda-slope']=slope;hints['panda-bamboo']=anchors['panda-bamboo']=shoot.bloom;
+ hints['panda-seesaw']=seesaw.beam;anchors['panda-seesaw']=seesaw.player;
  function tick(state){
   for(const [i,b] of state.bears.entries())bears[i].pose(b,state.play,state.time);
   shoot.tick(state,bears);
+  seesaw.tick(state.seesaw);
   slope.rotation.z=(state.play.phase==='relay'?.063*Math.sin(state.play.age*10)*Math.max(0,1-state.play.age*.63):0)+
    .040*Math.sin(state.time*18)*state.play.signal;
  }
  tick(createBamboo());
- return {root,hintNodes:hints,point:(kind,v)=>anchors[kind].getWorldPosition(v),tick,bears,shoot};
+ return {root,hintNodes:hints,point:(kind,v)=>anchors[kind].getWorldPosition(v),pointOnSeesaw:seesaw.pointOnSeesaw,tick,bears,shoot,seesaw};
 }

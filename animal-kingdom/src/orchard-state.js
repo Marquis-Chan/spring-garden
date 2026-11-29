@@ -4,12 +4,12 @@ import {createCatToy,catToyRest} from './cat-toy.js';
 
 export const orchardPoints = {
   floor: .38,
-  apples: [{ x: 3.35, y: 1.78, z: 5.43 }, { x: 4.13, y: 2.20, z: 5.40 }, { x: 4.83, y: 1.89, z: 5.48 }],
-  basket: { x: 5.53, y: .38, z: 6.68 },
+  apples: [{ x: 3.56, y: 1.78, z: 5.81 }, { x: 4.28, y: 2.20, z: 5.65 }, { x: 4.91, y: 1.89, z: 5.81 }],
+  basket: { x: 5.95, y: .38, z: 5.68 },
   catToy: catToyRest,
   dog: { x: 4.54, y: .38, z: 7.22 },
   cat: { x: 2.57, y: .38, z: 6.56 },
-  butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 2.20, y: .86, z: 7.95 }, { x: 3.57, y: .75, z: 8.35 }],
+  butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 1.65, y: .76, z: 7.98 }, { x: 4.10, y: .75, z: 8.35 }],
   hive: { x: 5.82, y: 1.38, z: 5.22 },
   hiveIdle: { x: 6.11, y: 1.40, z: 5.43 },
   beeFlowers: [{ x: 6.32, y: .72, z: 6.29 }, { x: 6.75, y: .78, z: 6.67 }]
@@ -22,9 +22,14 @@ const basketActionDuration = .64;
 const basketSlots = [[-.172, -.10], [0, .195], [.172, -.10]].map(([x, z]) => ({
   x: orchardPoints.basket.x + x, y: .63, z: orchardPoints.basket.z + z
 }));
-const sniffSpot = { x: orchardPoints.basket.x - .84, z: orchardPoints.basket.z - .15 };
+// 三条低枝伸向空地。柯基从前景斜推，让树根、猫的站区和篮口各有净空。
+const fallenFruit = [
+  {x:3.99, y:appleGround, z:6.17}, {x:4.55, y:appleGround, z:6.01}, {x:5.11, y:appleGround, z:6.22}
+];
+const pushYaw = Math.PI * .87;
+const sniffSpot = { x: orchardPoints.basket.x - .12, z: orchardPoints.basket.z + 1.42 };
 const dogStroll = [{ x: 4.95, z: 7.55 }, { x: 4.23, z: 7.34 }, { x: 4.34, z: 6.93 }];
-const catStroll = [{ x: 2.88, z: 6.21 }, { x: 3.14, z: 6.39 }, { x: 2.61, z: 6.73 }];
+const catStroll = [{ x: 2.76, z: 6.20 }, { x: 2.83, z: 6.34 }, { x: 2.56, z: 6.78 }];
 
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -55,6 +60,7 @@ export function createOrchard(emit = () => {}) {
   let catCallAt = -Infinity;
   let sniffAt = -Infinity, nudgeAt = null;
   let trackedApple = null;
+  let enteringAppleLane = false;
   let catGlance = null;
   let butterflyMove = null;
   let beesOutside = false;
@@ -71,7 +77,7 @@ export function createOrchard(emit = () => {}) {
   function tapApple(index) {
     const apple = apples[index];
     if (apple?.phase !== 'branch') return;
-    const landing = { x: apple.x + .13, y: appleGround, z: apple.z + .17 };
+    const landing = fallenFruit[index];
     moveApple(apple, 'drop', landing, Math.sqrt(2 * (apple.y - appleGround) / gravity), !night);
     emit({ type: 'apple-drop', id: apple.id, ...position(apple) });
   }
@@ -95,6 +101,12 @@ export function createOrchard(emit = () => {}) {
     apple.z = mix(move.from.z, move.to.z, travel);
     apple.y = mix(move.from.y, move.to.y, apple.phase === 'drop' ? progress ** 2 : travel);
     if (apple.phase === 'roll') {
+      // 第一小段随鼻尖方向，随后果子在草坡上画一个浅弧，穿过篮筐预留的开口。
+      const u = 1 - travel, reach = distance(move.from, move.to) * .40;
+      const bendX = move.from.x + Math.sin(pushYaw) * reach;
+      const bendZ = move.from.z + Math.cos(pushYaw) * reach;
+      apple.x = u*u*move.from.x + 2*u*travel*bendX + travel*travel*move.to.x;
+      apple.z = u*u*move.from.z + 2*u*travel*bendZ + travel*travel*move.to.z;
       // 接近篮沿时小幅弹起，越过篮沿后落回篮内自己的位置。
       const rim = clamp((progress - .74) / .26);
       apple.y = mix(appleGround, move.to.y, ease(rim)) + .28 * pulse(rim);
@@ -164,7 +176,8 @@ export function createOrchard(emit = () => {}) {
     turnDog(target, dt);
     if (gap <= keepDistance) return 0;
     const alignment=Math.max(0,Math.cos(angleDelta(dog.yaw,bearing(dog,target))));
-    const travel = Math.min(1.52 * dt * alignment**4, gap - keepDistance);
+    const speed=Math.min(1.52,.16+3.6*(gap-keepDistance));
+    const travel = Math.min(speed * dt * alignment**4, gap - keepDistance);
     const step = travel / gap;
     const from = position(dog);
     dog.x = mix(dog.x, target.x, step);
@@ -212,14 +225,20 @@ export function createOrchard(emit = () => {}) {
       }
       if (!trackedApple) {
         trackedApple = chooseWaitingApple();
-        if (trackedApple) emit({ type: 'dog-chase', id: trackedApple.id, ...position(dog) });
+        if (trackedApple) {
+          // 已经在这颗果子的前方就直接靠近，不为经过路点多走一次回头路。
+          enteringAppleLane = Math.abs(dog.x-trackedApple.x)>.40 || dog.z<trackedApple.z+.90;
+          emit({ type: 'dog-chase', id: trackedApple.id, ...position(dog) });
+        }
       }
       if (trackedApple?.phase === 'waiting') {
         const apple=trackedApple;
         // 先从果子外侧靠近，鼻尖对准果子中心后才让它滚向篮口。
-        const facing=bearing(apple,basketSlots[apple.id]);
-        const approach={x:apple.x-.75*Math.sin(facing),z:apple.z-.75*Math.cos(facing)};
-        if(distance(dog,approach)>.045&&nudgeAt===null)travel=walkDog(approach,.032,dt);
+        const approach={x:apple.x-.675*Math.sin(pushYaw),z:apple.z-.675*Math.cos(pushYaw)};
+        const lane={x:apple.x-.03,z:7.43};
+        if(enteringAppleLane && distance(dog,lane)<.20)enteringAppleLane=false;
+        if(enteringAppleLane)travel=walkDog(lane,.07,dt);
+        else if(distance(dog,approach)>.025&&nudgeAt===null)travel=walkDog(approach,.012,dt);
         else {
           turnDog(apple,dt);
           if(nudgeAt===null&&Math.abs(angleDelta(dog.yaw,bearing(dog,apple)))<.055)nudgeAt=time;

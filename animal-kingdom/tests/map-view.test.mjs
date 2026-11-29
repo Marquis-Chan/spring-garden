@@ -10,6 +10,7 @@ import {riverPoints} from '../src/river-state.js';
 import {makeDiorama} from '../src/diorama.js';
 import {makeWorldLandscape,worldSurfaceHeight} from '../src/world-landscape.js';
 import {createRanch} from '../src/ranch-state.js';
+import {makeBambooDiorama} from '../src/bamboo.js';
 
 test('牧场的围栏、食物和动物脚下都有连续地面承接阴影',()=>{
  const {ground}=makeWorldLandscape(new Scene()),ranch=createRanch();
@@ -72,6 +73,37 @@ test('果园近景在宽屏和竖屏都保留落果、果篮和两处花地',()=
   for(const {x,y,z} of poses){
    const screen=new Vector3(x,y,z).project(camera);
    assert.ok(Math.abs(screen.x)<.85&&Math.abs(screen.y)<.83,'近景留出角色与动作的边距');
+  }
+ }
+});
+
+test('竹林前排给跷跷板的低端留足按压空间，三只熊猫仍在同一幅画里',()=>{
+ const {x,z}=habitats.bamboo,camera=new OrthographicCamera();
+ for(const [width,height] of [[1440,833],[740,368],[390,735],[430,631]]){
+  const ratio=width/height;
+  placeCamera(camera,viewFor('bamboo',ratio),ratio);
+  for(const side of [-1,1]){
+   const lowEdge=new Vector3(x+side*1.62,.47,z+4.18).project(camera);
+   assert.ok((1+lowEdge.y)*height/2>=Math.max(30,height*.085),'座位底下要能容得下手指');
+   const head=new Vector3(x+side*1.53,1.67,z+.36).project(camera);
+   assert.ok(Math.abs(head.x)<.80&&Math.abs(head.y)<.82);
+  }
+  const mother=new Vector3(x,2.37,z-.96).project(camera);
+  assert.ok(Math.abs(mother.y)<.80);
+ }
+});
+
+test('宽屏竹林里，树叶给头顶切换昼夜的圆盘留出空隙',()=>{
+ const bamboo=makeBambooDiorama(new Scene()),camera=new OrthographicCamera(),ray=new Raycaster();
+ const trees=bamboo.root.getObjectByName('竹林深处');
+ bamboo.root.updateWorldMatrix(true,true);
+ for(const [w,h,viewportHeight] of [[1280,738,800],[1440,833,900],[740,368,430]]){
+  placeCamera(camera,viewFor('bamboo',w/h),w/h);
+  const diameter=Math.min(Math.max(65,w*.09),104,Math.max(44,viewportHeight*.12));
+  const x=w*(w/viewportHeight>=2?.40:.35),y=viewportHeight*.011+diameter/2;
+  for(const [dx,dy] of [[0,0],[.2,0],[-.2,0],[0,.2],[0,-.2]]){
+   ray.setFromCamera(new Vector2(2*(x+dx*diameter)/w-1,1-2*(y+dy*diameter)/h),camera);
+   assert.equal(ray.intersectObject(trees,true).length,0,'熊猫睡觉时仍能看清月亮');
   }
  }
 });

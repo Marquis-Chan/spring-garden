@@ -83,8 +83,9 @@ export function viewFor(mode,ratio) {
   azimuth:mix(-.04,-.065,portrait),elevation:mix(.35,.51,portrait)
  };
  if(mode==='bamboo')return {
-  x:19,y:mix(2.43,1.60,portrait),z:-12,height:Math.max(6.12,mix(9,6.65,portrait)/ratio),
-  azimuth:mix(-.055,-.10,portrait),elevation:mix(.27,.38,portrait)
+  // 取景同时容纳后排的妈妈和前排压到最低的座位，底边留给手指。
+  x:19,y:mix(2.25,1.52,portrait),z:mix(-11.40,-11.20,portrait),height:Math.max(6.80,mix(9,6.65,portrait)/ratio),
+  azimuth:mix(-.055,-.10,portrait),elevation:mix(.30,.38,portrait)
  };
  if(mode==='eucalyptus')return {
   x:29,y:mix(2.32,1.82,portrait),z:-1,height:Math.max(6.45,mix(10.4,5.95,portrait)/ratio),

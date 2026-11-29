@@ -67,9 +67,11 @@ function fruit(parent,i){
 }
 function makeFruitTree(root,points){
  branch(root,[[4.20,.37,4.69],[4.16,1.24,4.64],[4.27,2.19,4.77],[4.31,3.21,4.45]],.37,.11);
- branch(root,[[4.19,1.41,4.69],[3.80,1.78,4.98],[3.34,1.99,5.43],[3.18,2.06,5.46]],.15,.026);
- branch(root,[[4.23,2.05,4.74],[4.27,2.36,5.00],[4.13,2.398,5.40],[4.04,2.47,5.43]],.15,.027);
- branch(root,[[4.23,1.68,4.73],[4.55,2.04,5.13],[4.85,2.087,5.48],[4.95,2.19,5.49]],.17,.031);
+ for(const [i,apple] of points.apples.entries()){
+  const side=i===2?1:-1,stemY=apple.y+.19;
+  branch(root,[[4.22,stemY-.54,4.70],[(4.22+apple.x)/2,stemY-.12,(4.70+apple.z)/2],
+   [apple.x+.028,stemY,apple.z],[apple.x+side*.17,stemY+.07,apple.z+.03]],i===2?.17:.15,.027);
+ }
  branch(root,[[4.26,2.33,4.70],[4.99,2.70,4.87],[5.63,2.51,4.99],[5.83,2.36,4.98]],.17,.033);
  branch(root,[[4.14,.64,4.69],[3.83,.43,4.93],[3.55,.376,5.11]],.14,.013);
  branch(root,[[4.27,.68,4.68],[4.68,.43,5.01],[4.89,.379,5.09]],.13,.014);
@@ -111,7 +113,7 @@ function makeHive(root,p){
 function makeBasket(root,p){
  const basket=group(root,p.x,p.y,p.z);
  mesh(basket,new T.CylinderGeometry(.50,.44,.072,34),inner,0,.060,0);
- const gate=-2.43,start=gate+.62,end=gate+Math.PI*2-.62;
+ const gate=Math.PI,start=gate+.72,end=gate+Math.PI*2-.72;
  for(let i=0;i<7;i++){
   const y=.095+i*.039,r=.445+i*.012,points=[];
   for(let j=0;j<=26;j++){
@@ -143,21 +145,45 @@ function gardenDetails(root){
  mesh(root,round,clay('#b2a48a'),2.10,.31,6.35,[.45,.19,.31]);
  mesh(root,round,clay('#c8b69a'),7.12,.36,7.23,[.38,.14,.27]);
 }
-function makeFoxtail(root){
- const toy=group(root),tail=group(toy);
+function makeFoxtail(root,home){
+ const toy=group(root),tail=group(toy),nest=group(root,home.x+.35,home.y-.44,home.z+.06);
  toy.name='猫咪的狗尾巴草';
- tube(toy,[[.29,-.27,.045],[.15,-.16,.018],[.038,-.052,0],[0,0,0]],.014,greens[3]);
- const wheat=clay('#bcbc62'),tip=clay('#e0cc81');
- mesh(tail,round,wheat,0,.034,0,[.049,.151,.044]).rotation.z=-.34;
- for(let i=0;i<31;i++){
-  const t=i/30,a=i*2.40,r=.045*Math.sin(Math.PI*(.08+.84*t));
-  const spike=mesh(tail,leafBody,i%3?tip:wheat,r*Math.cos(a)-.032*t,.17*t-.066,r*Math.sin(a),[.010,.040,.011]);
-  spike.rotation.set(.42*Math.sin(a),0,.42*Math.cos(a)-.28);
+ const wheat=clay('#db9b40'),tip=clay('#fff0a4'),russet=clay('#b66c39'),coral=clay('#e66c50');
+ // 布结和木柄把玩具与背景野草区分开。穗头位于模型原点，是猫爪实际碰到的部位。
+ tube(toy,[[.34,-.42,.06],[.21,-.29,.04],[.057,-.13,.01],[0,0,0]],.020,greens[3]);
+ tube(toy,[[.39,-.45,.067],[.33,-.41,.06],[.24,-.32,.05]],.039,russet);
+ mesh(toy,round,coral,.22,-.285,.038,[.043,.048,.037]);
+ for(const side of [-1,1]){
+  tube(toy,[[.22,-.285,.038],[.22+side*.080,-.23,.058],[.22+side*.135,-.237,.073],
+   [.22+side*.123,-.29,.067],[.22,-.285,.038]],.019,coral,12);
  }
- return {root:toy,tick(state,time){
+ mesh(tail,round,wheat,-.016,.036,0,[.073,.174,.064]).rotation.z=.32;
+ for(let i=0;i<32;i++){
+  const t=i/31,a=i*2.40,r=.059*Math.sin(Math.PI*(.05+.89*t));
+  const spike=mesh(tail,leafBody,i%4?tip:wheat,r*Math.cos(a)-.05*t,.245*t-.095,r*Math.sin(a),[.014,.062,.014]);
+  spike.rotation.set(.56*Math.sin(a),0,.56*Math.cos(a)+.23);
+ }
+ // 放回的位置是一片托住木柄的蓝绿色叶，拿走后仍留在地上。
+ const pad=mesh(nest,round,clay('#64978a'),0,0,0,[.292,.047,.158]);
+ pad.rotation.y=-.27;
+ tube(nest,[[-.21,.025,-.02],[0,.047,0],[.21,.026,.04]],.009,clay('#9fba96'));
+ const seeds=Array.from({length:5},()=>mesh(root,leafBody,tip,0,0,0,[.013,.033,.013],false));
+ let scatter=null;
+ return {root:toy,nest,scatter(p,time){scatter={...p,time};},tick(state,time,awake){
   toy.position.set(state.x,state.y,state.z);
-  tail.rotation.z=(.32*state.shake+.41*state.contact)*Math.sin(time*18);
-  toy.rotation.y=.14*Math.sin(time*2)*state.shake;
+  const idle=state.phase==='rest'&&awake ? .5+.5*Math.cos(time*1.7) : 0;
+  toy.rotation.order='YXZ';
+  toy.rotation.set(state.tilt,state.yaw,0);
+  tail.rotation.x=-state.tilt*.80;
+  tail.rotation.z=idle*.22+(.32*state.shake+.48*state.contact)*Math.sin(time*18);
+  const age=scatter?time-scatter.time:1;
+  seeds.forEach((seed,i)=>{
+   seed.visible=age<.58;
+   if(!seed.visible)return;
+   const p=age/.58,a=i*2.40;
+   seed.position.set(scatter.x+Math.cos(a)*p*.30,scatter.y+(.35+i*.018)*Math.sin(Math.PI*p*.85),scatter.z+Math.sin(a)*p*.21);
+   seed.rotation.z=a+p*4;seed.scale.set(.015*(1-p),.042*(1-p),.014*(1-p));
+  });
  }};
 }
 export function makeOrchardDiorama(scene,points){
@@ -172,15 +198,18 @@ export function makeOrchardDiorama(scene,points){
  const hive=makeHive(root,points.hive),basket=makeBasket(root,points.basket);
  const apples=points.apples.map((_,i)=>fruit(root,i));
  const carrot=makeRabbitCarrot(root);
- const foxtail=makeFoxtail(root);
+ const foxtail=makeFoxtail(root,points.catToy);
  let hiveAt=-99;
  return {
   root,
-  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root,catToy:foxtail.root},
-  react(event,time){if(event.type==='bee-flight')hiveAt=time;},
+  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root,catToy:foxtail.root,catToyNest:foxtail.nest},
+  react(event,time){
+   if(event.type==='bee-flight')hiveAt=time;
+   if(event.type==='cat-toy-touch')foxtail.scatter(event,time);
+  },
   tick(model,hover,family){
    carrot.tick(family?.carrot);
-   foxtail.tick(model.toy,model.time);
+   foxtail.tick(model.toy,model.time,model.cat.sleep<.2);
    for(const [i,a] of model.apples.entries()){
     const f=apples[i];
     f.root.position.set(a.x,a.y,a.z);f.root.rotation.x=a.rotation;

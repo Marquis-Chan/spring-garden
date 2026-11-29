@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {groundHeight,makeDiorama} from './diorama.js';
+import {fillWaterSpray,waterSampleRate} from './water-sound.js';
 import {makeFrog,makeFish} from './animals.js';
 import {bounds,sites,clamp,ease,mix,createPond} from './state.js';
 import {makeRabbit,makeBird} from './grove-actors.js';
@@ -79,12 +80,15 @@ function audioPlayer(){
  let spraySource;
  const buffers={},starts=Object.fromEntries(Object.keys(window.POND_AUDIO).map(name=>[name,0]));
  const Context=window.AudioContext||window.webkitAudioContext;
+ function fade(track){
+  if(!track)return;
+  const now=context.currentTime;
+  track.volume.gain.setTargetAtTime(0,now,.02);
+  track.node.stop(now+.09);
+ }
  function fadeSource(){
-  if(!source)return;
-  const now=context.currentTime,current=source;
+  fade(source);
   source=null;
-  current.volume.gain.setTargetAtTime(0,now,.02);
-  current.node.stop(now+.09);
  }
  return {
   wake(){
@@ -100,14 +104,8 @@ function audioPlayer(){
      for(let i=0;i<track.length;i++)track[i]=wave.getInt16(44+i*2,true)/32768;
      buffers[name]=buffer;
     }
-    // 水流声与动物实录分轨。短促的带通噪声从出水到落水缓缓收尾。
-    const spray=context.createBuffer(1,22050,22050),samples=spray.getChannelData(0);
-    let noise=0;
-    for(let i=0;i<samples.length;i++){
-     const t=i/samples.length,grain=Math.sin(i*61.73+Math.sin(i*5.57)*8);
-     noise=.84*noise+.16*grain;
-     samples[i]=noise*.59*ease(t/.068)*(1-ease((t-.61)/.39))*(.87+.13*Math.sin(t*119));
-    }
+    const spray=context.createBuffer(1,waterSampleRate,waterSampleRate);
+    fillWaterSpray(spray.getChannelData(0));
     buffers.waterSpray=spray;
    }
    if(context.state==='suspended')context.resume().catch(()=>{});
@@ -127,9 +125,10 @@ function audioPlayer(){
   clock(){return context?.currentTime??performance.now()/1000;},
   spray(){
    if(!buffers.waterSpray||muted)return;
-   spraySource?.stop();const node=context.createBufferSource();
-   node.buffer=buffers.waterSpray;node.connect(gain);spraySource=node;
-   node.onended=()=>{node.disconnect();if(spraySource===node)spraySource=null;};node.start();
+   fade(spraySource);
+   const node=context.createBufferSource(),volume=context.createGain();
+   node.buffer=buffers.waterSpray;node.connect(volume);volume.connect(gain);spraySource={node,volume};
+   node.onended=()=>{node.disconnect();volume.disconnect();if(spraySource?.node===node)spraySource=null;};node.start();
   },
   duration(name){return buffers[name]?.duration||0;},
   // 用当前正在播放的实录控制张喙，叫声之间的空隙会自然合嘴。
@@ -144,7 +143,7 @@ function audioPlayer(){
    return Math.min(1,Math.sqrt(sum/count)*6.8);
   },
   stop(name){if(source?.name===name)fadeSource();},
-  clear(){fadeSource();if(spraySource){spraySource.stop();spraySource=null;}},
+  clear(){fadeSource();fade(spraySource);spraySource=null;},
   toggle(){
    muted=!muted;
    if(context)gain.gain.setTargetAtTime(muted?0:.57,context.currentTime,.035);
@@ -247,7 +246,7 @@ function setup(renderer){
  const outlines=makeInteractionOutline(renderer,scene);
  const modelRoots=actors=>actors.map(actor=>actor.root);
  const soloHints={
-  'cat-toy':garden.hintNodes.catToy,
+  'cat-toy':garden.hintNodes.catToy,'cat-toy-rest':garden.hintNodes.catToyNest,
   ...gumView.hintNodes,...bambooView.hintNodes,croc:crocView.hintNode,macaw:macawView.bird,
   frog:frog.root,fish:fish.root,rabbit:rabbit.root,bird:bird.root,dog:dog.root,cat:cat.root,
   'ice-cave':iceView.hintNodes.cave,'polar-bear':iceView.hintNodes.bear,
@@ -615,6 +614,7 @@ function setup(renderer){
   }
  }
  function openView(next){
+  if(gesture?.seesaw&&next!==mode)endPointer();
   if(travel||pointer!==null||gesture||(mode===next&&(mode==='overview'?!atlasPosition:panX===0&&panY===0)))return;
   hoverPoint=null;hintIdleAt=pond.time;updateCursor(null);
   wakeTap=null;
@@ -623,6 +623,7 @@ function setup(renderer){
   if(fromMode==='overview'&&next==='overview')atlasPosition=null;
   if(fromMode==='river'&&next!=='river')river.returnToothbrush();
   if(fromMode==='orchard'&&next!=='orchard')orchard.putToyDown();
+  if(fromMode==='bamboo'&&next!=='bamboo')bamboo.leaveSeesaw();
   panX=panY=0;
   mode=next;root.dataset.view=mode;
   const to=pannedView();
@@ -666,11 +667,12 @@ function setup(renderer){
  const brushing=()=>mode==='river'&&river.toothbrush.phase!=='rest';
  function guideCatToy(x,y){
   const catState=orchard.cat;
-  const sin=Math.sin(catState.yaw),cos=Math.cos(catState.yaw),span=.48;
-  const mid=point(catState.x+.54*sin,catState.y+.39,catState.z+.54*cos);
-  const side=point(catState.x+.54*sin+cos*span,catState.y+.39,catState.z+.54*cos-sin*span);
-  const reach=Math.max(22,Math.abs(side.x-mid.x));
-  orchard.guideToy((x-mid.x)/reach*Math.sign(side.x-mid.x),.52+(mid.y-y)/Math.max(32,reach*1.1));
+  const sin=Math.sin(rig.azimuth),cos=Math.cos(rig.azimuth),span=.45;
+  const mid=point(catState.x+.56*sin,catState.y+.49,catState.z+.56*cos);
+  const side=point(catState.x+.56*sin+cos*span,catState.y+.49,catState.z+.56*cos-sin*span);
+  const top=point(catState.x+.56*sin,catState.y+.85,catState.z+.56*cos);
+  const reach=Math.max(30,Math.abs(side.x-mid.x));
+  orchard.guideToy((x-mid.x)/reach*Math.sign(side.x-mid.x),.5+(mid.y-y)/Math.max(43,2*(mid.y-top.y)));
  }
  function guideToothbrush(x,y){
   if(river.toothbrush.phase!=='active')return;
@@ -716,6 +718,14 @@ function setup(renderer){
   if(name==='bamboo'){
    for(const kind of bambooKinds){
     const screen=worldScreen(bambooView.point(kind,fanPosition));
+    if(kind==='panda-seesaw'){
+     // 掌印作主提示，板端到支点都接得住不精确的点按。总图仍能从板上开始拖动。
+     add(kind,screen,.45,.34,25,23,undefined,!nightGoal);
+     for(const u of [-1,-.67,-.33,0,.33,.67,1]){
+      add(kind,worldScreen(bambooView.pointOnSeesaw(u,fanPosition)),.41,.30,18,20,undefined,false);
+     }
+     continue;
+    }
     add(kind,screen,kind==='panda-mother'?.56:.38,kind==='panda-mother'?.57:.39,23,23);
    }
    return targets;
@@ -834,7 +844,11 @@ function setup(renderer){
    for(const a of orchard.apples)if(a.phase==='branch')add('apple',pos(a),.19,.23,21,22,a.id);
    const hive=orchardPoints.hive,basket=orchardPoints.basket;
    const c=orchard.cat,d=orchard.dog,but=orchard.butterfly;
-   if(!nightGoal&&orchard.toy.phase!=='return')add('cat-toy',worldScreen(orchard.toy),.25,.30,23,24);
+   if(!nightGoal&&c.sleep<.2&&orchard.toy.phase!=='return'){
+    add('cat-toy',worldScreen(orchard.toy),.34,.32,27,27);
+    const carrying=orchard.toy.phase==='carry';
+    add(carrying?'cat-toy-rest':'cat-toy',nodeScreen(garden.hintNodes.catToyNest),.33,.23,22,21,undefined,carrying);
+   }
    add('hive',pos(hive,.18),.34,.33,25,24);
    add('butterfly',pos(but,.15),.27,.23,20,20);
    orchard.bees.forEach((bee,i)=>{if(bee.visible)add('hive',pos(bee,.11),.20,.19,17,17,i);});
@@ -868,7 +882,11 @@ function setup(renderer){
  function resolve(x,y,targets=sceneTargets()){
   if(travel||y<playTop)return null;
   if(brushing())return {kind:'hippo-brush'};
-  if(mode==='orchard'&&orchard.toy.phase==='carry')return {kind:'cat-toy'};
+  if(mode==='orchard'&&orchard.toy.phase==='carry'){
+   const nearest=nearestTarget(x,y,targets);
+   if(nearest&&!['cat','cat-toy'].includes(nearest.kind))return nearest;
+   return {kind:'cat-tease',x,y};
+  }
   if(mode==='ranch'||mode==='bamboo'||mode==='eucalyptus'||mode==='overview'||mode==='grove'||mode==='orchard'||mode==='river'||mode==='rainforest'||mode==='asia'||mode==='ocean'){
    const nearest=nearestTarget(x,y,targets);
    if(nearest)return nearest;
@@ -932,6 +950,7 @@ function setup(renderer){
     return true;
    });
    let preferred;
+   if(mode==='bamboo'&&bamboo.seesaw.phase==='ride')preferred='panda-seesaw';
    if(mode==='coast'&&coast.penguins.some(p=>p.phase==='swim'))preferred='coast-stone';
    if(mode==='ranch'&&nightGoal)preferred='ranch-dog';
    if(mode==='eucalyptus'&&nightGoal)preferred='hedgehog-den';
@@ -945,7 +964,10 @@ function setup(renderer){
  }
  function updateCursor(intent){
   let next='default';
-  if(brushing()||(mode==='orchard'&&orchard.toy.phase==='carry'))next='toothbrush';
+  if(gesture?.seesaw)next='toy-held';
+  else if(brushing())next='toothbrush';
+  else if(mode==='orchard'&&orchard.toy.phase==='carry')next='toy-held';
+  else if(intent?.kind==='cat-toy')next='toy-pickup';
   else if(gesture?.moving)next='pan';
   else if(pointer!==null||intent?.kind==='water'||intent?.kind==='river-water'||intent?.kind==='coast-water')next='water';
   else if((intent?.kind==='site'&&intent.index===1)||['sloth-leaf','sloth-bough','gum-leaves','gum-bough','panda-bamboo','ranch-hay'].includes(intent?.kind))next='leaf';
@@ -963,7 +985,13 @@ function setup(renderer){
    audio.wake();
    pointer=ev.pointerId;pond.guide(intent.location,true);
    updateCursor(intent);
-  }else gesture={id:ev.pointerId,x,y,lastX:x,lastY:y,panX,panY,intent,mapPin,moving:false};
+  }else{
+   gesture={id:ev.pointerId,x,y,lastX:x,lastY:y,panX,panY,intent,mapPin,moving:false};
+   if(mode==='bamboo'&&intent?.kind==='panda-seesaw'&&!nightGoal){
+    audio.wake();wakeTap=null;
+    gesture.seesaw=true;bamboo.pressSeesaw();updateCursor(intent);
+   }
+  }
  }
  // 天亮时记住宝宝刚点的动物，等它看得见时再回应。切换场景或日月会取消旧点按。
  const morningActors={
@@ -976,7 +1004,7 @@ function setup(renderer){
   sloth:rainforest.sloth,'sloth-leaf':rainforest.sloth,'sloth-bough':rainforest.sloth,
   penguin:coast.penguins,'coast-ramp':coast.penguins,'coast-stone':coast.penguins,
   silvereye:gum.bird,'panda-mother':bamboo.bears[0],'panda-left':bamboo.bears[1],'panda-right':bamboo.bears[2],
-  'panda-bamboo':bamboo.bears[0],'panda-slope':bamboo.bears[1]
+  'panda-bamboo':bamboo.bears[0],'panda-slope':bamboo.bears[1],'panda-seesaw':bamboo.bears[2]
  };
  const waking=new Set();
  let wakeTap=null;
@@ -997,13 +1025,21 @@ function setup(renderer){
  function playIntent(intent){
   if(!intent)return;
   audio.wake();wakeTap=null;
+  if(mode==='orchard'&&orchard.toy.phase==='carry'){
+   if(intent.kind==='cat-tease'){guideCatToy(intent.x,intent.y);return;}
+   orchard.putToyDown();
+   if(intent.kind==='cat-toy-rest')return;
+  }
   const entry=intent.kind==='owl'?asia.owl:morningActors[intent.kind];
   const animal=Array.isArray(entry)?entry[intent.index]:entry;
   if(animal&&waking.has(animal)){wakeTap={animal,intent};return;}
   if(intent.kind==='frog')pond.tapFrog();
   if(gumKinds.includes(intent.kind))gum.tap(intent.kind);
   if(intent.kind.startsWith('ranch-'))ranch.tap(intent.kind.slice(6),intent.index??0);
-  if(bambooKinds.includes(intent.kind))bamboo.tap(intent.kind);
+  if(bambooKinds.includes(intent.kind)){
+   if(intent.kind==='panda-seesaw'&&mode==='overview'&&!nightGoal)openView('bamboo');
+   bamboo.tap(intent.kind);
+  }
   if(intent.kind==='macaw')macaw.tap();
   if(intent.kind==='croc')croc.tap();
   if(intent.kind==='ice-cave')ice.tapCave();
@@ -1026,7 +1062,10 @@ function setup(renderer){
   if(intent.kind==='apple')orchard.tapApple(intent.index);
   if(intent.kind==='dog')orchard.tapDog();
   if(intent.kind==='cat')orchard.tapCat();
-  if(intent.kind==='cat-toy')orchard.tapToy(rig.azimuth);
+  if(intent.kind==='cat-toy'){
+   if(mode==='overview')openView('orchard');
+   orchard.tapToy(viewFor('orchard',width/playHeight).azimuth);
+  }
   if(intent.kind==='basket')orchard.tapBasket();
   if(intent.kind==='hive')orchard.tapHive();
   if(intent.kind==='butterfly')orchard.tapButterfly();
@@ -1098,6 +1137,7 @@ function setup(renderer){
   const [x,y]=local(ev);
   hintIdleAt=pond.time;
   if(ev.pointerType==='mouse')hoverPoint=x>=0&&x<width&&y>=0&&y<height?[x,y]:null;
+  if(gesture?.seesaw)return;
   if(mode==='orchard'&&gesture?.intent?.kind==='cat-toy'&&orchard.toy.phase==='rest'&&
    Math.hypot(x-gesture.x,y-gesture.y)>10)orchard.tapToy(rig.azimuth);
   if(mode==='orchard'&&orchard.toy.phase==='carry'){
@@ -1143,7 +1183,8 @@ function setup(renderer){
  function endPointer(ev){
   if(gesture&&(!ev||ev.pointerId===gesture.id)){
    const closed=gesture;gesture=null;
-   if(ev?.type==='pointerup'&&!closed.moving){
+   if(closed.seesaw)bamboo.releaseSeesaw();
+   else if(ev?.type==='pointerup'&&!closed.moving){
     if(closed.mapPin){
      const released=document.elementFromPoint(ev.clientX,ev.clientY);
      if(closed.mapPin.contains(released))openView(closed.mapPin.id.slice('atlas-'.length));
@@ -1566,6 +1607,7 @@ function setup(renderer){
    atlas:mode==='overview'?{x:rig.x,z:rig.z,focus:atlasFocus,visible:[...atlasVisible]}:null,
    ranch:{targets:ranchView.targets.map(t=>({...t.state,kind:t.kind,index:t.index,screen:worldScreen(ranchView.point(t)),bodyScreen:t.body?worldScreen(ranchView.point(t,true)):null})),events:ranchEvents.map(e=>({...e}))},
    bamboo:{...Object.fromEntries(bambooKinds.map((kind,i)=>[kind,{...bamboo.bears[i],screen:worldScreen(bambooView.point(kind,fanPosition))}])),play:{...bamboo.play},
+    seesaw:{...bamboo.seesaw,screenPoints:[-1,0,1].map(u=>worldScreen(bambooView.pointOnSeesaw(u,fanPosition)))},
     events:bambooEvents.map(e=>({...e}))},
    eucalyptus:{...Object.fromEntries(gumKinds.map(kind=>[kind,{screen:worldScreen(gumView.point(kind,fanPosition)),clickable:gum.canTap(kind)}])),
     mother:{...gum.ground.wallaby},grass:{...gum.ground.grass},burrow:{...gum.ground.hedgehog},events:gumEvents.map(e=>({...e}))},
