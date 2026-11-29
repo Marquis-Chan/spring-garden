@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {makeRabbitCarrot} from './orchard-carrot.js';
+import {makeCatBush} from './orchard-cat-bush.js';
 import {branch,pathStrip} from './grove-diorama.js';
 import {groundHeight} from './diorama.js';
 
@@ -131,7 +132,7 @@ function makeBasket(root,p){
  return basket;
 }
 function gardenDetails(root){
- for(const [i,[x,z,s]] of [[1.89,6.66,.8],[2.71,5.18,.64],[7.23,6.85,.65],
+ for(const [i,[x,z,s]] of [[1.89,6.66,.8],[3.38,3.97,.64],[7.23,6.85,.65],
   [6.69,5.95,.62],[5.1,4.09,.55]].entries()){
   const y=groundHeight(x,z);
   mesh(root,round,grass,x,y-.042,z,[s*.37,.063,s*.22],false);
@@ -142,7 +143,7 @@ function gardenDetails(root){
   }
   if(i%3===0)petals(root,{x:x+.11,y:y+.20,z:z-.13},i);
  }
- mesh(root,round,clay('#b2a48a'),2.10,.31,6.35,[.45,.19,.31]);
+ mesh(root,round,clay('#b2a48a'),1.47,.31,6.12,[.40,.16,.29]);
  mesh(root,round,clay('#c8b69a'),7.12,.36,7.23,[.38,.14,.27]);
 }
 function makeFoxtail(root,home){
@@ -199,10 +200,11 @@ export function makeOrchardDiorama(scene,points){
  const apples=points.apples.map((_,i)=>fruit(root,i));
  const carrot=makeRabbitCarrot(root);
  const foxtail=makeFoxtail(root,points.catToy);
+ const catBush=makeCatBush(root,points.catHideBush);
  let hiveAt=-99;
  return {
   root,
-  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root,catToy:foxtail.root,catToyNest:foxtail.nest},
+  hintNodes:{apple:apples.map(({root})=>root),hive,basket,flowers:flowerHeads,carrot:carrot.root,catToy:foxtail.root,catToyNest:foxtail.nest,catHideBush:catBush.root},
   react(event,time){
    if(event.type==='bee-flight')hiveAt=time;
    if(event.type==='cat-toy-touch')foxtail.scatter(event,time);
@@ -210,6 +212,7 @@ export function makeOrchardDiorama(scene,points){
   tick(model,hover,family){
    carrot.tick(family?.carrot);
    foxtail.tick(model.toy,model.time,model.cat.sleep<.2);
+   catBush.tick(model.catHide);
    for(const [i,a] of model.apples.entries()){
     const f=apples[i];
     f.root.position.set(a.x,a.y,a.z);f.root.rotation.x=a.rotation;

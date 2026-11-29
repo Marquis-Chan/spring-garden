@@ -1,5 +1,7 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
 
+export const seedPodRadius = .265;
+
 export const savannaPoints = {
   floor: .38,
   elephant: { x: 16.20, y: .38, z: 5.02 },
@@ -11,7 +13,9 @@ export const savannaPoints = {
   zebraRun: { x: 18.26, y: .38, z: 7.86 },
   lion: { x: 21.20, y: .58, z: 6.12 },
   rock: { x: 21.20, y: .38, z: 6.18 },
-  lionGrass: { x: 21.64, y: .77, z: 6.82 }
+  lionGrass: { x: 21.64, y: .77, z: 6.82 },
+  seedPod: { x: 19.27, y: .38 + seedPodRadius, z: 8.72 },
+  podAtRock: { x: 20.61, y: .38 + seedPodRadius, z: 7.36 }
 };
 
 // 每簇三片叶的自由端。模型和动作共用同一位置，吃掉外侧一片后才够下一片。
@@ -34,6 +38,7 @@ const giraffeWalk = [{x:19.43,z:5.41},{x:19.98,z:5.16},{x:19.43,z:4.52},
   {x:18.19,z:4.77},{x:17.94,z:5.23},{x:18.69,z:5.30}];
 const feedingStands=[{x:18.69,z:4.91},{x:19.64,z:4.90}];
 const lionWalk = [{ x: 21.345, z: 6.135 }, { x: 21.055, z: 6.135 }];
+const catchingStand = { x: 20.98, z: 6.53 };
 const giraffeHoofStance = [
   { x: -.222, z: .324 }, { x: -.215, z: -.669 },
   { x: .222, z: .324 }, { x: .215, z: -.669 }
@@ -77,8 +82,11 @@ export function createSavanna(emit = () => {}) {
   const giraffe = { ...points.giraffe, yaw: .06, time: 0, gait: 0, stride: 0, browse: 0, chew: 0, reachX: 0, reachY: 2.60, reachZ: .73 };
   const zebra = { ...points.zebra, yaw: restYaw, time: 0, stride: 0, gait: 0, listen: 0, notice: 0, sleep: 0, call: 0, shake: 0 };
   const lion = { ...points.lion, yaw: -.67, time: 0, gait: 0, stride: 0, roar: 0, stretch: 0,
-    attention: 0, paw: 0, pawX: 0, pawY: 0, pawZ: 0 };
+    attention: 0, paw: 0, pawX: 0, pawY: 0, pawZ: 0, podFocus: 0, podPeek: 0, podReach: false };
   const lionGrass = { ...points.lionGrass, cue: 0, bend: 0 };
+  const seedPod = { ...points.seedPod, phase: 'ready', spin: 0, turns: 0 };
+  let podPhaseAt = 0, podReachTime = 0;
+  let podDeparture = null;
   giraffe.feet = giraffeHoofStance.map(stance => footOnGround(giraffe, stance));
   const flowers = points.flowers.map((point, index) => ({ ...point, index, wet: 0, bloom: 0, selected: index === 0 }));
   const leaves = points.leaves.map((point, index) => ({ ...point, index, bend: 0, remaining: maxLeaves, selected: index === 0 }));
@@ -514,14 +522,145 @@ export function createSavanna(emit = () => {}) {
     lionPawing = {heading,target,leaf,started:time,at:null,hit:false};
   }
 
+  function tapSeedPod() {
+    if (seedPod.phase !== 'ready') return;
+    seedPod.phase = 'incoming';
+    podPhaseAt = time;
+    podReachTime = 0;
+    lionRoarAt = -Infinity;
+    emit({ type: 'seed-pod-send', ...position(seedPod) });
+  }
+
+  function leaveSeedPod() {
+    if (seedPod.phase === 'ready' || seedPod.phase === 'leaving') return;
+    podDeparture = {
+      progress: distance(seedPod, points.seedPod) / distance(points.podAtRock, points.seedPod),
+      paw: lion.podReach ? lion.paw : 0, focus: lion.podFocus, peek: lion.podPeek
+    };
+    seedPod.phase = 'leaving';
+    podPhaseAt = time;
+  }
+
+  function rollPod(progress) {
+    const from = points.seedPod, to = points.podAtRock;
+    seedPod.x = mix(from.x, to.x, progress);
+    seedPod.z = mix(from.z, to.z, progress);
+    seedPod.spin = distance(from, to) * progress / seedPodRadius;
+    // 不规则的硬壳贴地滚动。每经过一瓣，重心只有很轻微的起伏。
+    seedPod.y = from.y + .010 * Math.sin(Math.PI * progress) * Math.abs(Math.sin(seedPod.spin * 2.5));
+  }
+
+  // 将实物接触点换算到狮子的局部坐标，枝叶用趾尖，种荚用掌垫。
+  function aimPaw(x, y, z) {
+    const dx = x - lion.x, dz = z - lion.z;
+    const c = Math.cos(lion.yaw), s = Math.sin(lion.yaw);
+    lion.pawX = dx * c - dz * s;
+    lion.pawZ = dx * s + dz * c;
+    lion.pawY = y - lion.y;
+  }
+
+  function stepSeedPod(dt, free) {
+    let age = time - podPhaseAt;
+    if (seedPod.phase === 'leaving') {
+      const travel = ease(age / .78);
+      rollPod(podDeparture.progress * (1 - travel));
+      if (free) {
+        lion.podReach = podDeparture.paw > 0;
+        lion.paw = podDeparture.paw * (1 - ease(age / .31));
+        lion.attention = lion.podFocus = podDeparture.focus * (1 - ease(age / .42));
+        lion.podPeek = podDeparture.peek * (1 - ease(age / .40));
+      }
+      if (travel === 1) {
+        seedPod.phase = 'ready';
+        lion.podReach = false;
+        podDeparture = null;
+      }
+      return;
+    }
+    if (seedPod.phase === 'incoming') {
+      const travel = clamp(age / 1.36);
+      rollPod(1 - (1 - travel) ** 1.55);
+      if (travel === 1) { seedPod.phase = 'receiving'; podPhaseAt = time; }
+    }
+    if (seedPod.phase === 'returning') {
+      const travel = clamp(age / 1.30);
+      rollPod((1 - travel) ** 1.60);
+      if (travel === 1) {
+        seedPod.phase = 'ready';
+        seedPod.turns++;
+        lionRoutine.next = plainTime + 1.8;
+        emit({ type: 'seed-pod-ready', ...position(seedPod) });
+      }
+    }
+    if (!free || seedPod.phase === 'ready') {
+      podReachTime = 0;
+      if (seedPod.phase === 'holding') seedPod.phase = 'receiving';
+      return;
+    }
+    // 先走到石边，依种荚的来向换脚转身，鼻尖压低之后才出爪。
+    const returning = seedPod.phase === 'returning';
+    lion.podFocus = returning ? 1 - ease((age - .20) / .58) : Math.min(1, lion.podFocus + dt * 4);
+    lion.attention = lion.podFocus;
+    if (!returning) {
+      const beforeYaw = lion.yaw;
+      if (!walking(lion, catchingStand, dt, .82, .55, 4.8)) {
+        const pivot = Math.abs(angleDelta(beforeYaw, lion.yaw));
+        lion.stride += pivot * 2.1;
+        if (dt > 0) lion.gait = Math.max(lion.gait, Math.min(.36, pivot / dt * .10));
+        return;
+      }
+    }
+    const heading = bearing(lion, points.podAtRock) - .24;
+    const turn = angleDelta(lion.yaw, heading);
+    const moved = clamp(turn, -dt * 4.8, dt * 4.8);
+    lion.yaw += moved;
+    lion.stride += Math.abs(moved) * 1.8;
+    lion.gait = Math.min(.38, Math.abs(turn));
+    if (Math.abs(turn) > .04 || seedPod.phase === 'incoming') return;
+
+    // 回拨瞬间，掌垫随果壳向前送一小程，再把前爪收回石面。
+    lion.podReach = true;
+    const follow = returning ? Math.min(.14, distance(seedPod, points.podAtRock)) : 0;
+    const run = distance(points.seedPod, points.podAtRock);
+    const contactX = points.podAtRock.x + (points.seedPod.x - points.podAtRock.x) * follow / run;
+    const contactZ = points.podAtRock.z + (points.seedPod.z - points.podAtRock.z) * follow / run;
+    aimPaw(contactX, points.podAtRock.y + seedPodRadius - .012, contactZ);
+    if (returning) {
+      lion.paw = 1 - ease(age / .37);
+      return;
+    }
+    podReachTime += dt;
+    lion.paw = ease(podReachTime / .40);
+    if (podReachTime < .44) return;
+    if (seedPod.phase === 'receiving' && seedPod.turns % 4 === 2) {
+      seedPod.phase = 'holding';
+      podPhaseAt = time;
+      emit({ type: 'lion-holds-pod', ...position(seedPod) });
+    }
+    age = time - podPhaseAt;
+    if (seedPod.phase === 'holding' && age < .72) {
+      lion.podPeek = ease(age / .22) * (1 - ease((age - .41) / .27));
+      return;
+    }
+    seedPod.phase = 'returning';
+    podPhaseAt = time;
+    emit({ type: 'lion-returns-pod', ...position(seedPod) });
+  }
+
   function stepLion(dt, active) {
     lion.roar = pulse((time - lionRoarAt) / .84);
     lion.stretch = pulse((time - lionStretchAt) / 1.25);
     lionGrass.cue = pulse((time - lionGrassAt) / .52);
     lionGrass.bend = pulse((time - lionGrassHitAt) / .82);
     lion.attention = lion.paw = 0;
+    lion.podReach = false;
+    lion.podPeek = 0;
+    const free = !lionPawing && time - lionRoarAt > .84 && time - lionStretchAt > 1.25;
+    const playing = seedPod.phase !== 'ready';
+    if (!playing || !free) lion.podFocus = 0;
     walkRoutine(lion, lionWalk, lionRoutine, dt,
-      active && !lionPawing && time - lionRoarAt > .84 && time - lionStretchAt > 1.25, .34, .48, 1.85);
+      active && free && !playing, .34, .48, 1.85);
+    if (playing) stepSeedPod(dt, free);
     if (!lionPawing) return;
     const action = lionPawing;
     lion.attention = ease((time-action.started)/.16);
@@ -532,11 +671,7 @@ export function createSavanna(emit = () => {}) {
       lion.gait = Math.min(.38,Math.abs(remaining));
       if (Math.abs(remaining) > .06) return;
       lion.yaw = action.heading;
-      const dx = action.target.x - lion.x, dz = action.target.z - lion.z;
-      const c = Math.cos(lion.yaw), s = Math.sin(lion.yaw);
-      lion.pawX = dx * c - dz * s;
-      lion.pawZ = dx * s + dz * c;
-      lion.pawY = action.target.y - lion.y;
+      aimPaw(action.target.x, action.target.y, action.target.z);
       action.at = time;
     }
     const age = time - action.at;
@@ -576,8 +711,9 @@ export function createSavanna(emit = () => {}) {
   }
 
   return {
-    elephant, giraffe, zebra, lion, lionGrass, flowers, leaves,
+    elephant, giraffe, zebra, lion, lionGrass, seedPod, flowers, leaves,
     get time() { return time; },
-    setNight, step, tapElephant, tapFlower, tapGiraffe, tapBranch, tapZebra, tapLion, tapRock, tapLionGrass
+    setNight, step, tapElephant, tapFlower, tapGiraffe, tapBranch, tapZebra, tapLion, tapRock, tapLionGrass,
+    tapSeedPod, leaveSeedPod
   };
 }

@@ -6,6 +6,29 @@ import {makeCat,makeCorgi} from '../src/orchard-actors.js';
 import {catToyRest} from '../src/cat-toy.js';
 
 const dt=1/60;
+test('三花猫的短口鼻收在脸前，左右胡须伸出面颊轮廓',()=>{
+ const {head}=makeCat(T);
+ const boxOf=name=>{
+  const part=head.getObjectByName(name);
+  part.geometry.computeBoundingBox();
+  return part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
+ };
+ head.updateMatrixWorld(true);
+ const face=boxOf('Calico face'),nose=boxOf('Cat nose');
+ const faceWidth=face.max.x-face.min.x;
+ const eye=head.getObjectByName('Right cat eye socket');
+ assert.ok((nose.max.z-eye.position.z)/faceWidth<.21,'侧脸的鼻尖要靠近眼睛');
+ for(const side of [-1,1]){
+  const whiskers=head.children.filter(p=>p.name==='Splayed whisker');
+  const reaches=whiskers.filter(p=>{
+   p.geometry.computeBoundingBox();
+   const box=p.geometry.boundingBox;
+   return (side<0?-box.min.x:box.max.x)>faceWidth*.68;
+  });
+  assert.equal(reaches.length,3,'三根胡须从颊侧伸出');
+ }
+});
+
 function advance(game,seconds){
  for(let i=0;i<Math.ceil(seconds/dt);i++)game.step(dt,true);
 }

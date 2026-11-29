@@ -247,6 +247,7 @@ function setup(renderer){
  const modelRoots=actors=>actors.map(actor=>actor.root);
  const soloHints={
   'cat-toy':garden.hintNodes.catToy,'cat-toy-rest':garden.hintNodes.catToyNest,
+  'cat-hide-bush':garden.hintNodes.catHideBush,'lion-seed-pod':grassland.hintNodes.seedPod,
   ...gumView.hintNodes,...bambooView.hintNodes,croc:crocView.hintNode,macaw:macawView.bird,
   frog:frog.root,fish:fish.root,rabbit:rabbit.root,bird:bird.root,dog:dog.root,cat:cat.root,
   'ice-cave':iceView.hintNodes.cave,'polar-bear':iceView.hintNodes.bear,
@@ -417,13 +418,16 @@ function setup(renderer){
   garden.react(event,orchard.time);
   if(event.type==='dog-call')playHere('orchard','dog');
   if(event.type==='cat-call')playHere('orchard','cat');
+  if(event.type==='cat-hide-start')audio.stop('cat');
+  if(event.type==='cat-hide-ready')notes.textContent='叶丛里有一对小耳朵';
+  if(event.type==='cat-call'&&event.reason==='found')notes.textContent='找到猫咪了';
   if(event.type==='bee-flight'&&!nightGoal)playHere('orchard','bee');
   if(event.type==='sleep'){
    sleepAt=pond.time;sleeper=event.animal;
    notes.textContent={dog:'小狗睡着了',cat:'猫睡着了',butterfly:'蝴蝶在花上休息',hive:'蜜蜂在巢里睡觉'}[sleeper];
   }
   if(event.type==='apple-basket')notes.textContent='苹果进篮子了';
- });
+ },{groundAt:groundHeight});
  const family=createOrchardRabbits(event=>{
   orchardEvents.push({...event,time:family.time});
   if(orchardEvents.length>55)orchardEvents.shift();
@@ -440,10 +444,11 @@ function setup(renderer){
   grassland.react(event,savanna.time);
   if(event.type.endsWith('-call'))playHere('savanna',event.type.slice(0,-5));
   if(event.type==='spray'&&onStage('savanna')&&!travel)audio.spray();
-  if(event.type==='rock-touch'||event.type==='lion-grass-touch')audio.stop('lion');
+  if(event.type==='rock-touch'||event.type==='lion-grass-touch'||event.type==='seed-pod-send')audio.stop('lion');
   if(event.type==='sleep'){sleepAt=pond.time;sleeper='zebra';notes.textContent='斑马在草地上睡着了';}
   if(event.type==='water-hit')notes.textContent='大象浇到花了';
   if(event.type==='leaf-bite')notes.textContent='长颈鹿吃到嫩叶了';
+  if(event.type==='lion-returns-pod')notes.textContent='狮子把果荚拨回来了';
  });
  const river=createRiver(event=>{
   riverEvents.push({...event,time:river.time});
@@ -622,7 +627,10 @@ function setup(renderer){
   if(next!==fromMode){audio.clear();duckVoiceScene=null;sleepAt=-Infinity;}
   if(fromMode==='overview'&&next==='overview')atlasPosition=null;
   if(fromMode==='river'&&next!=='river')river.returnToothbrush();
-  if(fromMode==='orchard'&&next!=='orchard')orchard.putToyDown();
+  if(fromMode==='orchard'&&next!=='orchard'){
+   orchard.putToyDown();orchard.leaveCatHide();
+  }
+  if(fromMode==='savanna'&&next!=='savanna')savanna.leaveSeedPod();
   if(fromMode==='bamboo'&&next!=='bamboo')bamboo.leaveSeesaw();
   panX=panY=0;
   mode=next;root.dataset.view=mode;
@@ -821,6 +829,7 @@ function setup(renderer){
    for(const leaf of savanna.leaves)add('bough',pos(leaf),.22,.22,25,25,leaf.index);
    for(const flower of savanna.flowers)add('savanna-flower',pos(flower),.34,.26,23,23,flower.index);
    const e=savanna.elephant,n=savanna.giraffe,z=savanna.zebra,l=savanna.lion,rock=savannaPoints.rock;
+   if(savanna.seedPod.phase==='ready')add('lion-seed-pod',worldScreen(savanna.seedPod),.34,.31,26,25);
    add('lion-grass',worldScreen(savannaPoints.lionGrass),.20,.29,21,22);
    add('elephant',pos(e,1.02,.25),1,1.02,32,32);
    add('giraffe',pos(n,1.78),.53,1.48,28,27);
@@ -844,7 +853,11 @@ function setup(renderer){
    for(const a of orchard.apples)if(a.phase==='branch')add('apple',pos(a),.19,.23,21,22,a.id);
    const hive=orchardPoints.hive,basket=orchardPoints.basket;
    const c=orchard.cat,d=orchard.dog,but=orchard.butterfly;
-   if(!nightGoal&&c.sleep<.2&&orchard.toy.phase!=='return'){
+   const hiding=orchard.catHide.phase!=='idle';
+   if(!nightGoal&&(!hiding||orchard.catHide.phase==='hidden')&&orchard.toy.phase==='rest'){
+    add('cat-hide-bush',worldScreen(orchardPoints.catHideBush),.54,.43,29,27);
+   }
+   if(!nightGoal&&!hiding&&c.sleep<.2&&orchard.toy.phase!=='return'){
     add('cat-toy',worldScreen(orchard.toy),.34,.32,27,27);
     const carrying=orchard.toy.phase==='carry';
     add(carrying?'cat-toy-rest':'cat-toy',nodeScreen(garden.hintNodes.catToyNest),.33,.23,22,21,undefined,carrying);
@@ -853,7 +866,9 @@ function setup(renderer){
    add('butterfly',pos(but,.15),.27,.23,20,20);
    orchard.bees.forEach((bee,i)=>{if(bee.visible)add('hive',pos(bee,.11),.20,.19,17,17,i);});
    add('dog',pos(d,.56),.45,.40,25,22);
-   add('cat',pos(c,.52),.40,.38,24,26);
+   // 藏身时的小脸和树叶都可点，轮廓提示只留在叶丛边缘。
+   if(orchard.catHide.phase==='hidden')add('cat',nodeScreen(cat.head),.31,.29,22,22,undefined,false);
+   else if(!hiding)add('cat',pos(c,.52),.40,.38,24,26);
    add('basket',pos(basket,.24),.48,.29,25,24);
    const carrot=family.carrot;
    if(carrot.phase==='ready')add('rabbit-carrot',worldScreen(carrot.clickPoint),.22,.25,22,22);
@@ -887,7 +902,7 @@ function setup(renderer){
    if(nearest&&!['cat','cat-toy'].includes(nearest.kind))return nearest;
    return {kind:'cat-tease',x,y};
   }
-  if(mode==='ranch'||mode==='bamboo'||mode==='eucalyptus'||mode==='overview'||mode==='grove'||mode==='orchard'||mode==='river'||mode==='rainforest'||mode==='asia'||mode==='ocean'){
+  if(mode==='ranch'||mode==='bamboo'||mode==='eucalyptus'||mode==='overview'||mode==='grove'||mode==='orchard'||mode==='savanna'||mode==='river'||mode==='rainforest'||mode==='asia'||mode==='ocean'){
    const nearest=nearestTarget(x,y,targets);
    if(nearest)return nearest;
   }else{
@@ -950,6 +965,7 @@ function setup(renderer){
     return true;
    });
    let preferred;
+   if(mode==='orchard'&&orchard.catHide.phase==='hidden')preferred='cat-hide-bush';
    if(mode==='bamboo'&&bamboo.seesaw.phase==='ride')preferred='panda-seesaw';
    if(mode==='coast'&&coast.penguins.some(p=>p.phase==='swim'))preferred='coast-stone';
    if(mode==='ranch'&&nightGoal)preferred='ranch-dog';
@@ -971,7 +987,7 @@ function setup(renderer){
   else if(gesture?.moving)next='pan';
   else if(pointer!==null||intent?.kind==='water'||intent?.kind==='river-water'||intent?.kind==='coast-water')next='water';
   else if((intent?.kind==='site'&&intent.index===1)||['sloth-leaf','sloth-bough','gum-leaves','gum-bough','panda-bamboo','ranch-hay'].includes(intent?.kind))next='leaf';
-  else if(intent)next=['grass','river-grass','litter','tiger-tuft','lion-grass','wallaby-grass','panda-slope'].includes(intent.kind)?'grass':'animal';
+  else if(intent)next=['grass','river-grass','litter','tiger-tuft','lion-grass','cat-hide-bush','wallaby-grass','panda-slope'].includes(intent.kind)?'grass':'animal';
   if(cursor!==next){cursor=next;canvas.dataset.cursor=next;}
  }
  function beginPlay(ev,mapPin=null){
@@ -995,7 +1011,7 @@ function setup(renderer){
  }
  // 天亮时记住宝宝刚点的动物，等它看得见时再回应。切换场景或日月会取消旧点按。
  const morningActors={
-  dog:orchard.dog,cat:orchard.cat,butterfly:orchard.butterfly,bird:grove.bird,zebra:savanna.zebra,
+  dog:orchard.dog,cat:orchard.cat,'cat-hide-bush':orchard.cat,butterfly:orchard.butterfly,bird:grove.bird,zebra:savanna.zebra,
   turtle:river.turtle,'river-stone':river.turtle,'river-bird':river.bird,'river-duck':river.ducks,duckling:pondYoung.ducks,
   'orchard-rabbit':family.rabbits,'rabbit-carrot':family.rabbits[0],squirrel:woodland.squirrel,pecker:woodland.pecker,
   wood:woodland.pecker,peacock:asia.peacock,'peacock-seeds':asia.peacock,
@@ -1062,6 +1078,10 @@ function setup(renderer){
   if(intent.kind==='apple')orchard.tapApple(intent.index);
   if(intent.kind==='dog')orchard.tapDog();
   if(intent.kind==='cat')orchard.tapCat();
+  if(intent.kind==='cat-hide-bush'){
+   if(mode==='overview')openView('orchard');
+   orchard.tapCatHide();
+  }
   if(intent.kind==='cat-toy'){
    if(mode==='overview')openView('orchard');
    orchard.tapToy(viewFor('orchard',width/playHeight).azimuth);
@@ -1075,6 +1095,10 @@ function setup(renderer){
   if(intent.kind==='bough')savanna.tapBranch(intent.index);
   if(intent.kind==='zebra')savanna.tapZebra();
   if(intent.kind==='lion')savanna.tapLion();
+  if(intent.kind==='lion-seed-pod'){
+   if(mode==='overview')openView('savanna');
+   savanna.tapSeedPod();
+  }
   if(intent.kind==='lion-grass')savanna.tapLionGrass();
   if(intent.kind==='savanna-rock')savanna.tapRock();
   if(intent.kind==='hippo')river.tapHippo();
@@ -1629,7 +1653,8 @@ function setup(renderer){
     rabbits:family.rabbits.map(r=>({...r,screen:orchardRabbitScreen(r)})),
     apples:orchard.apples.map(a=>({...a,screen:point(a.x,a.y,a.z)})),
     dog:{...orchard.dog,screen:point(orchard.dog.x,orchard.dog.y+.56,orchard.dog.z)},
-    cat:{...orchard.cat,screen:point(orchard.cat.x,orchard.cat.y+.52,orchard.cat.z)},
+    cat:{...orchard.cat,screen:point(orchard.cat.x,orchard.cat.y+.52,orchard.cat.z),faceScreen:nodeScreen(cat.head)},
+    catHide:{...orchard.catHide,screen:worldScreen(orchardPoints.catHideBush)},
     toy:{...orchard.toy,screen:worldScreen(orchard.toy)},
     butterfly:{...orchard.butterfly,screen:point(orchard.butterfly.x,orchard.butterfly.y+.15,orchard.butterfly.z)},
     bees:orchard.bees.map(bee=>({...bee,screen:point(bee.x,bee.y+.11,bee.z)})),
@@ -1642,6 +1667,7 @@ function setup(renderer){
     zebra:{...savanna.zebra,screen:point(savanna.zebra.x,savanna.zebra.y+.69,savanna.zebra.z)},
     lion:{...savanna.lion,screen:point(savanna.lion.x,savanna.lion.y+.49,savanna.lion.z+.16)},
     lionGrass:worldScreen(savannaPoints.lionGrass),
+    seedPod:{...savanna.seedPod,screen:worldScreen(savanna.seedPod)},
     flowers:savanna.flowers.map(p=>({...p,screen:point(p.x,p.y,p.z)})),
     leaves:savanna.leaves.map(p=>({...p,screen:point(p.x,p.y,p.z)})),
     rock:point(savannaPoints.rock.x,savannaPoints.rock.y+.21,savannaPoints.rock.z+.68),

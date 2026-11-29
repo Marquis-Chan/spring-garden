@@ -786,7 +786,7 @@ export function makeLion(T) {
   const eyes = [];
   const legs = [];
   const geometry = legPart(T);
-  let pawContact;
+  let pawContact, podContact;
 
   for (const sign of [-1, 1]) {
     const label = sign < 0 ? 'Left' : 'Right';
@@ -805,7 +805,10 @@ export function makeLion(T) {
       const leg = makeLeg(T, root, label + (front ? ' front' : ' rear') + ' lion',
         geometry, golden, sand, 'paw', [front ? 0.126 : 0.117, 0.073, front ? 0.160 : 0.147]);
       if (front) {
-        if (sign > 0) pawContact = group(T, leg.foot, 'Lion grass contact', [0, .058, .166]);
+        if (sign > 0) {
+          pawContact = group(T, leg.foot, 'Lion grass contact', [0, .058, .166]);
+          podContact = group(T, leg.foot, 'Lion seed pod contact', [0, 0, .055]);
+        }
         for (const n of [-1, 0, 1]) {
           mesh(T, leg.foot, 'Small front toe', small, sand, [n * 0.048, 0.035, 0.142],
             [0.039, 0.035, 0.051]);
@@ -820,18 +823,18 @@ export function makeLion(T) {
     [0.061, 0.058, 0.097]).rotation.x = 0.28;
 
   function pose({ time = 0, stride = 0, gait = 0, roar = 0, stretch = 0,
-    attention = 0, paw = 0, pawX = 0, pawY = 0, pawZ = 0 } = {}) {
+    attention = 0, paw = 0, pawX = 0, pawY = 0, pawZ = 0, podFocus = 0, podPeek = 0, podReach = false } = {}) {
     const reaching = s(stretch, 0, 1);
     const voice = s(roar, 0, 1);
     const walk = gait * (1 - Math.max(reaching, voice, paw));
     const weight = Math.sin(stride) * walk;
     const rise = Math.sin(stride * 2) * walk * 0.024;
-    body.position.set(weight * 0.017, 0.655 - reaching * 0.114 + Math.sin(time * 3.1) * 0.008 + rise,
-      -0.125 + reaching * 0.069);
-    body.rotation.set(reaching * 0.272 - voice * 0.052 + paw * .082, 0, weight * 0.045 - paw * .063);
-    head.position.set(0, 0.257 - reaching * 0.083 + voice * 0.028, 0.465 + reaching * 0.106);
-    head.rotation.set(-voice * 0.18 - reaching * 0.11 + attention * .218,
-      Math.sin(time * 1.55) * 0.031 * (1 - voice) + attention * .20, -attention * .071);
+    body.position.set(weight * 0.017, 0.655 - reaching * 0.114 - podFocus * .076 + Math.sin(time * 3.1) * 0.008 + rise,
+      -0.125 + reaching * 0.069 + podFocus * .060);
+    body.rotation.set(reaching * 0.272 - voice * 0.052 + paw * .082 + podFocus * .13, 0, weight * 0.045 - paw * .063);
+    head.position.set(0, 0.257 - reaching * 0.083 + voice * 0.028 - podFocus * .067 + podPeek * .056, 0.465 + reaching * 0.106);
+    head.rotation.set(-voice * 0.18 - reaching * 0.11 + attention * .218 + podFocus * .17 - podPeek * .92,
+      Math.sin(time * 1.55) * 0.031 * (1 - voice) + attention * .20 + podPeek * .37, -attention * .071 + podPeek * .082);
     maneGroup.rotation.x = 0.04 * reaching - 0.043 * voice;
     jaw.rotation.x = voice * 0.86;
     jaw.position.z = 0.103 + 0.105 * voice;
@@ -854,10 +857,10 @@ export function makeLion(T) {
       const lifted = lift * walk * 0.103;
       const brush = front && sign > 0 ? paw : 0;
       const footX = T.MathUtils.lerp(x + sign * reach * 0.031, pawX, brush);
-      const footY = T.MathUtils.lerp(lifted, pawY - .058, brush) + .10 * Math.sin(Math.PI * brush);
-      const footZ = T.MathUtils.lerp(z + (front ? 0.048 : -0.031) + reach * 0.203 + advance, pawZ - .166, brush);
-      leg.place([x + weight * 0.017, (front ? 0.638 : 0.604) - reaching * (front ? 0.205 : 0.077) + rise,
-        z + reach * 0.091],
+      const footY = T.MathUtils.lerp(lifted, pawY - (podReach ? 0 : .058), brush) + (podReach ? .20 : .10) * Math.sin(Math.PI * brush);
+      const footZ = T.MathUtils.lerp(z + (front ? 0.048 : -0.031) + reach * 0.203 + advance, pawZ - (podReach ? .055 : .166), brush);
+      leg.place([x + weight * 0.017, (front ? 0.638 : 0.604) - reaching * (front ? 0.205 : 0.077) - podFocus * (front ? .13 : .025) + rise,
+        z + reach * 0.091 + (front ? podFocus * .070 : 0)],
         [x + sign * reach * 0.023 + (footX - x) * brush * .45,
           (front ? 0.295 : 0.265) - reach * 0.147 + lifted * 0.48 + footY * brush * .39,
           z + (front ? 0.027 : 0.111) + reach * 0.199 + advance * 0.49 + (footZ - z) * brush * .60],
@@ -867,5 +870,5 @@ export function makeLion(T) {
   }
 
   pose();
-  return { root, pose, pawContact };
+  return { root, pose, pawContact, podContact };
 }

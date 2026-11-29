@@ -97,8 +97,9 @@ export function viewFor(mode,ratio) {
   azimuth:mix(-.045,-.23,portrait),elevation:mix(.67,.73,portrait)
  };
  if(mode==='orchard')return {
-  x:mix(4.55,4.34,portrait),y:mix(2.17,1.62,portrait),z:mix(5.94,6.10,portrait),
-  height:Math.max(7.40,mix(9.50,6.95,portrait)/ratio),
+  // 竖屏取景把叶丛两侧探出的脸和右边的蜂花一起留在可点范围。
+  x:mix(4.55,3.87,portrait),y:mix(2.17,1.62,portrait),z:mix(5.94,6.10,portrait),
+  height:Math.max(7.40,mix(9.50,7.76,portrait)/ratio),
   azimuth:mix(.018,-.14,portrait),elevation:mix(.23,.37,portrait)+Math.PI/18
  };
  if(mode==='savanna')return {

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {branch,crownGeometry,pathStrip} from './grove-diorama.js';
-import {browseLeafTip,savannaWaterArc} from './savanna-state.js';
+import {browseLeafTip,savannaWaterArc,seedPodRadius} from './savanna-state.js';
 
 const clay=(color,roughness=.83,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
 const soft=new T.SphereGeometry(1,24,14),small=new T.SphereGeometry(1,12,9);
@@ -110,6 +110,47 @@ function grassesOnRock(root,p){
  }
  return tuft;
 }
+
+// 五瓣风干果壳的凹缝、浅脊和短梗一起随滚动翻转，小屏上也看得出方向。
+function makeSeedPod(root, points){
+ const home=points.seedPod, to=points.podAtRock, radius=seedPodRadius;
+ const pod=group(root,home.x,home.y,home.z);
+ pod.name='可传给狮子的干种荚';
+ const hull=group(pod);
+ // 果梗略朝滚轴一侧，硬壳着地时，细梗不会插入泥地。
+ hull.rotation.set(1.0,.38,-.72);
+ const geo=new T.SphereGeometry(1,64,36), vertices=geo.attributes.position, colors=[];
+ const ridge=new T.Color('#de9f51'), seam=new T.Color('#7e452e'), pale=new T.Color('#efc881');
+ const color=new T.Color();
+ for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i), y=vertices.getY(i), z=vertices.getZ(i);
+  const a=Math.atan2(z,x), belt=Math.sqrt(Math.max(0,1-y*y));
+  const joint=(1+Math.cos(a*5+y*.63))*.5;
+  const groove=joint**6*belt;
+  const r=radius*(1-.068*groove);
+  vertices.setXYZ(i,x*r,y*radius*.99,z*r);
+  color.copy(ridge).lerp(seam,.15+.71*groove+.11*(1-y)*.5);
+  color.lerp(pale,.38*belt*(1-joint)**2+.07*(1+Math.sin(16*a+6*y))*belt);
+  colors.push(color.r,color.g,color.b);
+ }
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ add(hull,'干种荚果壳',geo,clay('#ffffff',.82,{vertexColors:true}),0,0,0);
+ const husk=clay('#955e39'), straw=clay('#d7ae77');
+ add(hull,'种荚蒂座',small,husk,0,radius*.969,0,[.062,.026,.059]);
+ curve(hull,[[0,radius,0],[.009,.30,0],[.042,.322,-.009],[.060,.316,-.015]],.016,husk);
+ for(let i=0;i<5;i++){
+  const a=i*2*Math.PI/5;
+  const sepal=add(hull,'干萼',small,straw,.050*Math.sin(a),radius*.94,.050*Math.cos(a),[.021,.010,.047],false);
+  sepal.rotation.set(.25,a,0,'YXZ');
+ }
+ add(hull,'脱落的花痕',small,husk,0,-radius*.965,0,[.041,.014,.042]);
+ const axis=new T.Vector3(to.z-home.z,0,home.x-to.x).normalize();
+ return {pod, update(p){
+  pod.position.set(p.x,p.y,p.z);
+  pod.quaternion.setFromAxisAngle(axis,p.spin);
+ }};
+}
 function setSparkles(bundle,source,spray,age){
  for(const [i,m] of bundle.entries()){
   const q=(age-i*.017)/savannaWaterArc.flight;
@@ -138,6 +179,7 @@ export function makeSavannaDiorama(scene,points){
  const beds=points.flowers.map((p,i)=>flower(root,p,i));
  const rock=baskingRock(root,points.rock);
  const lionGrass=grassesOnRock(root,points.lionGrass);
+ const seedPod=makeSeedPod(root,points);
  const chips=[[14.39,5.14],[22.84,5.84],[15.14,8.65],[19.77,9.28],[22.85,8.82]];
  for(const [i,[x,z]] of chips.entries()){
   add(root,'浅色石子',small,rocks[i%3],x,.419,z,[.15+.033*(i%3),.064,.14]);
@@ -173,7 +215,7 @@ export function makeSavannaDiorama(scene,points){
  let spray=null,contact=null,scoopAt=-99;
  return {
   root,
-  hintNodes:{bough:treeLeaves.map(({cluster,twig})=>[cluster,twig]),flower:beds.map(({core})=>core),rock,lionGrass},
+  hintNodes:{bough:treeLeaves.map(({cluster,twig})=>[cluster,twig]),flower:beds.map(({core})=>core),rock,lionGrass,seedPod:seedPod.pod},
   react(e,time){
    if(e.type==='scoop')scoopAt=time;
    if(e.type==='spray')spray={at:time,to:new T.Vector3(e.x,e.y,e.z),origins:[]};
@@ -189,6 +231,7 @@ export function makeSavannaDiorama(scene,points){
   },
   tick(model,nozzle,night,shade){
    const time=model.time;
+   seedPod.update(model.seedPod);
    lionGrass.rotation.x=model.lionGrass.bend*.57;
    lionGrass.rotation.z=Math.sin(time*22)*model.lionGrass.cue*.11-model.lionGrass.bend*.86;
    for(const [i,bed] of beds.entries()){

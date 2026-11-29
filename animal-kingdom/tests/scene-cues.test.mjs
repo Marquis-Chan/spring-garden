@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sceneCues, sceneCue } from '../src/scene-cues.js';
 
+test('草原果荚和果园藏身的叶丛都能被发现，猫藏好后再次提示叶丛', () => {
+  const pod = {kind:'lion-seed-pod'};
+  const bush = {kind:'cat-hide-bush'};
+  const carrot = {kind:'rabbit-carrot'};
+  assert.equal(sceneCue('savanna', 3.8, [pod])?.target, pod);
+  assert.equal(sceneCue('orchard', 3.8, [bush])?.target, bush);
+  assert.equal(sceneCue('orchard', 10.8, [bush,carrot], bush.kind)?.target, bush);
+});
+
 test('各近景轮流提示两个不同的联动入口，中间留出安静时间', () => {
   assert.equal(Object.keys(sceneCues).length, 13);
   for (const [mode, targets] of Object.entries(sceneCues)) {

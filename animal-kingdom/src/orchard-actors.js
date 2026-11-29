@@ -1,4 +1,5 @@
 import {corgiLegs} from './corgi-walk.js';
+import {catPeekStep} from './cat-hide.js';
 
 function group(T, parent, name, position = [0, 0, 0]) {
   const result = new T.Group();
@@ -72,52 +73,96 @@ function cord(T, parent, name, points, radius, material, sections = 8) {
   return mesh(T, parent, name, new T.TubeGeometry(curve, sections, radius, 5, false), material);
 }
 
-function eye(T, parent, name, center, yaw, sphere, rim, dark, shine, crease, narrow = 1) {
-  const socket = group(T, parent, name + ' socket', center);
-  socket.rotation.set(-0.22, yaw, 0);
-  const opening = group(T, socket, name + ' opening');
-  mesh(T, opening, 'Iris rim', sphere, rim, [0, 0, 0], [0.055, 0.046, 0.025]);
-  mesh(T, opening, 'Polished pupil', sphere, dark, [0, 0.001, 0.019], [0.042 * narrow, 0.039, 0.018]);
-  mesh(T, opening, 'Eye light', sphere, shine, [-0.013, 0.014, 0.035], [0.009, 0.008, 0.004]);
-  const fold = cord(T, socket, name + ' closed fold', [
-    [-0.043, 0.005, 0.019], [-0.020, -0.007, 0.025],
-    [0, -0.012, 0.027], [0.020, -0.007, 0.025], [0.043, 0.005, 0.019],
-  ], 0.0037, crease);
-  fold.castShadow = false;
-  return (sleep, blink) => {
-    opening.scale.y = Math.max(0.014, (1 - sleep) * blink);
-    opening.visible = sleep < 0.98;
-    fold.visible = sleep > 0.64;
+// 眼面顺着颊骨转向侧面。眨眼时沿同一张脸收拢，睡着时只留下弯眼线。
+function catEye(T, head, side, sign, depth, painted, ink) {
+  const x0=sign*.119, y0=.048, z0=depth(x0,y0);
+  const socket=group(T,head,side+' cat eye socket',[x0,y0,z0]);
+  const samples=[],positions=[],colors=[],indices=[];
+  const jade=new T.Color('#96ae86'),gold=new T.Color('#bd9d66');
+  const irisEdge=new T.Color('#596c53'),dark=new T.Color('#242823'),shine=new T.Color('#fffcdf');
+  const shade=new T.Color(),smooth=T.MathUtils.smoothstep;
+  const rings=18,segments=64;
+  for(let row=0;row<=rings;row++)for(let j=0;j<segments;j++){
+    const radius=row/rings,a=2*Math.PI*j/segments,u=radius*Math.cos(a),v=radius*Math.sin(a);
+    const x=.061*u, tilt=sign*.009*u, height=.048*v*(1-.49*u*u);
+    const bulge=.002+.011*(1-radius*radius);
+    samples.push([x,tilt,height,bulge]);
+    positions.push(x,tilt+height,depth(x0+x,y0+tilt+height)+bulge-z0);
+    const edge=Math.hypot(u*1.10,v);
+    shade.copy(jade).lerp(gold,.38*(1-v)*.5).lerp(irisEdge,.63*smooth(edge,.62,.99));
+    shade.lerp(dark,1-smooth(Math.hypot((u+.06*sign)/.43,v/.84),.86,1));
+    shade.lerp(dark,smooth(radius,v>0?.84:.90,.98));
+    shade.lerp(shine,1-smooth(Math.hypot((u+.21)/.135,(v-.34)/.16),.75,1.2));
+    colors.push(shade.r,shade.g,shade.b);
+    if(row<rings){
+      const current=row*segments+j,next=row*segments+(j+1)%segments;
+      indices.push(current,current+segments,next+segments,current,next+segments,next);
+    }
+  }
+  const geometry=new T.BufferGeometry(),vertices=new T.Float32BufferAttribute(positions,3);
+  geometry.setAttribute('position',vertices);geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const eye=mesh(T,socket,'Almond cat eye',geometry,painted);
+  const lid=cord(T,socket,'Sleeping cat eyelid',[-1,-.5,0,.5,1].map(u=>{
+    const x=.06*u,y=sign*.009*u-.008*(1-u*u);
+    return [x,y,depth(x0+x,y0+y)+.003-z0];
+  }),.0036,ink);
+  let last=1;
+  return (sleep,blink)=>{
+    const aperture=(1-sleep)*blink;
+    eye.visible=aperture>.055;lid.visible=aperture<.21;
+    if(!eye.visible||Math.abs(aperture-last)<.003)return;
+    last=aperture;
+    samples.forEach(([x,tilt,height,bulge],i)=>{
+      const y=tilt+height*aperture;
+      vertices.setXYZ(i,x,y,depth(x0+x,y0+y)+.002+(bulge-.002)*aperture-z0);
+    });
+    vertices.needsUpdate=true;geometry.computeVertexNormals();
   };
 }
 
-function leg(T, root, name, sphere, coat, sock, pad, size) {
-  const upper = mesh(T, root, name + ' upper leg', sphere, coat);
-  const lower = mesh(T, root, name + ' ankle', sphere, sock);
-  const paw = group(T, root, name + ' paw');
-  const [width, height, length] = size;
-  mesh(T, paw, 'Rounded paw', sphere, pad, [0, 0, 0.024], [width, height, length]);
-  const from = new T.Vector3();
-  const bend = new T.Vector3();
-  const contact = new T.Vector3();
-  const axis = new T.Vector3();
-  const up = new T.Vector3(0, 1, 0);
-
-  function fit(part, a, b, rx, rz) {
-    axis.subVectors(b, a);
-    part.position.copy(a).lerp(b, 0.47);
-    part.scale.set(rx, axis.length() * 0.58 + 0.029, rz);
-    part.quaternion.setFromUnitVectors(up, axis.normalize());
+// 猫腿用一层连续的皮毛包住肩、膝和踝。抬爪或收腹时，白袜随小腿弯曲。
+function catLeg(T,root,name,front,painted,fur,sock){
+  const paw=group(T,root,name+' paw'),sides=16;
+  const radii=front
+    ? [[.006,.009],[.059,.079],[.047,.055],[.037,.038],[.052,.034],[.002,.003]]
+    : [[.007,.013],[.085,.119],[.068,.091],[.035,.040],[.055,.035],[.002,.003]];
+  const profile=new T.CatmullRomCurve3(radii.map(([x,z])=>new T.Vector3(x,0,z)),false,'catmullrom',.42).getPoints(24);
+  const geo=new T.BufferGeometry(),attr=new T.Float32BufferAttribute(new Float32Array(profile.length*sides*3),3);
+  const colors=[],indices=[],shade=new T.Color();
+  const angles=Array.from({length:sides},(_,j)=>[Math.cos(j*2*Math.PI/sides),Math.sin(j*2*Math.PI/sides)]);
+  for(let i=0;i<profile.length;i++)for(let j=0;j<sides;j++){
+    const a=i*sides+j,b=i*sides+(j+1)%sides;
+    shade.copy(fur.color).lerp(sock.color,T.MathUtils.smoothstep(i+.4*angles[j][0],front?6:9,front?8:11));
+    colors.push(shade.r,shade.g,shade.b);
+    if(i<profile.length-1)indices.push(a,b,a+sides,b,b+sides,a+sides);
   }
-
-  return (hip, joint, foot, pitch = 0, yaw = 0) => {
-    from.set(...hip);
-    bend.set(...joint);
-    contact.set(...foot);
-    fit(upper, from, bend, width * 1.24, length * 1.03);
-    fit(lower, bend, contact, width * 0.86, length * 0.68);
-    paw.position.copy(contact);
-    paw.rotation.set(pitch, yaw, 0);
+  geo.setAttribute('position',attr.setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);
+  const skin=mesh(T,root,name+' coat',geo,painted);skin.frustumCulled=false;
+  const curve=new T.CatmullRomCurve3(Array.from({length:6},()=>new T.Vector3()),false,'centripetal');
+  const [top,hip,knee,ankle,ball,toe]=curve.points,center=new T.Vector3(),tangent=new T.Vector3();
+  const lateral=new T.Vector3(),forward=new T.Vector3();
+  return (joint,mid,foot,pitch=0,yaw=0)=>{
+    hip.set(...joint);knee.set(...mid);
+    paw.position.set(...foot);paw.rotation.set(pitch,yaw,0);
+    ankle.set(0,.024,-.010).applyQuaternion(paw.quaternion).add(paw.position);
+    ball.set(0,-.005,.033).applyQuaternion(paw.quaternion).add(paw.position);
+    toe.set(0,-.012,front?.085:.093).applyQuaternion(paw.quaternion).add(paw.position);
+    top.subVectors(hip,knee).normalize().multiplyScalar(front?.124:.142).add(hip);
+    top.x-=Math.sign(joint[0])*(front?.058:.053);
+    profile.forEach((size,row)=>{
+      const t=row/(profile.length-1);
+      curve.getPoint(t,center);curve.getTangent(t,tangent);
+      lateral.set(1,0,0).addScaledVector(tangent,-tangent.x).normalize();
+      forward.crossVectors(tangent,lateral);
+      angles.forEach(([c,s],j)=>{
+        const x=size.x*c,z=size.z*s;
+        attr.setXYZ(row*sides+j,center.x+x*lateral.x+z*forward.x,
+          center.y+x*lateral.y+z*forward.y,center.z+x*lateral.z+z*forward.z);
+      });
+    });
+    attr.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
   };
 }
 
@@ -135,6 +180,22 @@ function roundedSections(T,sections){
     const center=curves[0].getPoint(i/count),size=curves[1].getPoint(i/count);
     return [center.x,center.y,size.x,size.y];
   });
+}
+
+// 从口鼻往后找第一个包含采样点的截面，插值得到眼睑贴合的颊面。
+function faceSurface(sections){
+  return (x,y)=>{
+    let outside=1;
+    for(let i=sections.length-1;i>=0;i--){
+      const [z,cy,w,h]=sections[i],d=(x/w)**2+((y-cy)/h)**2-1;
+      if(d<=0){
+        const next=sections[i+1];
+        return next?z+(next[0]-z)*(-d)/(outside-d):z;
+      }
+      outside=d;
+    }
+    return 0;
+  };
 }
 
 // 一条连续的毛皮从肩或髋包到腕、跗部。后膝向前，飞节向后；白袜随小腿一起弯曲。
@@ -294,18 +355,7 @@ export function makeCorgi(T) {
   ]);
   mesh(T,head,'Corgi broad forehead',sculpt(T,headSections,96,face),painted);
   // 按脸部放样截面取前表面深度，使眼圈和嘴角从正面、侧面都贴在脸上。
-  function faceDepth(x,y){
-    let outside=1;
-    for(let i=headSections.length-1;i>=0;i--){
-      const [z,cy,w,h]=headSections[i],d=(x/w)**2+((y-cy)/h)**2-1;
-      if(d<=0){
-        const next=headSections[i+1];
-        return next?z+(next[0]-z)*(-d)/(outside-d):z;
-      }
-      outside=d;
-    }
-    return 0;
-  }
+  const faceDepth=faceSurface(headSections);
   const leather=sculpt(T,roundedSections(T,[
     [-.025,.004,.040,.023],[-.009,.007,.067,.033],[.012,.003,.071,.035],
     [.028,-.001,.056,.030],[.039,-.002,.030,.021],[.042,-.004,.007,.010]
@@ -615,15 +665,42 @@ function paintedTail(T, points, colors) {
       position.setXYZ(i, center.x + (position.getX(i) - center.x) * taper,
         center.y + (position.getY(i) - center.y) * taper,
         center.z + (position.getZ(i) - center.z) * taper);
-      const band = Math.sin(t * 24.8 + Math.cos(j / radial * Math.PI * 2) * 0.38);
-      color.copy(oat).lerp(amber, smooth(band, -0.18, 0.34))
-        .lerp(charcoal, Math.max(smooth(band, 0.60, 0.93) * 0.88, smooth(t, 0.84, 0.99)));
+      const band = Math.sin(t * 21.5 + Math.cos(j / radial * Math.PI * 2) * 0.48);
+      color.copy(amber).lerp(oat,.32*(1-t))
+        .lerp(charcoal,Math.max(.68*smooth(band,.49,.85),smooth(t,.79,.93)));
       tint.push(color.r, color.g, color.b);
     }
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
   geometry.computeVertexNormals();
   return geometry;
+}
+
+// 宽耳根接进颅骨，卷边绕过耳尖，内侧向后凹成真正的耳窝。
+function cuppedCatEar(T,fur){
+  const contour=new T.CatmullRomCurve3([
+    [-.088,-.016],[-.044,-.048],[.060,-.032],[.093,.016],[.085,.104],
+    [.066,.188],[.054,.195],[.033,.173],[-.019,.104],[-.068,.046]
+  ].map(([x,y])=>new T.Vector3(x,y,0)),true,'catmullrom',.38).getPoints(48).slice(0,-1);
+  const rings=[[.01,-.052,fur],[.74,-.043,fur],[1,-.002,fur],
+    [.99,.014,fur],[.86,.030,fur],[.74,.025,'#dfac99'],[.53,.006,'#daa296'],
+    [.26,-.010,'#bd837d'],[.01,-.014,'#b9817b']];
+  const pos=[],colors=[],indices=[],tint=new T.Color(),n=contour.length;
+  for(const [i,[scale,z,coat]] of rings.entries()){
+    tint.set(coat);
+    contour.forEach((p,j)=>{
+      const x=.017+(p.x-.017)*scale,y=.067+(p.y-.067)*scale;
+      pos.push(x,y,z-.25*y);colors.push(tint.r,tint.g,tint.b);
+      if(i+1<rings.length){
+        const a=i*n+j,b=i*n+(j+1)%n;
+        indices.push(a,b,a+n,b,b+n,a+n);
+      }
+    });
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+  return geo;
 }
 
 export function makeCat(T) {
@@ -634,23 +711,21 @@ export function makeCat(T) {
   const sphere = new T.SphereGeometry(1, 20, 14);
   const small = new T.SphereGeometry(1, 14, 9);
   const painted = clay(T, '#ffffff', 0.68, true);
-  const cream = clay(T, '#f0dec2');
-  const cinnamon = clay(T, '#bf8355');
-  const black = clay(T, '#534841');
-  const peach = clay(T, '#d2a298');
-  const nose = clay(T, '#98685f', 0.57);
-  const amber = clay(T, '#b29453', 0.53);
-  const pupil = clay(T, '#473a2f', 0.35);
-  const glint = clay(T, '#fff2d0', 0.45);
+  const cream = clay(T, '#f5e7d2');
+  const cinnamon = clay(T, '#bd764c');
+  const black = clay(T, '#524746');
+  const nose = clay(T, '#b97772', 0.60);
+  const lip = clay(T, '#79554e');
+  const whisker = clay(T, '#a79781');
   const color = new T.Color();
-  const white = new T.Color('#f2e4cb');
+  const white = new T.Color('#f6ead8');
   const oat = new T.Color('#d8c2a3');
   const rust = new T.Color('#c78855');
   const charcoal = new T.Color('#5b4d43');
   const s = T.MathUtils.smoothstep;
 
   function spot(x, y, z, cx, cy, cz, sx, sy, sz) {
-    return 1 - s(Math.hypot((x - cx) / sx, (y - cy) / sy, (z - cz) / sz), 0.77, 1.10);
+    return 1 - s(Math.hypot((x - cx) / sx, (y - cy) / sy, (z - cz) / sz), 0.86, 1.03);
   }
 
   function coat(x, y, z) {
@@ -663,84 +738,99 @@ export function makeCat(T) {
   }
 
   function face(x, y, z) {
-    const ginger = spot(x, y, z, 0.144, 0.092, 0.053, 0.151, 0.16, 0.155);
-    const smoke = spot(x, y, z, -0.159, 0.070, -0.003, 0.129, 0.131, 0.177);
-    return color.copy(white).lerp(oat, s(y, 0.012, 0.175) * 0.48)
-      .lerp(rust, ginger).lerp(charcoal, smoke * 0.90);
+    // 三花的白鼻梁与左右两块花色连到耳根，同一张皮转到侧面仍然连续。
+    const blaze=.014+.049*(1-s(y,-.010,.150));
+    const cheek=-.039+.024*Math.cos(15*z)+.018*Math.sin(x*26);
+    const ginger=s(x+.009*Math.sin(21*z),blaze-.014,blaze+.012)*s(y,cheek-.013,cheek+.016);
+    const smoke=s(-x-.038*Math.cos(13*z),blaze-.019,blaze+.015)*s(y,.028+.16*x,.067+.16*x);
+    return color.copy(white).lerp(rust,ginger).lerp(charcoal,smoke*.94);
   }
 
-  mesh(T, body, 'Painted cat shoulders and spine', sculpt(T, [
+  mesh(T, body, 'Painted cat shoulders and spine', sculpt(T, roundedSections(T,[
     [-0.481, -0.024, 0.010, 0.012], [-0.455, -0.021, 0.096, 0.105],
-    [-0.381, -0.013, 0.178, 0.157], [-0.283, -0.002, 0.219, 0.183],
-    [-0.168, 0.017, 0.223, 0.186], [-0.046, 0.021, 0.209, 0.182],
-    [0.087, 0.029, 0.204, 0.179], [0.208, 0.039, 0.192, 0.179],
+    [-0.381, .018, 0.180, 0.182], [-0.283, .034, 0.201, 0.195],
+    [-0.168, .047, 0.175, 0.160], [-0.046, .042, 0.168, 0.147],
+    [0.087, 0.030, 0.190, 0.176], [0.208, 0.041, 0.182, 0.184],
     [0.314, 0.072, 0.150, 0.143], [0.382, 0.102, 0.081, 0.095],
     [0.406, 0.112, 0.014, 0.018],
-  ], 32, coat), painted);
-  mesh(T, head, 'Calico face', sculpt(T, [
-    [-0.168, -0.006, 0.010, 0.015], [-0.144, -0.003, 0.087, 0.093],
-    [-0.086, 0.000, 0.154, 0.134], [-0.013, 0.002, 0.188, 0.152],
-    [0.072, -0.001, 0.188, 0.146], [0.136, -0.014, 0.159, 0.122],
-    [0.184, -0.030, 0.116, 0.087], [0.209, -0.048, 0.061, 0.047],
-    [0.222, -0.049, 0.010, 0.015],
-  ], 32, face), painted);
-  mesh(T, head, 'Cat nose', small, nose, [0, -0.034, 0.219], [0.042, 0.026, 0.033]);
-  cord(T, head, 'Mouth crease', [[0, -0.058, 0.236], [0, -0.078, 0.216], [0, -0.085, 0.197]],
-    0.0045, nose, 6);
-  const mouth=mesh(T,head,'Meow opening',small,black,[0,-.089,.189],[.049,.016,.044]);
+  ]),48,coat),painted);
+  const skull=roundedSections(T,[
+    [-.166,.004,.020,.024],[-.147,.006,.115,.118],[-.087,.014,.194,.162],
+    [-.009,.015,.224,.173],[.064,.008,.230,.163],[.114,-.004,.213,.150],
+    [.145,-.012,.177,.127],[.166,-.021,.122,.095],[.180,-.031,.064,.066],
+    [.188,-.036,.019,.038]
+  ]);
+  mesh(T,head,'Calico face',sculpt(T,skull,80,face),painted);
+  const depth=faceSurface(skull);
+  const noseShape=sculpt(T,roundedSections(T,[
+    [-.016,.004,.025,.014],[.001,.004,.036,.020],[.016,.002,.031,.019],[.023,.001,.010,.008]
+  ]),28);
+  const points=noseShape.attributes.position;
+  for(let i=0;i<points.count;i++)points.setX(i,points.getX(i)*(.43+.57*s(points.getY(i),-.015,.012)));
+  noseShape.computeVertexNormals();
+  mesh(T,head,'Cat nose',noseShape,nose,[0,-.027,.198]);
+  const jaw=group(T,head,'Cat jaw',[0,-.077,.122]);
+  mesh(T,jaw,'Soft cat chin',small,cream,[0,-.011,.049],[.060,.034,.045]);
+  const mouth=mesh(T,head,'Meow opening',small,lip,[0,-.076,.172],[.056,.017,.035]);
 
-  const tailPath = [[0, 0, 0], [0.004, 0.072, -0.135], [0.039, 0.159, -0.261], [0.066, 0.326, -0.323],
-    [0.049, 0.420, -0.309], [0.004, 0.440, -0.254], [-0.038, 0.408, -0.218]];
+  const tailPath = [[0,0,0],[.055,.053,-.126],[.149,.138,-.243],[.223,.259,-.272],
+    [.258,.358,-.262],[.302,.400,-.235],[.345,.384,-.204]];
   mesh(T, tail, 'Tail with painted rings', paintedTail(T, tailPath, [oat, rust, charcoal]), painted);
   mesh(T, tail, 'Rounded tail tip', small, black, tailPath.at(-1), [0.013, 0.013, 0.013]);
 
-  const outerEar = sculpt(T, [
-    [-0.015, -0.003, 0.032, 0.025], [0.013, -0.006, 0.079, 0.040],
-    [0.060, -0.012, 0.062, 0.034, 0.015], [0.107, -0.023, 0.045, 0.022, 0.028],
-    [0.157, -0.033, 0.024, 0.013, 0.042], [0.185, -0.044, 0.006, 0.006, 0.048],
-  ], 18).rotateX(-Math.PI / 2);
-  const lining = sculpt(T, [
-    [0.041, -0.036, 0.022, 0.007, 0.010], [0.081, -0.041, 0.044, 0.010, 0.019],
-    [0.119, -0.045, 0.027, 0.008, 0.031], [0.156, -0.047, 0.006, 0.004, 0.043],
-  ], 15).rotateX(-Math.PI / 2);
   const legs = [];
   const eyes = [];
   const ears = [];
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    const ear = group(T, head, side + ' triangular cat ear', [sign * 0.109, 0.124, -0.042]);
-    mesh(T, ear, 'Coat colored ear', outerEar, sign < 0 ? black : cinnamon).scale.x = sign;
-    mesh(T, ear, 'Peach ear lining', lining, peach).scale.x = sign;
+    const ear = group(T, head, side + ' triangular cat ear', [sign*.123,.103,-.020]);
+    mesh(T,ear,'Cupped ear',cuppedCatEar(T,sign<0?charcoal:rust),painted).scale.x=sign;
     ears.push({ sign, ear });
-    eyes.push(eye(T, head, side + ' cat eye', [sign * 0.118, 0.035, 0.135],
-      sign * 0.51, small, amber, pupil, glint, nose, 0.69));
-    mesh(T, head, side + ' pale muzzle pad', small, cream,
-      [sign * 0.055, -0.064, 0.189], [0.063, 0.044, 0.043]);
+    eyes.push(catEye(T,head,side,sign,depth,painted,lip));
+    mesh(T,head,side+' pale muzzle pad',sphere,cream,[sign*.052,-.055,.159],[.078,.055,.051]);
+    cord(T,head,'Cat lip',[[0,-.045,.208],[sign*.006,-.061,.204],[sign*.021,-.076,.202],
+      [sign*.041,-.080,.202],[sign*.065,-.075,.201]],.0034,lip);
     for (const stroke of [-1, 0, 1]) {
+      const x=.091-.007*Math.abs(stroke),y=-.057+stroke*.014;
+      const z=.159+.051*Math.sqrt(1-((x-.052)/.078)**2-((y+.055)/.055)**2);
+      mesh(T,head,'Whisker follicle',small,lip,[sign*x,y,z],[.005,.004,.004]);
       const line = cord(T, head, 'Splayed whisker', [
-        [sign * 0.087, -0.061 + stroke * 0.009, 0.219],
-        [sign * 0.149, -0.056 + stroke * 0.018, 0.214],
-        [sign * 0.210, -0.050 + stroke * 0.029, 0.180],
-      ], 0.0032, glint, 6);
+        [sign*x,y,z],
+        [sign*.167,-.052+stroke*.019,.194],
+        [sign*.252,-.048+stroke*.033,.168],
+        [sign*(.329-.012*Math.abs(stroke)),-.057+stroke*.051,.133],
+      ],.0037,whisker,10);
+      const strand=line.geometry,vertices=strand.attributes.position;
+      const center=new T.Vector3(),vertex=new T.Vector3();
+      const {path,tubularSegments,radialSegments}=strand.parameters;
+      for(let row=0;row<=tubularSegments;row++){
+        const t=row/tubularSegments;path.getPointAt(t,center);
+        for(let j=0;j<=radialSegments;j++){
+          const i=row*(radialSegments+1)+j;
+          vertex.fromBufferAttribute(vertices,i).lerp(center,.82*t*t);
+          vertices.setXYZ(i,vertex.x,vertex.y,vertex.z);
+        }
+      }
+      strand.computeVertexNormals();
       line.castShadow = false;
     }
     for (const front of [true, false]) {
       const name = side + (front ? ' front' : ' rear') + ' cat';
       const legColor = front ? cream : sign < 0 ? black : cinnamon;
-      legs.push({ sign, front, place: leg(T, root, name, sphere, legColor,
-        cream, cream, [front ? 0.055 : 0.061, 0.041, front ? 0.070 : 0.082]) });
+      legs.push({sign,front,place:catLeg(T,root,name,front,painted,legColor,cream)});
     }
   }
 
   function pose({ time = 0, stride = 0, gait = 0, stretch = 0, look = 0, lookDown = 0, lookUp = 0, paw = 0, sleep = 0,
     toyReach=0,toyPawX=0,toyPawY=0,toyPawZ=0,toySide=1,toyRear=0,toyCoil=0,
-    toyLunge=0,toyBrace=0,voice=0 } = {}) {
+    toyLunge=0,toyBrace=0,voice=0,hideCrouch=0,hidePeek=0,hideSide=1 } = {}) {
     const rest = s(sleep, 0, 1);
     const reach = stretch * (1 - rest);
     const swat = paw * (1 - rest);
     const gaze = look * (1 - rest);
     const opening=voice*(1-rest);
-    mouth.visible=opening>.055;mouth.scale.y=.007+.024*opening;mouth.position.y=-.083-.019*opening;
+    jaw.rotation.x=.48*opening;
+    mouth.visible=opening>.055;mouth.scale.y=.009+.022*opening;mouth.position.y=-.076-.012*opening;
     const gazeDown = lookDown * (1 - rest) * (1 - reach);
     const walk = gait * (1 - rest) * (1 - Math.max(reach, swat));
     const inhale = Math.sin(time * (4.0 - rest * 1.65)) * 0.005;
@@ -749,6 +839,10 @@ export function makeCat(T) {
     body.position.set(rest * -0.044 + weightShift * 0.012,
       0.421 - reach * 0.081 - rest * 0.170 + inhale + shoulderBob, -0.072 + reach * 0.059);
     body.rotation.set(reach * 0.22 + rest * 0.082, rest * -0.09, rest * -0.23 + weightShift * 0.038);
+    // 收腹屈膝时脚掌仍踩在地上；探头只侧移肩颈，后腿继续支撑。
+    body.position.y-=.16*hideCrouch-.18*hidePeek;
+    body.position.x+=.095*hidePeek*hideSide;
+    body.rotation.z-=.12*hidePeek*hideSide;
     // 两后脚留在地面，胸口绕后胯抬起；前扑先压肩，再把胸和前掌送出去。
     const pitch=-.93*toyRear+.23*toyCoil+.13*toyLunge;
     const cos=Math.cos(pitch),sin=Math.sin(pitch);
@@ -762,15 +856,22 @@ export function makeCat(T) {
       gaze * 0.53 + rest * 0.37, gaze * -0.06 + rest * -0.25 - weightShift * 0.024);
     // 起身时脖子逆向补偿背脊的仰角，视线仍落在胸前的草穗上。
     head.rotation.x+=1.41*toyRear;
+    head.position.y+=-.074*hideCrouch+.098*hidePeek;
+    head.position.x+=.045*hidePeek*hideSide;
+    head.rotation.y-=.22*hidePeek*hideSide;
+    head.rotation.z-=.12*hidePeek*hideSide;
     tail.rotation.set(rest * -0.51 + reach * -0.12,
       rest * -0.94 + gaze * 0.21 + Math.sin(time * 2.6) * (0.10 + swat * 0.18) * (1 - rest) - weightShift * 0.15,
       rest * -0.56 + Math.sin(time * 3.4) * 0.06 * (1 - rest));
     tail.rotation.y+=toyCoil*.33*Math.sin(time*15);
+    tail.rotation.order=hideCrouch>.01?'YXZ':'XYZ';
+    tail.rotation.x-=1.05*hideCrouch;tail.rotation.y+=1.37*hideCrouch*hideSide;
     const blink = blinking(time + 0.61, 5.2, 0.16);
     for (const closeEye of eyes) closeEye(rest, blink);
     for (const { sign, ear } of ears) {
       ear.rotation.set(rest * -0.41 - swat * 0.055, sign * 0.09 + gaze * 0.085,
         sign * (-0.089 - rest * 0.20));
+      if(sign===hideSide)ear.rotation.z+=hideCrouch*.12*Math.sin(time*5.4);
     }
     for (const { sign, front, place } of legs) {
       const leading=sign===toySide;
@@ -780,27 +881,33 @@ export function makeCat(T) {
       const lift = front && sign > 0 ? swat : 0;
       const x = sign * (front ? 0.138 : 0.155);
       const z = front ? 0.237 : -0.348;
-      const lower = reach * (front ? 0.115 : 0.034) + rest * 0.151;
+      const lower = reach * (front ? 0.115 : 0.034) + rest * 0.151 + .146*hideCrouch-.161*hidePeek;
       // 同侧后脚先迈，前脚随后。支撑期脚掌平贴地面，换脚时才抬腕。
       const cycle = T.MathUtils.euclideanModulo(stride / (2 * Math.PI) + (sign > 0 ? 0.5 : 0) - (front ? 0.22 : 0), 1);
       const support = 0.66;
       const swing = s(cycle, support, 1);
       const step = walk * (cycle < support ? 1 - 2 * cycle / support : 2 * swing - 1);
       const clearance = walk * Math.sin(Math.PI * swing);
+      // 侧身时两对对角脚先后落稳，给探出的前肩支撑，收回来时沿脚印倒序挪步。
+      const leadingHide=front===(sign===hideSide);
+      const sideStep=s(hidePeek,leadingHide?0:.41,leadingHide?.59:1);
+      const sideTravel=(sideStep-hidePeek)*catPeekStep;
+      const stepX=.917*hideSide*sideTravel,stepZ=.399*sideTravel;
+      const sideLift=.046*Math.sin(Math.PI*sideStep);
       const hipY=(front?.339:.310)-lower+shoulderBob+x*weightShift*.038+shiftY(front?.339:.310,z-.019);
       const hipZ=z-.019+reach*.045+shiftZ(front?.339:.310,z-.019);
       const tuck=front?toyRear*(1-toyLift):0;
-      place([x-rest*.033+weightShift*.012,hipY,hipZ],
-        [T.MathUtils.lerp(x+sign*(lift*.049+rest*.037),(x+pawX)*.5,toyLift),
+      place([x-rest*.033+weightShift*.012+.076*hidePeek*hideSide,hipY,hipZ],
+        [T.MathUtils.lerp(x+sign*(lift*.049+rest*.037)+stepX*.6+.037*hidePeek*hideSide,(x+pawX)*.5,toyLift),
           T.MathUtils.lerp(T.MathUtils.lerp(.164-lower*.48+lift*.113+clearance*.044,hipY-.13,tuck),(hipY+pawY)*.5-.074,toyLift),
           T.MathUtils.lerp(T.MathUtils.lerp(z+(front?.02:.093)+reach*.104+lift*.062+step*.072,hipZ-.043,tuck),(hipZ+pawZ)*.5-.06,toyLift)],
-        [T.MathUtils.lerp(x+sign*(lift*.053+rest*.035),pawX,toyLift),
-          T.MathUtils.lerp(T.MathUtils.lerp(.041+lift*.255+clearance*.086,hipY-.21,tuck),pawY,toyLift),
-          T.MathUtils.lerp(T.MathUtils.lerp(z+.049+reach*(front?.223:-.033)+lift*.149+rest*(front?.088:.038)+step*.132,hipZ+.045,tuck),pawZ,toyLift)],
+        [T.MathUtils.lerp(x+sign*(lift*.053+rest*.035)+stepX,pawX,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(.041+lift*.255+clearance*.086+sideLift,hipY-.21,tuck),pawY,toyLift),
+          T.MathUtils.lerp(T.MathUtils.lerp(z+.049+reach*(front?.223:-.033)+lift*.149+rest*(front?.088:.038)+step*.132+stepZ,hipZ+.045,tuck),pawZ,toyLift)],
         lift * -0.28 - clearance * 0.21, sign * (0.045 + rest * 0.27));
     }
   }
 
   pose();
-  return { root, pose };
+  return { root, head, pose };
 }

@@ -77,6 +77,18 @@ test('果园近景在宽屏和竖屏都保留落果、果篮和两处花地',()=
  }
 });
 
+test('窄屏上，藏身叶丛左右探出的猫脸都留有指尖余量',()=>{
+ const bush=orchardPoints.catHideBush,camera=new OrthographicCamera();
+ for(const [width,height] of [[320,568],[390,735],[430,631]]){
+  const ratio=width/height;
+  placeCamera(camera,viewFor('orchard',ratio),ratio);
+  for(const side of [-1,1]){
+   const cheek=new Vector3(bush.x+side*.86,bush.y+.2,bush.z-.62).project(camera);
+   assert.ok((1-Math.abs(cheek.x))*width/2>=22,'叶丛外侧的猫脸留在画面内 '+width);
+  }
+ }
+});
+
 test('竹林前排给跷跷板的低端留足按压空间，三只熊猫仍在同一幅画里',()=>{
  const {x,z}=habitats.bamboo,camera=new OrthographicCamera();
  for(const [width,height] of [[1440,833],[740,368],[390,735],[430,631]]){

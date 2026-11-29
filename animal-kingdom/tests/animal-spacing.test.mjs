@@ -4,7 +4,8 @@ import * as T from 'three';
 import { groundHeight } from '../src/diorama.js';
 import { makeFish } from '../src/animals.js';
 import { makeDuckling } from '../src/pond-young-actors.js';
-import { createOrchard } from '../src/orchard-state.js';
+import { createOrchard,orchardPoints } from '../src/orchard-state.js';
+import { makeOrchardDiorama } from '../src/orchard-diorama.js';
 import { makeButterfly, makeCat } from '../src/orchard-actors.js';
 import { createOcean } from '../src/ocean-state.js';
 import { makeOceanDiorama } from '../src/ocean-diorama.js';
@@ -60,6 +61,25 @@ function intersects(left, right, tolerance) {
   }
   return false;
 }
+
+test('猫绕到叶后、左右探头和现身时，尾巴和身体不穿过藏身的阔叶', () => {
+  const orchard=createOrchard(()=>{},{groundAt:groundHeight}),cat=makeCat(T),garden=makeOrchardDiorama(new T.Scene(),orchardPoints);
+  const catSurfaces=closedMeshes(cat.root),leaves=closedMeshes(garden.hintNodes.catHideBush);
+  for(let round=0;round<2;round++){
+    orchard.tapCatHide();
+    let hiddenFrames=0;
+    for(let frame=0;frame<850;frame++){
+      orchard.step(1/50,true);
+      place(cat,orchard.cat);
+      garden.tick(orchard);
+      garden.root.updateMatrixWorld(true);
+      assert.equal(intersects(catSurfaces,leaves,.028),false,`第 ${round+1} 轮 ${orchard.catHide.phase} 第 ${frame} 帧`);
+      if(orchard.catHide.phase==='hidden'&&++hiddenFrames===170)orchard.tapCat();
+      if(orchard.catHide.phase==='idle')break;
+    }
+    assert.equal(orchard.catHide.phase,'idle');
+  }
+});
 
 test('蝴蝶停在第一朵花和起飞时，翅膀不扫过猫脸', () => {
   const orchard = createOrchard(), cat = makeCat(T), butterfly = makeButterfly(T);

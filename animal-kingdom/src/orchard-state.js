@@ -1,12 +1,14 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
 import {createCorgiWalk} from './corgi-walk.js';
 import {createCatToy,catToyRest} from './cat-toy.js';
+import {createCatHide,catHideBush} from './cat-hide.js';
 
 export const orchardPoints = {
   floor: .38,
   apples: [{ x: 3.56, y: 1.78, z: 5.81 }, { x: 4.28, y: 2.20, z: 5.65 }, { x: 4.91, y: 1.89, z: 5.81 }],
   basket: { x: 5.95, y: .38, z: 5.68 },
   catToy: catToyRest,
+  catHideBush,
   dog: { x: 4.54, y: .38, z: 7.22 },
   cat: { x: 2.57, y: .38, z: 6.56 },
   butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 1.65, y: .76, z: 7.98 }, { x: 4.10, y: .75, z: 8.35 }],
@@ -41,14 +43,16 @@ function insectAt(point, perch, visible) {
   return { ...point, yaw: .25, time: 0, flap: 0, flight: 0, perch, visible };
 }
 
-export function createOrchard(emit = () => {}) {
+export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.floor} = {}) {
   const points = orchardPoints;
   const apples = points.apples.map((point, id) => ({ ...point, id, phase: 'branch', rotation: 0 }));
   const appleMoves = apples.map(() => null);
   const dog = { ...points.dog, yaw: -.15, time: 0, stride: 0, gait: 0, sniff: 0, bark: 0, sleep: 0 };
   const advanceDogFeet=createCorgiWalk(dog);
-  const cat = { ...points.cat, yaw: -.09, time: 0, stride: 0, gait: 0, stretch: 0, look: 0, lookDown: 0, lookUp: 0, paw: 0, sleep: 0 };
+  const cat = { ...points.cat, yaw: -.09, time: 0, stride: 0, gait: 0, stretch: 0, look: 0, lookDown: 0, lookUp: 0, paw: 0, sleep: 0,
+    hideCrouch:0,hidePeek:0,hideSide:1 };
   const catToy=createCatToy(cat,emit);
+  const catHide=createCatHide(cat,emit);
   const butterfly = {...insectAt(points.butterfly[0], 0, true),sleep:0};
   const bees = [{ ...insectAt(points.hiveIdle, null, true), hiveIdle: true }, insectAt(points.hive, null, false)];
   const beeMoves = bees.map(() => null);
@@ -146,12 +150,22 @@ export function createOrchard(emit = () => {}) {
 
   function tapCat() {
     if (night) {
-      emit({ type: 'sleep', animal: 'cat' });
+      if(catHide.state.phase==='idle')emit({ type: 'sleep', animal: 'cat' });
+      return;
+    }
+    if(catHide.state.phase!=='idle'){
+      if(catHide.state.phase==='hidden')catHide.tap();
       return;
     }
     catCallAt = time;
     catGlance = null;
     emit({ type: 'cat-call' });
+  }
+
+  function tapCatHide(){
+    if(night||cat.sleep>=.2||catToy.toy.phase!=='rest')return;
+    if(catHide.state.phase==='idle'){catCallAt=-Infinity;catGlance=null;catRoutine.speed=0;}
+    catHide.tap();
   }
 
   function chooseWaitingApple() {
@@ -289,6 +303,13 @@ export function createOrchard(emit = () => {}) {
   }
 
   function stepCat(dt, daily) {
+    if(catHide.state.phase!=='idle'){
+      catHide.step(dt);
+      cat.sleep=sleepStep(cat.sleep,false,dt);
+      catToy.step(dt);
+      if(catHide.state.phase==='idle')catRoutine.next=dayTime+idleDelay(1.9);
+      return;
+    }
     const age = time - catCallAt;
     cat.stretch = night ? 0 : pulse(age / 1.34);
     cat.paw = night ? 0 : pulse((age - .14) / 1.04);
@@ -419,7 +440,7 @@ export function createOrchard(emit = () => {}) {
     const next = Boolean(value);
     if (next === night) return;
     night = next;
-    if(night)catToy.putDown();
+    if(night){catToy.putDown();catHide.leave();}
     guideBees(false,true);
     if (!night) {
       dogRoutine.next = dayTime + 1.2;
@@ -463,15 +484,17 @@ export function createOrchard(emit = () => {}) {
     }
     stepDog(dt, daily);
     stepCat(dt, daily);
+    cat.y=groundAt(cat.x,cat.z);
   }
 
   return {
-    apples, dog, cat, butterfly, bees,toy:catToy.toy,
+    apples, dog, cat, butterfly, bees,toy:catToy.toy,catHide:catHide.state,
     get time() { return time; },
     get basketCount() { return apples.filter(apple => apple.phase === 'basket').length; },
     get basketTilt() { return pulse((time - basketAt) / basketActionDuration); },
     step, setNight, tapApple, tapDog, tapCat, tapButterfly, tapHive, tapBasket,
-    tapToy(yaw=0){if(!night&&cat.sleep<.2){catGlance=null;catCallAt=-Infinity;catToy.tap(yaw);}},
+    tapCatHide,leaveCatHide:catHide.leave,
+    tapToy(yaw=0){if(!night&&cat.sleep<.2&&catHide.state.phase==='idle'){catGlance=null;catCallAt=-Infinity;catToy.tap(yaw);}},
     guideToy:catToy.guide,putToyDown:catToy.putDown
   };
 }
