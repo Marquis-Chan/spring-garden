@@ -4,12 +4,14 @@ import {Euler, Vector3} from 'three';
 // 尾根落水和实际模型用同一套姿态，水流起点跟着鲸的朝向移动。
 const flukePoint=new Vector3(),whaleRotation=new Euler(0,0,0,'YXZ');
 const currentSpeed=3.45;
+export const whaleTailBase={x:-1.80,y:-.075};
+export const whaleTailLift=a=>.14*a.sweep+.21*a.pose;
 export function poseWhale(a,rotation=whaleRotation) {
   return rotation.set(.12+.28*a.pose+a.roll,(a.heading??1.25)-Math.PI/2+a.turn*.23,
     .055*a.sweep+.115*a.pose+.4*(a.pitch??0),'YXZ');
 }
 export function whaleWakeOrigin(a){
-  const p=flukePoint.set(-1.27,-.053+.10*a.sweep+.17*a.pose,0).applyEuler(poseWhale(a));
+ const p=flukePoint.set(whaleTailBase.x,whaleTailBase.y+whaleTailLift(a),0).applyEuler(poseWhale(a));
   return {x:a.x+p.x,y:a.y+p.y,z:a.z+p.z};
 }
 

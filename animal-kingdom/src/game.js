@@ -800,9 +800,12 @@ function setup(renderer){
    return targets;
   }
   if(name==='ocean'){
-   const sizes={whale:[1.48,.52],dolphin:[.96,.45],shark:[1.05,.53],clown:[.53,.38],horse:[.32,.52],star:[.49,.25]};
+   const sizes={whale:[.78,.54],dolphin:[.96,.45],shark:[1.05,.53],clown:[.53,.38],horse:[.32,.52],star:[.49,.25]};
    for(const [name,actor] of Object.entries(ocean.animals)){
     add('ocean-animal',pos(actor,name==='star'?.04:0),...sizes[name],22,21,name);
+    if(name==='whale')for(const {node,w,h} of oceanView.actors.whale.hitPoints){
+     add('ocean-animal',nodeScreen(node),w,h,15,15,name,false);
+    }
    }
    if(ocean.visitor.amount>.55)add('ocean-visitor',pos(ocean.visitor),.34,.26,19,19);
    for(const name of ['anemone','kelp','shell'])add('ocean-prop',worldScreen(oceanPoints[name]),.31,.22,19,19,name);

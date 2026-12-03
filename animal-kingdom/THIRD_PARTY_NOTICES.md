@@ -6,7 +6,7 @@ Game code and original game art are covered by the repository MIT license. Recor
 
 Three.js 0.180.0 is bundled under the [MIT license](https://github.com/mrdoob/three.js/blob/r180/LICENSE); the full license text is included in the standalone HTML. [esbuild](https://github.com/evanw/esbuild) is used at build time.
 
-## Recordings · v0.6.0
+## Recordings · v0.6.1
 
 Recordings are processed clips, not covered by the game's MIT license. Preserve their individual attribution and license when reusing them. Historical releases retain their original terms; use this current list for the present build.
 
@@ -52,7 +52,8 @@ Recordings are processed clips, not covered by the game's MIT license. Preserve 
 
 - African penguin: Favaro L, Gamba M, Alfieri C, Pessani D, McElligott A. Scientific Reports 5, 17255 (2015), Supplementary Audio S1. https://doi.org/10.1038/srep17255 ; CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ — filtered and faded contact call presented twice at original pitch.
 
-- Humpback whale and bottlenose dolphin field recordings: NOAA Fisheries, Northeast Fisheries Science Center, Passive Acoustics Branch. Meno-song-NOAA-PAGroup-13 and Tutr-multisound-NOAA-PAGroup-03, respectively. https://www.fisheries.noaa.gov/national/science-data/sounds-ocean-mammals — natural-pitch excerpts, filtered, normalized and faded.
+- Blue whale (assets/whale.wav): Cornell recording, Long Island, January 23, 2009. Courtesy NOAA Fisheries, Northeast Fisheries Science Center, Passive Acoustics Branch. Filtered and faded excerpt of the 8×-speed listening example. [NOAA sound gallery](https://www.fisheries.noaa.gov/national/science-data/sounds-ocean-mammals) · [source audio](https://www.fisheries.noaa.gov/s3/2023-04/Cornell-NY-LongIsland-20090123-000000-LPfilter20-amplified-x8speed-blue-clip.mp3) · [NOAA website policy](https://www.fisheries.noaa.gov/national/about-us/website-policies-and-disclaimers).
+- Bottlenose dolphin: NOAA Fisheries, Northeast Fisheries Science Center, Passive Acoustics Branch. Tutr-multisound-NOAA-PAGroup-03 — natural-pitch excerpt, filtered, normalized and faded. [NOAA sound gallery](https://www.fisheries.noaa.gov/national/science-data/sounds-ocean-mammals).
 
 - New wildlife recordings, mono PCM excerpts. Original pitch, filtered, level matched and faded for this game. Nile crocodile: T. Chabert et al., Scientific Reports 5 (2015), supplementary audio no. 1, first natural call (35.5 cm juvenile), 0.58–1.23 s repeated with pauses. CC BY 4.0. https://doi.org/10.1038/srep15547 Koala: B. D. Charlton et al., PLOS ONE (2011), Movie S1, Andy at Lone Pine Koala Sanctuary, 11.68–14.76 s. CC BY. https://doi.org/10.1371/journal.pone.0020329.s001 Scarlet macaw (Ara macao): © keesgroenendijk, iNaturalist observation 411846948, sound 2214653, 2026-10-30. Three calls in an unbroken excerpt from 8.98 to 12.12 s; filtered, noise-reduced, level matched and faded without changing pitch or speed. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://www.inaturalist.org/observations/411846948 Silvereye (Zosterops lateralis): Crown Copyright, Department of Conservation (NZ), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://www.doc.govt.nz/footer-links/copyright/ . Silvereye/wax-eye song, Apple Valley Road, Nelson, 3.07–6.15 s. https://www.doc.govt.nz/nature/native-animals/birds/bird-songs-and-calls/
 

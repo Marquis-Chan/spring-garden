@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {humpback,linedSeahorse} from './ocean-sculpt.js';
+import {blueWhale,linedSeahorse} from './ocean-sculpt.js';
 import {oceanPoints,oceanStarLedge,kelpBlade} from './ocean-state.js';
 
 const pigment=(color,roughness=.54)=>new T.MeshStandardMaterial({color,roughness});
@@ -313,8 +313,11 @@ export function makeOceanDiorama(scene){
  const actors={};
  for(const name of ['whale','dolphin','shark','clown','horse','star']){
   const g=group(root);
-  const pose=name==='whale'?humpback(g):name==='horse'?linedSeahorse(g):name==='star'?seastar(g):swimmer(g,name);
-  actors[name]={root:g,pose};
+  if(name==='whale')actors[name]={root:g,...blueWhale(g)};
+  else {
+   const pose=name==='horse'?linedSeahorse(g):name==='star'?seastar(g):swimmer(g,name);
+   actors[name]={root:g,pose};
+  }
  }
  const visitor=group(root),poseVisitor=swimmer(visitor,'clown');
  visitor.scale.setScalar(.57);

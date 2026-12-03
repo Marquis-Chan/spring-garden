@@ -130,7 +130,7 @@ export function viewFor(mode,ratio) {
  };
  if(mode==='ocean')return {
   // 高角度下鲸尾上扬会贴近宽屏上沿，少量拉远并抬高中心，保留海星脚下的礁石。
-  x:54.8,y:mix(2.79,2.16,portrait),z:16.10,
+  x:54.8,y:mix(3.08,2.16,portrait),z:16.10,
   height:Math.max(7.40,mix(11.5,8.85,portrait)/ratio),
   azimuth:mix(-.021,-.08,portrait),elevation:mix(.12,.22,portrait)+Math.PI/9
  };

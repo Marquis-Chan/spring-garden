@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {poseWhale,poseSeahorse} from './ocean-state.js';
+import {poseWhale,poseSeahorse,whaleTailBase,whaleTailLift} from './ocean-state.js';
 
 const smooth = T.MathUtils.smoothstep;
 const vertexSkin = new T.MeshStandardMaterial({vertexColors:true,roughness:.76});
@@ -78,61 +78,110 @@ function fin(parent,rings,side,dark,light,name) {
   const mesh=on(parent,geom,vertexSkin);mesh.name=name;return mesh;
 }
 
-export function humpback(root){
-  const whale=hinge(root,0,0,0),blue=new T.Color('#507891'),cream=new T.Color('#ced8d3'),tint=new T.Color();
+// 斑点沿体长和身围分布，首尾两圈在背脊无缝相接。
+function whaleMottle(x,angle){
+  const u=x*5.6,v=angle*16/(Math.PI*2),ix=Math.floor(u),iv=Math.floor(v);
+  let strength=0;
+  for(let i=ix-1;i<=ix+1;i++)for(let j=iv-1;j<=iv+1;j++){
+    const seed=i*79.43+((j%16+16)%16)*37.67;
+    const noise=k=>T.MathUtils.euclideanModulo(Math.sin(seed+k)*43758.5453,1);
+    const dx=u-i-.12-.76*noise(1),dy=v-j-.12-.76*noise(7);
+    const r=.23+.34*noise(5);
+    strength=Math.max(strength,(1-smooth(Math.hypot(dx,dy),r*.30,r))*(.35+.65*noise(3)));
+  }
+  return strength;
+}
+
+export function blueWhale(root){
+  const whale=hinge(root,0,0,0);
+  const back=new T.Color('#547996'),belly=new T.Color('#c1ced0'),silver=new T.Color('#93aebb'),color=new T.Color();
   const hull=skin(whale,[
-    [-1.32,-.053,.012,.024],[-1.21,-.057,.072,.088],[-.94,-.042,.132,.116],
-    [-.64,.015,.218,.194],[-.37,.047,.304,.256],[-.08,.052,.372,.318],
-    [.22,.039,.415,.364],[.51,.019,.421,.390],[.76,.007,.391,.397],
-    [.96,-.013,.319,.366],[1.16,-.032,.245,.319],[1.32,-.040,.188,.282],
-    [1.425,-.056,.119,.196],[1.477,-.059,.064,.121],[1.498,-.056,.012,.031]
-  ],84,48,(x,y,z,t,angle)=>{
-    const cy=Math.cos(angle);
-    tint.copy(cream).lerp(blue,smooth(cy,-.51,.29));
-    const throat=smooth(x,.34,.72)*(1-smooth(x,1.25,1.49))*(1-smooth(cy,-.39,-.08));
-    return tint.multiplyScalar(1-.15*throat*smooth(Math.cos(angle*28+x*2),.1,.94));
+    [-1.85,-.075,.018,.033],[-1.69,-.064,.115,.096],[-1.44,-.025,.172,.128],
+    [-1.10,.010,.239,.193],[-.76,.032,.328,.281],[-.35,.048,.425,.394],
+    [.07,.045,.484,.466],[.45,.034,.513,.503],[.75,.017,.501,.518],
+    [1.00,-.010,.444,.523],[1.28,-.024,.355,.505],[1.53,-.028,.273,.471],
+    [1.78,-.025,.198,.415],[1.96,-.018,.143,.345],[2.08,-.010,.106,.244],
+    [2.145,-.005,.069,.149],[2.17,0,.013,.035]
+  ],108,64,(x,y,z,t,angle)=>{
+    const height=Math.cos(angle),side=smooth(height,-.58,-.12);
+    color.copy(belly).lerp(back,side);
+    // 低对比、不规则的浅斑融进背侧；喉沟只延伸到下颌腹面。
+    const flank=smooth(x,-1.62,-.65)*(1-.90*smooth(x,1.15,1.91));
+    color.lerp(silver,.27*whaleMottle(x,angle)*flank*side);
+    const pleats=smooth(x,-.30,.45)*(1-smooth(x,1.85,2.16))*(1-smooth(height,-.44,-.15));
+    return color.multiplyScalar(1-.12*pleats*smooth(Math.cos(angle*27+.4*x),.0,.97));
   });
-  hull.name='拱背与下颌相连的座头鲸';
-  // 嘴线、眼窝落在实际表面，转向或摆动时不会浮离脸颊。
-  const ray=new T.Raycaster(),rim=mat('#586c79');
-  const outer=(x,y)=>{
-    ray.set(new T.Vector3(x,y,1),new T.Vector3(0,0,-1));
-    return ray.intersectObject(hull,false)[0]?.point.z??0;
-  };
-  for(const side of [-1,1]){
-    const pts=Array.from({length:17},(_,i)=>{
-      const f=i/16,x=.70+.775*f,y=-.050-.064*Math.sin(f*Math.PI)+.013*f;
-      return new T.Vector3(x,y,side*(outer(x,y)+.002));
-    });
-    line(whale,pts,.010,rim);
-  }
-  eyes(whale,.66,.011,outer(.66,.011),.046);
-  const rear=hinge(whale,-1.27,-.053,0),shoulders=[];
-  rear.name='鲸尾根';
-  for(const side of [-1,1]){
-    fin(rear,[[.018,0,0,.115,.035],[-.038,.014,.13,.205,.052],[-.13,.052,.31,.239,.055],
-      [-.243,.119,.51,.182,.039],[-.36,.175,.66,.112,.024],[-.435,.200,.758,.015,.006]],
-      side,'#53778c','#a4c4c6','有缺口的水平尾叶');
-    const shoulder=hinge(whale,.30,-.074,side*.295);shoulders.push(shoulder);
-    fin(shoulder,[[0,0,0,.118,.064],[-.034,-.052,.12,.148,.053],[-.12,-.146,.26,.144,.049],
-      [-.26,-.277,.411,.118,.034],[-.384,-.384,.53,.083,.023],[-.458,-.445,.60,.013,.007]],
-      side,'#698ca0','#d7e6de','浅腹长胸鳍');
-  }
-  skin(whale,[[-.60,.22,.004,.009],[-.515,.31,.035,.031],[-.50,.374,.036,.030],
-    [-.45,.369,.055,.045],[-.35,.301,.075,.064],[-.29,.294,.01,.015]],16,16,()=>blue);
-  const rest=hull.geometry.attributes.position.array.slice(),pos=hull.geometry.attributes.position;
-  return a=>{
-    const sweep=.10*a.sweep+.17*a.pose;
-    for(let i=0;i<pos.count;i++){
-      const x=rest[3*i];if(x>-.31)break;
-      const u=Math.min(1,(-.31-x)/.96);
-      pos.setY(i,rest[3*i+1]+sweep*u*u);
+  hull.name='蓝鲸的躯干与宽吻';
+  // 鼻脊直接隆起在表皮上，两端顺着吻部收平。
+  const pos=hull.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    if(x>.95&&y>0){
+      const rise=.028*smooth(x,.95,1.24)*(1-smooth(x,1.87,2.14));
+      pos.setY(i,y+rise*Math.exp(-z*z/.005));
     }
-    pos.needsUpdate=true;
-    rear.position.y=-.053+sweep;rear.rotation.z=-sweep*1.9;
-    shoulders.forEach((p,i)=>{p.rotation.x=(i?1:-1)*(.09*a.sweep+.24*a.pose);});
-    poseWhale(a,whale.rotation);
+  }
+  hull.geometry.computeVertexNormals();
+  const ray=new T.Raycaster(),rim=mat('#515f6d');
+  const surface=(x,y)=>{
+    ray.set(new T.Vector3(x,y,1),new T.Vector3(0,0,-1));
+    return ray.intersectObject(hull,false)[0].point.z;
   };
+  const crown=(x,z)=>{
+    ray.set(new T.Vector3(x,1,z),new T.Vector3(0,-1,0));
+    return ray.intersectObject(hull,false)[0].point.y;
+  };
+  for(const side of [-1,1]){
+    const mouth=Array.from({length:30},(_,i)=>{
+      const f=i/29,x=.81+1.335*f,y=-.065-.105*Math.sin(f*Math.PI)+.053*f;
+      return new T.Vector3(x,y,side*(surface(x,y)+.002));
+    });
+    line(whale,mouth,.012,rim);
+    const nostril=Array.from({length:8},(_,i)=>{
+      const f=i/7,x=.91+.123*f,z=side*(.056+.025*Math.sin(Math.PI*f)-.017*f);
+      return new T.Vector3(x,crown(x,z)+.002,z);
+    });
+    line(whale,nostril,.011,rim);
+  }
+  eyes(whale,.80,-.010,surface(.80,-.010),.053);
+
+  const {x,y}=whaleTailBase;
+  const rear=hinge(whale,x,y,0),shoulders=[];
+  rear.name='鲸尾根';
+  // 蓝鲸的背鳍小而靠后，短胸鳍在肩后向两侧收尖。
+  const dorsal=fin(whale,[[-.87,0,0,.202,.062],[-.90,0,.13,.170,.046],[-.94,0,.20,.104,.029],
+    [-.995,0,.26,.051,.016],[-1.05,0,.289,.009,.004]],1,'#547996','#66899e','蓝鲸的小背鳍');
+  dorsal.position.y=.194;dorsal.rotation.x=-Math.PI/2;
+  const hitPoints=[];
+  function hit(parent,x,y,z,w,h){hitPoints.push({node:hinge(parent,x,y,z),w,h});}
+  hit(whale,.72,0,0,.69,.52);hit(whale,1.46,-.02,0,.60,.41);hit(whale,1.97,-.02,0,.31,.27);
+  hit(whale,-.72,0,0,.62,.36);hit(whale,-1.30,0,0,.43,.27);hit(rear,-.03,0,0,.36,.24);
+  for(const side of [-1,1]){
+    fin(rear,[[.015,0,0,.089,.057],[-.070,.005,.18,.191,.064],[-.15,.022,.44,.253,.052],
+      [-.29,.048,.67,.197,.039],[-.42,.091,.84,.117,.026],[-.51,.116,.95,.016,.005]],
+      side,'#527792','#9cb5bf','有缺口的水平尾叶');
+    hit(rear,-.29,.06,side*.63,.32,.24);
+    const shoulder=hinge(whale,.56,-.13,side*.421);shoulders.push(shoulder);
+    fin(shoulder,[[.01,0,0,.144,.085],[-.023,-.053,.15,.16,.064],[-.112,-.118,.31,.153,.049],
+      [-.236,-.191,.47,.122,.032],[-.361,-.245,.605,.074,.020],[-.456,-.269,.669,.012,.006]],
+      side,'#6489a0','#bbccd0','蓝鲸的尖胸鳍');
+    hit(shoulder,-.24,-.18,side*.45,.28,.22);
+  }
+  const rest=pos.array.slice(),normal=hull.geometry.attributes.normal,restNormal=normal.array.slice();
+  function pose(a){
+    const lift=whaleTailLift(a);
+    for(let i=0;i<pos.count;i++){
+      const x=rest[3*i];if(x>-.95)break;
+      const span=-.95-whaleTailBase.x,bend=Math.min(1,(-.95-x)/span);
+      pos.setY(i,rest[3*i+1]+lift*bend*bend);
+      normal.setX(i,restNormal[3*i]+(bend<1?2*lift*bend/span:0)*restNormal[3*i+1]);
+    }
+    pos.needsUpdate=normal.needsUpdate=true;
+    rear.position.y=whaleTailBase.y+lift;rear.rotation.z=-lift*1.66;
+    shoulders.forEach((p,i)=>{p.rotation.x=(i?1:-1)*(.07*a.sweep+.17*a.pose);});
+    poseWhale(a,whale.rotation);
+  }
+  return {pose,hitPoints};
 }
 
 export function linedSeahorse(root) {
