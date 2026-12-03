@@ -6,7 +6,7 @@ Game code and original game art are covered by the repository MIT license. Recor
 
 Three.js 0.180.0 is bundled under the [MIT license](https://github.com/mrdoob/three.js/blob/r180/LICENSE); the full license text is included in the standalone HTML. [esbuild](https://github.com/evanw/esbuild) is used at build time.
 
-## Recordings · v0.5.7
+## Recordings · v0.6.0
 
 Recordings are processed clips, not covered by the game's MIT license. Preserve their individual attribution and license when reusing them. Historical releases retain their original terms; use this current list for the present build.
 
@@ -67,3 +67,5 @@ Recordings are processed clips, not covered by the game's MIT license. Preserve 
 - Grass rustle, not an animal call. "grass rustling.wav" by instinctual777, Freesound 636945. Original field recording of grass brushed by hand, excerpt 1.76–2.57 s, filtered, levelled and faded. CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ . https://freesound.org/people/instinctual777/sounds/636945/
 
 - Ranch field recordings. Offline mono excerpts retain their original pitch and tempo. Edits: trimming, filtering, light background reduction, level matching and edge fades. ranch-cow.wav: "Lehmät ammuvat / Cows mooing in a small barn before milking" by YleArkisto (Yle), Vihti, Finland, 1995-05-20, 0.64–4.49 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/YleArkisto/sounds/368632/ ranch-lamb.wav: "20070407.lambs.bleating.WAV" by dobroide, young lambs in a roofed sheepfold, 3.05–6.46 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/dobroide/sounds/33639/ ranch-hen.wav: "20090503.hens.wav" by dobroide, hens clucking in a henhouse, 5.47–8.71 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/dobroide/sounds/72268/ ranch-rooster.wav: "Rooster crows" by jsbarrett, a Black Jersey Giant rooster in a goat barn, 4.96–7.33 s. CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ . https://freesound.org/people/jsbarrett/sounds/200334/ ranch-chick.wav: "Chicks Chirping" by GB01, bantam chicks, 12.97–16.07 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/GB01/sounds/150293/
+
+- Ambient rain (assets/rain-depo.mp3): U.S. National Park Service, Devils Postpile National Monument, California. [Sound Gallery: Rain](https://www.nps.gov/subjects/sound/sounds-rain.htm). NPS recording, a U.S. government work. The game normalizes and crossfades the recording for looping ambience and uses a short excerpt for raindrop interactions.

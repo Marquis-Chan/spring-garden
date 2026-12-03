@@ -73,7 +73,12 @@ export function makeInteractionOutline(renderer,scene){
    renderer.shadowMap.enabled=false;
    try{
     scene.traverseVisible(mesh=>{
-     if(!mesh.isMesh)return;
+     if(!mesh.isMesh){
+      if(mesh.isPoints||mesh.isLine||mesh.isSprite){
+       saved.push({mesh,original:mesh.material,layers:mesh.layers.mask});mesh.layers.mask=0;
+      }
+      return;
+     }
      const original=mesh.material,layers=mesh.layers.mask;
      saved.push({mesh,original,layers});
      if(selected.has(mesh))mesh.material=hovered.has(mesh)?focused:prompted.has(mesh)?suggested:marked;

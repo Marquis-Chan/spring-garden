@@ -869,6 +869,12 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   localPoint(toucan, berry, 'target');
   return {
     monkey, groundMonkey, sloth, toucan, bananas, dropBanana, leaf, berry, get time() { return time; },
+    get weatherArmFree(){return !night&&!slothBusy()&&!slothCrawl&&slothNapUntil===null;},
+    holdUmbrella(){
+      if(night||slothBusy()||slothCrawl||slothNapUntil!==null)return false;
+      slothCrawlAt=routineTime+3.2;slothIdleAt=time;return true;
+    },
+    shakeBerry(){if(berry.phase==='branch')berryTouchedAt=time;},
     setNight, step, tapMonkey, tapGroundMonkey, tapBanana, tapDropBanana, tapMonkeyBough, tapSloth, tapSlothBough,
     tapLeaf, tapToucan, tapBerry, answerMacaw
   };

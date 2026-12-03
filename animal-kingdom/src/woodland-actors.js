@@ -232,7 +232,7 @@ export function makeSquirrel(T) {
   const coneAtMuzzle = new T.Vector3();
 
   function pose({ time = 0, crouch = 0, air = 0, land = 0, hold = 0, sleep = 0,
-    look = 0, climb = 0, stride = time * 8.3, gait = 0, call = 0 } = {}) {
+    look = 0, climb = 0, stride = time * 8.3, gait = 0, call = 0, chew=0, rake=0 } = {}) {
     const rest = s(sleep, 0, 1);
     const grip = s(hold, 0, 1) * (1 - rest * 0.68);
     const scaleUp = s(climb, 0, 1);
@@ -249,10 +249,10 @@ export function makeSquirrel(T) {
       listen * 0.05, rest * -0.18);
     body.scale.set(1 + land * 0.06, 1 - crouch * 0.083, 1 + air * 0.141);
     head.position.set(0, 0.237 - grip * 0.028 - rest * 0.038, 0.184 + grip * 0.019);
-    head.rotation.set(-air * 0.308 - step * 0.15 + grip * 0.18 + rest * 0.216,
+    head.rotation.set(-air * 0.308 - step * 0.15 + grip * 0.18 + rest * 0.216+chew*.11+rake*.20,
       listen * 0.38 + rest * 0.14, listen * -0.093);
-    jaw.rotation.x = call * (1 - rest) * 0.36;
-    innerMouth.visible = call > 0.092 && rest < 0.50;
+    jaw.rotation.x = (call*.36+chew*.18) * (1 - rest);
+    innerMouth.visible = (call > 0.092||chew>.25) && rest < 0.50;
     tail.rotation.set(-0.060 - air * 0.71 + land * 0.217 - rest * 0.617 + grip * 0.072,
       Math.sin(time * 2.22) * (0.135 + call * 0.20) * (1 - rest), rest * 0.37 + listen * 0.08);
     for (const setEye of eyes) setEye(blink(time + 0.23, 5.3), rest);
@@ -267,7 +267,7 @@ export function makeSquirrel(T) {
     head.updateMatrix();
     body.updateMatrix();
     coneAtMuzzle.set(0, -0.100, 0.240).applyMatrix4(head.matrix).applyMatrix4(body.matrix);
-    cone.position.set(0, 0.066 + grip * 0.323, 0.297 + grip * 0.103).lerp(coneAtMuzzle, handsFree);
+    cone.position.set(0, 0.066 + grip * 0.323, 0.297 + grip * 0.103).lerp(coneAtMuzzle, Math.max(handsFree,chew*.84));
     cone.rotation.set(-0.20 - handsFree * 0.42, listen * 0.09, -0.05);
     for (const { sign, front, origin, bent, foot, upper, lower } of limbs) {
       const phase = stride + ((sign < 0) === front ? 0 : Math.PI);
@@ -276,8 +276,8 @@ export function makeSquirrel(T) {
       if (front) {
         const x = sign * (0.125 - pawGrip * 0.069 + air * 0.048 + scaleUp * 0.055);
         origin.set(sign * 0.110, 0.390 - squash + upright * 0.083, 0.102 + air * 0.101 + scaleUp * 0.102);
-        foot.position.set(x, gripY + rise * 0.051 + air * 0.207 + scaleUp * (sign < 0 ? 0.094 : 0.157),
-          gripZ + progress * 0.083 + air * 0.163 + scaleUp * 0.083);
+        foot.position.set(x+sign*rake*.087, gripY*(1-rake) + rise * 0.051 + air * 0.207 + scaleUp * (sign < 0 ? 0.094 : 0.157),
+          gripZ + progress * 0.083 + air * 0.163 + scaleUp * 0.083+rake*.09);
         bent.copy(origin).lerp(foot.position, 0.53);
         bent.x += sign * (0.037 + 0.020 * pawGrip);
         bent.y -= pawGrip * 0.048;

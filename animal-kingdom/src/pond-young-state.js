@@ -50,6 +50,7 @@ export function createPondYoung(emit = () => {}) {
   let night = false;
   let sunset = null;
   let dawn = null;
+  let weather='clear', paddle=null,splitAt=-Infinity;
 
   function tapDuck(index) {
     const duck = Number.isInteger(index) ? ducks[index] : null;
@@ -77,8 +78,16 @@ export function createPondYoung(emit = () => {}) {
     emit({ type: 'duck-ripple', index: wave.index, x: wave.x, z: wave.z, strength: wave.strength });
   }
 
-  function markScatter(actor, point, amount) {
+  function waterLane(actor) {
     const home = tadpolePoint(actor.index, tadpolePhase, youngCenter);
+    const bypass=clamp((time-splitAt-actor.index*.13)/1.9),side=actor.index%2===0?1:-1;
+    home.x+=side*.38*pulse(bypass);
+    home.z+=.27*Math.sin(2*Math.PI*bypass);
+    return home;
+  }
+
+  function markScatter(actor, point, amount) {
+    const home=waterLane(actor);
     const startX = actor.x - home.x;
     const startZ = actor.z - home.z;
     const outward = Math.atan2(actor.x - youngCenter.x, actor.z - youngCenter.z);
@@ -134,6 +143,7 @@ export function createPondYoung(emit = () => {}) {
     const next = Boolean(value);
     if (next === night) return;
     night = next;
+    paddle=null;
     actions.fill(null);
     waves.length = 0;
     followAt = -Infinity;
@@ -172,14 +182,21 @@ export function createPondYoung(emit = () => {}) {
       const followAge = time - followAt;
       duck.follow = index === 1 ? pulse(followAge / 1.15) : 0;
       const angle = startingAngles[index] + dayTime * .55 * idleTravelRate + duck.follow * .12;
-      const point = duckPoint(angle);
+      let point = duckPoint(angle);
+      if(paddle){
+        // 根据两鸭当前前后位置选择同向水道，两条轨迹不交叉。
+        const start=paddle.starts[index],finish=paddle.stops[index];
+        const u=ease((paddle.age-index*.35)/1.8);
+        const back=ease((paddle.age-3.15)/1.50);
+        point={x:mix(mix(start.x,finish.x,u),point.x,back),z:mix(mix(start.z,finish.z,u),point.z,back)};
+      }
       const travel = dawn ? ease((time - dawn.at) / 1.13) : 1;
       const origin = dawn ? dawn.positions[index] : before;
       duck.x = mix(origin.x, point.x, travel);
       duck.z = mix(origin.z, point.z, travel);
       duck.y = mix(origin.y, duckWaterY, travel);
       const heading = Math.atan2(duckPath.rx * Math.cos(angle), -duckPath.rz * Math.sin(angle));
-      const facing = travel < .83 && distance(before, duck) > .001
+      const facing = (travel < .83||paddle) && distance(before, duck) > .001
         ? Math.atan2(duck.x - before.x, duck.z - before.z) : heading;
       duck.yaw += angleDelta(duck.yaw, facing) * Math.min(1, dt * 8.5);
       duck.sleep=sleepStep(duck.sleep,false,dt);
@@ -232,6 +249,10 @@ export function createPondYoung(emit = () => {}) {
   // 经过荷叶外沿的敞水区，分开追寻目标及回浅水窝的两段路。
   function seekFrog(dt, frog, jumping) {
     visitClock += visit ? dt : dt * idleClockRate;
+    if(frog.away){
+      if(!visit)return;
+      if(visit.phase!=='return'){visit.phase='return';visit.leg=distance(youngCenter,openWater)<.8?0:1;}
+    }
     if (!visit) {
       if (visitClock < nextVisit || jumping) return;
       visit = {phase:'seek', leg:0, site:frog.site, metAt:0};
@@ -264,7 +285,7 @@ export function createPondYoung(emit = () => {}) {
 
   function stepTadpole(actor, dt) {
     const old = spatial(actor);
-    const home = tadpolePoint(actor.index, tadpolePhase, youngCenter);
+    const home=waterLane(actor);
     const reaction = reactions[actor.index];
     const age = reaction ? time - reaction.at : Infinity;
     const scatter = reaction ? ease(age / .28) : 0;
@@ -292,15 +313,45 @@ export function createPondYoung(emit = () => {}) {
     const dt = clamp(seconds, 0, .05);
     time += dt;
     if (active) {
-      if (!night && (!dawn || time - dawn.at >= 1.13)) dayTime += dt;
+      if (!night && (!dawn || time - dawn.at >= 1.13)){
+        if(paddle)paddle.age+=dt;
+        dayTime += dt;
+      }
       tadpolePhase += dt * idleClockRate * (night ? .42 : .91);
       if (frog) seekFrog(dt, frog, jumping);
     }
     for (const duck of ducks) stepDuck(duck, dt, active);
+    if(active&&!night&&paddle&&!actions.some(Boolean)){
+      // 母鸭先划，幼鸭从侧后方向她看。收住划水才抖羽。
+      const respond=pulse((paddle.age-.35)/1.9);
+      ducks[1].followLook=respond*clamp(angleDelta(ducks[1].yaw,Math.atan2(ducks[0].x-ducks[1].x,ducks[0].z-ducks[1].z)),-.9,.9);
+      if(weather==='rain')ducks[1].shake=pulse((paddle.age-2.22)/.70)*.65;
+      else if(weather==='snow')ducks[0].followLook=-.5*pulse((paddle.age-2)/.85);
+    }
+    if(paddle&&paddle.age>=4.65)paddle=null;
     if (dawn && time - dawn.at >= 1.13) dawn = null;
     for (const tadpole of tadpoles) stepTadpole(tadpole, dt);
     stepWaves();
   }
 
-  return { ducks, tadpoles, get time() { return time; }, step, setNight, tapDuck, tapTadpoles };
+  function tapCove(frog){
+    tapTadpoles(0);
+    if(!frog.away&&!visit)nextVisit=visitClock;
+    if(frog.away&&time-splitAt>2.4)splitAt=time;
+  }
+  return { ducks, tadpoles, get time() { return time; }, step, setNight, tapDuck, tapTadpoles,tapCove,
+    setWeather(value){
+      if(weather!==value&&paddle){
+        // 中途变天，从此刻的水面位置平稳接回原航线。
+        paddle={starts:ducks.map(spatial),stops:ducks.map(spatial),age:3.15};
+      }
+      weather=value;
+    },
+    weatherPaddle(){
+      if(night||dawn||actions.some(Boolean)||paddle)return;
+      const direction=ducks[0].x>=ducks[1].x?1:-1;
+      const x=.42+direction*.78,z=weather==='rain'?-1.03:-1.94;
+      paddle={age:0,starts:ducks.map(spatial),stops:[{x,z},{x:x-direction*.89,z:z+.38}]};
+    }
+  };
 }

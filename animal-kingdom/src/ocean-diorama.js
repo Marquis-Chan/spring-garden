@@ -199,16 +199,22 @@ function starReef(root){
 }
 function seabed(root){
  const mat=new T.ShaderMaterial({
-  transparent:true,depthWrite:false,uniforms:{time:{value:0},light:{value:1},mapMode:{value:0}},
+  transparent:true,depthWrite:false,uniforms:{time:{value:0},light:{value:1},mapMode:{value:0},surfaceWeather:{value:new T.Vector4()}},
   vertexShader:`varying vec2 seabed;
    void main(){seabed=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 seabed;uniform float time,light,mapMode;
+  fragmentShader:`varying vec2 seabed;uniform float time,light,mapMode;uniform vec4 surfaceWeather;
    void main(){
     float depth=smoothstep(17.5,45.,seabed.y);
     vec3 tint=mix(vec3(.70,.72,.52),vec3(.24,.53,.52),depth*.82);
     float a=sin(seabed.x*4.1+sin(seabed.y*5.2)+time*.51);
     float b=sin(seabed.y*6.1+cos(seabed.x*2.7)-time*.42);
     float glint=pow(max(0.,1.-abs(a+b)),8.)*.068;
+    vec2 surfaceUV=seabed-vec2(56.7,16.6);
+    float fromDrop=length(surfaceUV*vec2(.79,1.09));
+    float rainGlow=(.5+.5*cos(fromDrop*6.-surfaceWeather.w*1.4))*exp(-fromDrop*.44);
+    glint+=rainGlow*(surfaceWeather.x*.105+surfaceWeather.z*.16);
+    float snowLight=1.-smoothstep(.15,1.60,abs(surfaceUV.x+.48*surfaceUV.y+1.35));
+    glint+=surfaceWeather.y*snowLight*.064;
     float grain=fract(sin(dot(floor(seabed*44.),vec2(12.9898,78.233)))*43758.5453)*.016;
     float reef=length((seabed-vec2(55.1,16.8))/vec2(8.8,4.3));
     float shoal=1.-smoothstep(.56,1.06,reef+.045*sin(seabed.x*1.4+seabed.y*.8));
@@ -320,7 +326,7 @@ export function makeOceanDiorama(scene){
  const shimmer=new T.PointLight('#d2f2f0',29,20,2);shimmer.position.set(54,5.8,19.6);root.add(shimmer);
  const seaFill=new T.HemisphereLight('#d8f4fb','#6f9da5',.79);root.add(seaFill);
  return {root,actors,reef,hintNodes:{anemone,kelp:plants[3],shell,visitor},
- setMapMode(on){bed.uniforms.mapMode.value=Number(on);shimmer.visible=seaFill.visible=!on;},tick(ocean,night){
+ setMapMode(on){bed.uniforms.mapMode.value=Number(on);shimmer.visible=seaFill.visible=!on;},tick(ocean,night,weather,windowAge=-1,reduced=false){
   for(const [name,actor] of Object.entries(actors)){
    const a=ocean.animals[name];
    actor.root.position.set(a.x,a.y,a.z);actor.pose(a);
@@ -333,6 +339,8 @@ export function makeOceanDiorama(scene){
   }
   const t=ocean.time;
   bed.uniforms.time.value=t;bed.uniforms.light.value=1-night*.24;
+  const touched=windowAge>=0&&windowAge<1?Math.sin(windowAge*Math.PI):0;
+  bed.uniforms.surfaceWeather.value.set(weather?.rain??0,weather?.snow??0,touched,reduced?0:t);
   plants.forEach((p,i)=>p.children.forEach((blade,j)=>{
    const contact=i===3&&j===1?1-ocean.animals.horse.touch:1;
    blade.rotation.z=contact*Math.sin(t*.83+i+j*.64)*.061;

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e7ebc8"><title>春日小花园 · 动物王国</title>
-<meta name="description" content="春日小花园的 3D 动物探索游戏：走近十三处栖息地，逗猫、给河马刷牙，探索动物动作、声音与昼夜变化。">
+<meta name="description" content="春日小花园的 3D 动物探索游戏。切换晴天、小雨和小雪，走近十三处栖息地，发现动物的雨雪玩法。">
 <style>/* CSS */</style>
 </head>
 <body>
-<main id="pond" data-view="overview" aria-label="动物王国">
+<main id="pond" data-view="overview" data-weather="clear" aria-label="动物王国">
  <div id="habitat">
   <div id="sky" aria-hidden="true">
     <div class="sky-grain"></div>
@@ -39,6 +39,27 @@
     <button type="button" id="sun" aria-label="切换到夜晚"></button>
     <button type="button" id="cloud" aria-label="拖云遮住日月，点云让它继续飘"></button>
    </div>
+   <div id="weather-choices" role="group" aria-label="选择天气">
+    <button type="button" class="weather-choice" data-kind="clear" aria-label="晴天" aria-pressed="true"><svg viewBox="0 0 48 48" aria-hidden="true">
+     <g class="clear-rays" stroke="#e5ac5b" stroke-width="2.5" stroke-linecap="round"><path d="M19 12l-3 7m10-8-5 13m11-10-5 12"/></g>
+     <g class="clear-night" fill="#fff2c7"><path d="m25 8 1.4 3 3.2.5-2.3 2.3.5 3.2-2.8-1.5-2.9 1.5.6-3.2-2.4-2.3 3.2-.5z"/><circle cx="34" cy="17" r="1.4"/></g>
+     <path d="M4 27q0-4 5-4 1-7 8-6 5 1 5 7 6-1 7 5 0 3-5 3H9q-5 0-5-5Z" fill="#fffae4"/><path d="M21 33q1-5 7-5 2-7 8-5 4 1 4 5 5 1 4 5-1 3-6 3H25q-4 0-4-3Z" fill="#f9f0d6"/>
+    </svg></button>
+    <button type="button" class="weather-choice" data-kind="rain" aria-label="小雨" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true">
+     <path d="M7 20q0-5 6-6 2-8 11-7 7 1 8 8 8-1 8 6 0 5-7 5H14q-7 0-7-6Z" fill="#698c9a"/><path d="M14 16q2-5 6-5" fill="none" stroke="#b8d1d2" stroke-width="2.5" stroke-linecap="round"/>
+     <g class="rain-drops" fill="#357e9b"><path d="M15 28q1 4-1 7-2 3-4 1-2-2 1-5zM26 29q1 6-2 9-3 3-5 0-1-2 2-6zM36 28q1 4-1 7-2 3-4 1-2-2 1-5z"/></g>
+    </svg></button>
+    <button type="button" class="weather-choice" data-kind="snow" aria-label="小雪" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true">
+     <g fill="none" stroke="#5d87a0" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"><path id="snow-arm" d="M24 24V7m-5 5 5 4 5-4"/><use href="#snow-arm" transform="rotate(60 24 24)"/><use href="#snow-arm" transform="rotate(120 24 24)"/><use href="#snow-arm" transform="rotate(180 24 24)"/><use href="#snow-arm" transform="rotate(240 24 24)"/><use href="#snow-arm" transform="rotate(300 24 24)"/></g><circle cx="24" cy="24" r="3.6" fill="#eef7fa"/>
+    </svg></button>
+   </div>
+   <button type="button" id="weather-shelf" hidden aria-label="轻拂窗台看雪"><svg viewBox="0 0 112 47" aria-hidden="true">
+    <path class="shelf-sky" d="M3 8Q54-2 109 8l-7 24q-41 18-90 1Z"/>
+    <g class="shelf-flakes" fill="none" stroke="#fbffff" stroke-linecap="round" stroke-width="1.8"><path d="M32 11v12m-5-9 10 6m-10 0 10-6m29-9v11m-5-8 10 5m0-5-10 5m22 4v9m-4-6 8 4m0-4-8 4"/></g>
+    <g class="shelf-rain" stroke="#dff2fa" stroke-linecap="round" stroke-width="2"><path d="m31 10-3 8m19-5-3 8m16-12-3 8m19 0-3 7"/></g>
+    <path class="shelf-edge" d="M8 29q15-3 29 2 15 5 31 0 18-6 36-2l-5 7q-41 17-82 2Z"/><path d="M18 32q11-1 19 2m19 3q13 0 23-4" fill="none" stroke="#fbfffc" stroke-width="2" stroke-linecap="round"/><ellipse class="shelf-ripple" cx="57" cy="34" rx="17" ry="2.5"/>
+   </svg></button>
+   <button type="button" id="surface-light" hidden aria-label="从水面切换到夜晚"><svg viewBox="0 0 60 50" aria-hidden="true"><circle class="sun-art" cx="30" cy="18" r="9" fill="#f7cf83"/><path class="moon-art" d="M33 8a10 10 0 1 0 6 17A13 13 0 0 1 33 8" fill="#fff4cb"/><path d="M7 30q12-4 22 0t24 0m-35 6q8-2 17 0" fill="none" stroke="#d4eef1" stroke-width="2.7" stroke-linecap="round"/></svg></button>
    <button type="button" id="sound" class="shell" aria-label="静音" aria-pressed="false">
      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#476454" d="M9 15h6l9-7v24l-9-7H9z"/><path class="wave" d="M28 15q6 5 0 10m4-15q11 10 0 20" stroke="#476454" stroke-width="2.5" stroke-linecap="round" fill="none"/><path class="mute" d="M27 16l9 9m0-9-9 9" stroke="#476454" stroke-width="2.5" stroke-linecap="round"/></svg>
    </button>
@@ -130,4 +151,5 @@ ranch-lamb.wav: "20070407.lambs.bleating.WAV" by dobroide, young lambs in a roof
 ranch-hen.wav: "20090503.hens.wav" by dobroide, hens clucking in a henhouse, 5.47–8.71 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/dobroide/sounds/72268/
 ranch-rooster.wav: "Rooster crows" by jsbarrett, a Black Jersey Giant rooster in a goat barn, 4.96–7.33 s. CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ . https://freesound.org/people/jsbarrett/sounds/200334/
 ranch-chick.wav: "Chicks Chirping" by GB01, bantam chicks, 12.97–16.07 s. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . https://freesound.org/people/GB01/sounds/150293/ -->
+<!-- Ambient rain: National Park Service, Devils Postpile National Monument. NPS Sound Gallery, “Rain” (United States government work). Clean field recording; normalized, crossfaded and mixed locally. https://www.nps.gov/subjects/sound/sounds-rain.htm -->
 <script>/* AUDIO */</script><script>/* GAME */</script></body></html>

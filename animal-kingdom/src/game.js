@@ -1,6 +1,12 @@
 import * as T from 'three';
 import {groundHeight,makeDiorama} from './diorama.js';
 import {fillWaterSpray,waterSampleRate} from './water-sound.js';
+import {createWeatherClimate,snowStyle} from './weather-climate.js';
+import {bindWeatherSky} from './weather-sky.js';
+import {createRainAmbience} from './weather-audio.js';
+import {createPondGroveWeather} from './weather-pond-grove.js';
+import {createWeatherStories} from './weather-stories.js';
+import {createWeatherWorld} from './weather-world.js';
 import {makeFrog,makeFish} from './animals.js';
 import {bounds,sites,clamp,ease,mix,createPond} from './state.js';
 import {makeRabbit,makeBird} from './grove-actors.js';
@@ -77,7 +83,7 @@ function bindButton(button,activate){
 
 function audioPlayer(){
  let context,source,gain,muted=false,started=0;
- let spraySource;
+ let spraySource,rainTrack,sprays=0;
  const buffers={},starts=Object.fromEntries(Object.keys(window.POND_AUDIO).map(name=>[name,0]));
  const Context=window.AudioContext||window.webkitAudioContext;
  function fade(track){
@@ -96,6 +102,7 @@ function audioPlayer(){
    if(!context){
     context=new Context();
     gain=context.createGain();gain.gain.value=muted?0:.57;gain.connect(context.destination);
+    rainTrack=createRainAmbience(context,gain,window.POND_RAIN);
     for(const [name,encoded] of Object.entries(window.POND_AUDIO)){
      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
      const wave=new DataView(bytes.buffer);
@@ -128,7 +135,7 @@ function audioPlayer(){
    fade(spraySource);
    const node=context.createBufferSource(),volume=context.createGain();
    node.buffer=buffers.waterSpray;node.connect(volume);volume.connect(gain);spraySource={node,volume};
-   node.onended=()=>{node.disconnect();volume.disconnect();if(spraySource?.node===node)spraySource=null;};node.start();
+   node.onended=()=>{node.disconnect();volume.disconnect();if(spraySource?.node===node)spraySource=null;};node.start();sprays++;
   },
   duration(name){return buffers[name]?.duration||0;},
   // 用当前正在播放的实录控制张喙，叫声之间的空隙会自然合嘴。
@@ -143,13 +150,15 @@ function audioPlayer(){
    return Math.min(1,Math.sqrt(sum/count)*6.8);
   },
   stop(name){if(source?.name===name)fadeSource();},
-  clear(){fadeSource();fade(spraySource);spraySource=null;},
+  weather(amount){rainTrack?.update(amount,!!source||!!spraySource,muted||document.hidden);},
+  rainContact(){if(!muted&&!document.hidden)rainTrack?.contact();},
+  clear(){fadeSource();fade(spraySource);spraySource=null;rainTrack?.stopContact();},
   toggle(){
    muted=!muted;
    if(context)gain.gain.setTargetAtTime(muted?0:.57,context.currentTime,.035);
    return muted;
   },
-  inspect(){return {muted,started,starts:{...starts},state:context?.state||'waiting',duration:buffers.frog?.duration||0,
+  inspect(){return {muted,started,starts:{...starts},sprays,spraying:!!spraySource,rain:rainTrack?.inspect(),state:context?.state||'waiting',duration:buffers.frog?.duration||0,
    ducklingDuration:buffers.duckling?.duration||0,playing:source?.name??null,index:source?.index??null};}
  };
 }
@@ -303,6 +312,9 @@ function setup(renderer){
  const daylightKey=new T.Color('#ffedca'),moonKey=new T.Color('#a8c7ff');
  const daylightSky=new T.Color('#f8ebc8'),moonSky=new T.Color('#94b6dd'),tint=new T.Color();
  const audio=audioPlayer();
+ const climate=createWeatherClimate(),air=climate.state;
+ const rainTint=new T.Color('#a3bac5'),snowTint=new T.Color('#cbd9df'),wetNight=new T.Color('#394f68'),frostNight=new T.Color('#50647a');
+ const atmosphere=new T.Color();
  let duckVoiceScene=null;
  function playHere(scene,name,index){
   if(onStage(scene)&&(!travel||mode===scene))return audio.play(name,index);
@@ -329,7 +341,7 @@ function setup(renderer){
  let hoverPoint=null,cursor='default',leafGlow=0,minCloudX=.06,minCloudY=0;
  let width=1,height=1,playTop=0,playHeight=1,pointer=null,frames=0,ready=false,lastFrame=performance.now();
  let mode='overview',rig=null,travel=null,panX=0,panY=0,gesture=null,hintCount=0,hintIdleAt=0,hintCue=null;
- let atlasPosition=null,atlasVisible=[],atlasFocus='pond';
+ let atlasPosition=null,atlasVisible=[],atlasFocus='pond',weatherFocusUntil=0,weatherDemo=false;
  function refreshAtlas(){
   atlasVisible=atlasNeighborhood(rig,width/playHeight);
   atlasFocus=nearestHabitat(rig);
@@ -404,7 +416,7 @@ function setup(renderer){
   groveEvents.push({...event,time:grove.time});
   if(groveEvents.length>48)groveEvents.shift();
   forest.react(event,grove.time);
-  if(event.type==='flight'&&event.phase==='start'&&!['night','routine'].includes(event.reason)){
+  if(event.type==='flight'&&event.phase==='start'&&!['night','routine','weather'].includes(event.reason)){
    playHere('grove','bird');notes.textContent='小鸟飞起来了';
   }
   if(event.type==='sleep'){
@@ -491,7 +503,8 @@ function setup(renderer){
   if(riverEvents.length>80)riverEvents.shift();
   if(event.type==='croc-call')playHere('river','croc');
   if(event.type==='croc-splash'){
-   bank.splash(event.x,event.z,river.time);river.tapWater(event.x,event.z);
+   bank.splash(event.x,event.z,river.time);
+   if(!stories.crocSplash(event.x,event.z))river.tapWater(event.x,event.z);
   }
  });
  const gumEvents=[];
@@ -557,6 +570,23 @@ function setup(renderer){
   if(event.type==='ocean-whale')playHere('ocean','whale');
   if(event.type==='ocean-dolphin'&&event.reason==='tap')playHere('ocean','dolphin');
  });
+ function rainContact(point,kind){if(kind==='rain'&&air.kind==='rain'&&!travel)audio.rainContact();}
+ const localWeather=createPondGroveWeather({pond,pondYoung,grove,woodland,diorama,timber,pondNeighbors,onContact:rainContact});
+ const stories=createWeatherStories({scene,models:{orchard,family,savanna,river,croc,asia,rainforest,coast,ocean,ice,gum,bamboo,ranch},soloHints,indexedHints,onContact:rainContact});
+ const weatherWorld=createWeatherWorld({scene,camera,diorama,landscape,forest,garden,grassland,bank,timber,thicket,canopy,coastView,iceView,gumView,bambooView,ranchView,oceanView,rabbit,orchardRabbits,dog,fox,bear,tiger,peacock});
+ const skyUI=bindWeatherSky(root,{allowInput:()=>!cloudHand,select:chooseWeather,onWindow:touchWeatherWindow,dayNight:switchDayNight});
+ function chooseWeather(kind){
+  audio.wake();
+  if(!climate.select(kind))return;
+  ranch.setWeather(kind);
+  root.dataset.weather=kind;weatherFocusUntil=0;weatherDemo=kind!=='clear';
+  skyUI.update(mode,atlasFocus,!!nightGoal,kind,0,quiet.matches);
+ }
+ function touchWeatherWindow(){
+  audio.wake();hintIdleAt=pond.time;
+  weatherFocusUntil=performance.now()+2400;
+  if(mode==='ocean'&&air.kind==='rain')stories.tap({kind:'weather-ocean-surface'});
+ }
  const ray=new T.Raycaster(), plane=new T.Plane(new T.Vector3(0,1,0),-.012);
  const riverPlane=new T.Plane(new T.Vector3(0,1,0),-riverPoints.waterY);
  const coastPlane=new T.Plane(new T.Vector3(0,1,0),-coastWaterY);
@@ -619,11 +649,24 @@ function setup(renderer){
   }
  }
  function openView(next){
-  if(gesture?.seesaw&&next!==mode)endPointer();
+  // 另一根手指点场景栏时先交回原场景的拖动，抬起旧手指不会在新地点触发一次点按。
+  if(!travel&&next!==mode){
+   const held=pointer??gesture?.id;
+   if(held!=null){
+    endPointer();
+    if(canvas.hasPointerCapture(held))canvas.releasePointerCapture(held);
+   }
+   if(cloudHand){
+    const id=cloudHand.id;
+    releaseCloud({pointerId:id,type:'pointercancel'});
+    if(cloud.hasPointerCapture(id))cloud.releasePointerCapture(id);
+   }
+  }
   if(travel||pointer!==null||gesture||(mode===next&&(mode==='overview'?!atlasPosition:panX===0&&panY===0)))return;
   hoverPoint=null;hintIdleAt=pond.time;updateCursor(null);
   wakeTap=null;
   const fromMode=mode;
+  weatherFocusUntil=0;weatherDemo=false;
   if(next!==fromMode){audio.clear();duckVoiceScene=null;sleepAt=-Infinity;}
   if(fromMode==='overview'&&next==='overview')atlasPosition=null;
   if(fromMode==='river'&&next!=='river')river.returnToothbrush();
@@ -716,6 +759,10 @@ function setup(renderer){
    targets.push({kind,screen,w:Math.max(mw,w*px),h:Math.max(mh,h*px),index,show});
   };
   const pos=(actor,y=0,z=0)=>point(actor.x,actor.y+y,actor.z+z);
+  if(mode===name){
+   for(const t of localWeather.targets(name))add(t.kind,pos(t.point),t.rx,t.ry,22,22,t.index);
+   for(const t of stories.targets())add(t.kind,worldScreen(t.point),.25,.22,24,24,t.index);
+  }
   if(name==='ranch'){
    for(const t of ranchView.targets){
     add(t.kind,worldScreen(ranchView.point(t)),t.width,t.height,t.min,t.min,t.index);
@@ -882,7 +929,7 @@ function setup(renderer){
   if(name==='pond'){
    const addSites=()=>sites.forEach((p,i)=>add('site',pos(p),i===1?.87:.73,.56,32,28,i));
    if(pond.busy)addSites();
-   add('frog',pos(pond.frog,.47),.63,.63,30,33);
+   if(pond.frogTouchable)add('frog',pos(pond.frog,.47),.63,.63,30,33);
    add('fish',pos(pond.fish,.02),.54,.42,26,26);
    if(!pond.busy)addSites();
    pondNeighbors.forEach(({resident},i)=>add('pond-neighbor',pos(resident),.33,.29,19,18,i));
@@ -945,7 +992,7 @@ function setup(renderer){
    if(!target.show||x<5||x>width-5||y<28||y>height-12)continue;
    const contact=mode==='orchard'&&orchard.toy.phase==='carry'?nearestTarget(x,y,targets):resolve(x,y,targets);
    if(!contact||contact.kind!==kind||contact.index!==index)continue;
-   let nodes=soloHints[kind]??indexedHints[kind]?.[index];
+   let nodes=localWeather.hintNodes[kind]??stories.hint(kind)??soloHints[kind]??indexedHints[kind]?.[index];
     if(kind==='coast-crab')nodes=coastView.hintNodes.crab;
     if(kind==='tide-pool')nodes=coastView.hintNodes.pool;
     if(kind==='coast-kelp')nodes=coastView.hintNodes.kelp[index];
@@ -972,6 +1019,10 @@ function setup(renderer){
    if(mode==='eucalyptus'&&nightGoal)preferred='hedgehog-den';
    cue=sceneCue(mode,idle,available,preferred);
    if(cue)hintCue={kind:cue.target.kind,index:cue.target.index,strength:cue.strength};
+  }
+  if(weatherFocusUntil>performance.now()&&!travel){
+   const spot=stories.focus(),target=spot&&visible.find(v=>v.kind===spot.kind&&v.index===spot.index);
+   if(target)cue={target,strength:(quiet.matches?.5:.68)*Math.min(1,(weatherFocusUntil-performance.now())/440)};
   }
   outlines.draw(camera,visible,wakeTap?.intent??hover,night,cue);
  }
@@ -1049,6 +1100,7 @@ function setup(renderer){
   const entry=intent.kind==='owl'?asia.owl:morningActors[intent.kind];
   const animal=Array.isArray(entry)?entry[intent.index]:entry;
   if(animal&&waking.has(animal)){wakeTap={animal,intent};return;}
+  if(localWeather.tap(mode,intent.kind,intent.index)||stories.tap(intent))return;
   if(intent.kind==='frog')pond.tapFrog();
   if(gumKinds.includes(intent.kind))gum.tap(intent.kind);
   if(intent.kind.startsWith('ranch-'))ranch.tap(intent.kind.slice(6),intent.index??0);
@@ -1222,7 +1274,10 @@ function setup(renderer){
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,endPointer);
  window.addEventListener('blur',()=>{hoverPoint=null;endPointer();updateCursor(null);});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)endPointer();});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){endPointer();audio.clear();audio.weather(0);}
+  else lastFrame=performance.now();
+ });
  $('key-frog').onclick=()=>{audio.wake();pond.tapFrog();};
  $('key-hop').onclick=()=>{audio.wake();pond.playSite(1-pond.frog.site);};
  $('key-fish').onclick=()=>{audio.wake();pond.guide({x:pond.frog.x,z:pond.frog.z+.87});};
@@ -1233,8 +1288,14 @@ function setup(renderer){
   sound.setAttribute('aria-label',muted?'打开声音':'静音');
  });
  function setCloud(x,y){cloudX=clamp(x,minCloudX,.96);cloudY=clamp(y,minCloudY,.38);}
+ const skyControls=[$('weather-choices'),$('weather-shelf'),sound,$('surface-light')];
  function skyAt(x,y){
   if(x<0||x>width||y<0||y>height)return false;
+  for(const control of skyControls){
+   if(control.hidden)continue;
+   const r=control.getBoundingClientRect();
+   if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return false;
+  }
   if(y<playTop)return true;
   mouse.set(x/width*2-1,1-(y-playTop)/playHeight*2);ray.setFromCamera(mouse,camera);
   const hits=[];
@@ -1348,18 +1409,19 @@ function setup(renderer){
    audio.stop('penguin');
   }else sleepAt=-Infinity;
   sun.setAttribute('aria-label',nightGoal?'切换到白天':'切换到夜晚');
+  skyUI.update(mode,atlasFocus,!!nightGoal,air.kind,0,quiet.matches);
  }
  bindButton(sun,switchDayNight);
  sun.setAttribute('aria-keyshortcuts','Space');
  window.addEventListener('keydown',event=>{
   if(event.code!=='Space'&&event.key!==' ')return;
   if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||
-   event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+   event.target?.closest?.('#weather-choices,#weather-shelf,#surface-light,input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
   event.preventDefault();
   if(!event.repeat)switchDayNight();
  });
  function drawSkyBirds(dt){
-  const flight=skyFlight.step(dt,mode!=='ocean'&&!quiet.matches&&night<(nightGoal ? .68 : .30));
+  const flight=skyFlight.step(dt,mode!=='ocean'&&!quiet.matches&&night<(nightGoal ? .68 : .30),air.kind==='clear'?1:.28);
   if(!flight){if(!skyBirds.hidden)skyBirds.hidden=true;return;}
   if(skyBirds.hidden)skyBirds.hidden=false;
   const {direction,altitude,count,age,progress}=flight;
@@ -1392,17 +1454,25 @@ function setup(renderer){
    const dx=(c.x+c.width/2)-(s.x+s.width/2),dy=(c.y+c.height*.56)-(s.y+s.height/2);
    cover=1-ease((Math.hypot(dx/(c.width*.45+s.width*.09),dy/(c.height*.36+s.height*.08))-.10)/.93);
   }else{
-   // 海底没有日月按钮，但空格仍改变全世界的昼夜，水中的光也随之过渡。
+   // 从水下看水面倒影，水面亮度也沿用昼夜设置。
    cover=0;
   }
   shade+=(cover-shade)*Math.min(1,dt*5);
   night+=(nightGoal-night)*Math.min(1,dt*(quiet.matches?12:3.6));
   root.style.setProperty('--night',night.toFixed(3));root.style.setProperty('--shade',shade.toFixed(3));
-  for(const [id,a,b] of pool)root.style.setProperty(id,tint.copy(a).lerp(b,night).multiplyScalar(1-shade*.45).getStyle());
+  const localSnow=(snowStyle(mode)==='window'?.28:1)*air.snow;
+  for(const [id,a,b] of pool){
+   tint.copy(a).lerp(b,night);
+   tint.lerp(atmosphere.copy(rainTint).lerp(wetNight,night),air.rain*(id.startsWith('--sky')?.74:.36));
+   tint.lerp(atmosphere.copy(snowTint).lerp(frostNight,night),localSnow*(id.startsWith('--sky')?.68:.35));
+   root.style.setProperty(id,tint.multiplyScalar(1-shade*.45).getStyle());
+  }
   sky.color.copy(daylightSky).lerp(moonSky,night);
   key.color.copy(daylightKey).lerp(moonKey,night);
-  sky.intensity=mix(1.72,1.03,night)*(1-shade*.49);
-  key.intensity=mix(2.66,.76,night)*(1-shade*.75);
+  sky.color.lerp(atmosphere.copy(rainTint).lerp(wetNight,night),air.rain*.20);
+  key.color.lerp(atmosphere.copy(snowTint).lerp(moonKey,night),(air.rain+localSnow)*.32);
+  sky.intensity=mix(1.72,1.03,night)*(1-shade*.49)*(1+localSnow*.07);
+  key.intensity=mix(2.66,.76,night)*(1-shade*.75)*(1-air.rain*.32-localSnow*.10);
   fill.intensity=mix(.66,.76,night)*(1-shade*.13);
  }
  function showSleep(animal){
@@ -1432,9 +1502,19 @@ function setup(renderer){
   sleepMark.style.opacity=String(mix(.36,1,ease(progress/.12))*(1-ease((progress-.58)/.42)));
  }
  function render(now){
-  const dt=clamp((now-lastFrame)/1000,0,.046);lastFrame=now;
+  const elapsed=Math.max(0,(now-lastFrame)/1000),dt=Math.min(elapsed,.046);lastFrame=now;
+  climate.step(Math.min(elapsed,.25),quiet.matches);
+  skyUI.update(mode,atlasFocus,!!nightGoal,air.kind,dt,quiet.matches);
+  audio.weather(air.rain*(mode==='ocean'?0:mode==='overview'?.65:1));
   moveCamera(now);
   const active=name=>!travel&&onStage(name);
+  localWeather.update(dt,{mode:travel?'travel':mode,weather:air.kind,night:!!nightGoal,reduced:quiet.matches});
+  stories.sync(travel?'travel':mode,air.kind,!!nightGoal,quiet.matches);
+  if(weatherDemo&&!travel){
+   weatherDemo=false;
+   if(mode==='pond'||mode==='grove')localWeather.demo(mode);
+   else stories.demo(true);
+  }
   pond.step(dt,active('pond'));
   pondYoung.step(dt,active('pond'),active('pond')?pond.frog:null,pond.busy);
   grove.step(dt,active('grove'));orchard.step(dt,active('orchard'));
@@ -1448,6 +1528,7 @@ function setup(renderer){
   bamboo.step(dt,active('bamboo'),Boolean(nightGoal));
   ranch.step(dt,active('ranch'),Boolean(nightGoal));
   croc.step(dt,active('river'),river.waves);macaw.step(dt,active('rainforest'));
+  stories.step(dt);
   weather(dt);
   drawSkyBirds(dt);
   key.target.position.x=Math.max(4.8,rig.x-2.75);
@@ -1556,8 +1637,7 @@ function setup(renderer){
   timber.cone.visible=seeWood;
   if(seeWood){
    timber.tick(woodland);
-   squirrel.cone.getWorldPosition(timber.cone.position);
-   squirrel.cone.getWorldQuaternion(timber.cone.quaternion);
+   timber.placeCone(woodland,squirrel);
   }
   for(const [name,actor] of Object.entries(asiaAnimals)){
    actor.root.visible=seeAsia;
@@ -1588,7 +1668,8 @@ function setup(renderer){
    actor.pose({tail:state.tail,dive:state.poseDive,time:coast.time});
   }
   if(seeCoast)coastView.tick(coast,night,shade,penguins);
-  if(seeOcean)oceanView.tick(ocean,night);
+  const windowAge=weatherFocusUntil>now?1-(weatherFocusUntil-now)/2400:-1;
+  if(seeOcean)oceanView.tick(ocean,night,air,windowAge,quiet.matches);
   finishWaking();
   const sleeperPenguin=sleeper.startsWith('penguin-')?coast.penguins[Number(sleeper.at(-1))]:null;
   const sleepingDucks=sleeper.startsWith('river-duck-')?river.ducks:sleeper.startsWith('duckling-')?pondYoung.ducks:null;
@@ -1615,6 +1696,8 @@ function setup(renderer){
   diorama.tick(pond.time,night,shade,quiet.matches);
   forest.tick(grove.time,hover?.kind==='grass'?hover.index:null,dt,quiet.matches);
   garden.tick(orchard,hover?.kind==='apple'?hover.index:null,family);
+  const focalPoint=air.kind==='clear'?null:stories.focus()?.point??localWeather.targets(mode)[0]?.point;
+  weatherWorld.update({view:mode,rig,weather:air,dt,frameSeconds:elapsed,night,shade,windowAge,reduced:quiet.matches,travel:!!travel,focus:focalPoint,targets,width,playTop,playHeight});
   renderer.render(scene,camera);frames++;
   paintHints(targets,hover);
   if(!ready){ready=true;root.classList.add('ready');}
@@ -1622,8 +1705,18 @@ function setup(renderer){
  }
  window.pondInspect=()=>{
   const f=pond.frog,g=pond.fish;
+  const detail=stories.focus(),localTargets=localWeather.targets(mode);
+  const focus=detail??(mode==='grove'&&air.kind==='snow'?localTargets.find(t=>t.kind==='rabbit-snow'):localTargets[0]);
+  const pickable=sceneTargets();
+  const describe=t=>{
+   const target=pickable.find(a=>a.kind===t.kind&&a.index===t.index);
+   const screen=target?.screen??worldScreen(t.point);
+   return {kind:t.kind,index:t.index,screen,hit:resolve(screen.x,screen.y,pickable)?.kind??null};
+  };
   return {
    ready,frames,width,height,playTop,playHeight,time:pond.time,night,shade,cover,cloud:{x:cloudX,y:cloudY,pin},
+   weather:{...air,snowStyle:snowStyle(mode==='overview'?atlasFocus:mode),world:weatherWorld.inspect(),stories:stories.inspect?.(),local:localWeather.inspect?.(),
+    focus:focus?describe(focus):null,targets:[...localTargets,...stories.targets()].map(describe)},
    frog:{...f,screen:point(f.x,f.y+.47,f.z)},fish:{...g,screen:point(g.x,g.y+.02,g.z)},
    sites:sites.map(s=>point(s.x,s.y,s.z)),water:[[0,1.2],[1.8,1.6],[-1.6,.3],[.71,1.10]].map(([x,z])=>point(x,.012,z)),
    target:pond.target&&{...pond.target},busy:pond.busy,greetingCount:pond.greetingCount,events:events.map(e=>({...e})),audio:audio.inspect(),

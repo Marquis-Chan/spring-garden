@@ -251,7 +251,8 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
 
   const targetMouth = new T.Vector3(), currentMouth = new T.Vector3();
   function pose({ time = 0, crouch = 0, air = 0, land = 0, peek = 0, listen = 0, sleep = 0,
-    lean = 0, nibble = 0, watch = 0, biteX = 0, biteY = 0, biteZ = 0 } = {}) {
+    lean = 0, nibble = 0, watch = 0, biteX = 0, biteY = 0, biteZ = 0,weatherTrail=false } = {}) {
+    root.userData.weatherTrail=weatherTrail;
     peek *= 1 - sleep;
     const squash = crouch * 0.128 + land * 0.092 + sleep * 0.115;
     const lift = air * 0.049;
@@ -454,7 +455,7 @@ export function makeBird(T) {
     feet.push({ sign, foot });
   }
 
-  function pose({ time = 0, flap = 0, flight = 0, peck = 0, look = 0, sleep = 0 } = {}) {
+  function pose({ time = 0, flap = 0, flight = 0, peck = 0, look = 0, sleep = 0,preen=0 } = {}) {
     const open = s(flight, 0.015, 0.48);
     const grounding = 1 - open;
     const dip = peck * grounding;
@@ -467,8 +468,8 @@ export function makeBird(T) {
     body.position.y = 0.314 - dip * 0.105 + 0.040 * open - 0.023 * resting + breath;
     body.rotation.set(dip * 0.59 - open * 0.13 + resting * 0.11, 0, -open * look * 0.10);
     head.position.set(-resting * 0.029, 0.216 - resting * 0.050, 0.146 - resting * 0.085);
-    head.rotation.set(dip * 0.42 + open * 0.099 + resting * 0.48,
-      look * 0.36 * (1 - dip * 0.78) * (1 - resting) - resting * 0.85 + .11 * scan,
+    head.rotation.set(dip * 0.42 + open * 0.099 + resting * 0.48+preen*.34,
+      look * 0.36 * (1 - dip * 0.78) * (1 - resting) - resting * 0.85 + .11 * scan+preen*1.06,
       look * 0.13 * grounding * (1 - resting) + resting * 0.16 - .048 * scan);
     tail.rotation.x = 0.15 + open * 0.16 - dip * 0.09 - resting * 0.028 + .028 * scan;
 
@@ -478,7 +479,7 @@ export function makeBird(T) {
     for (const { sign, wing } of wings) {
       wing.position.x = sign * (0.115 + open * 0.023 - resting * 0.005);
       wing.rotation.set(open * -0.08, sign * (1.22 - open * 1.10 + resting * 0.055),
-        sign * (grounding * -0.26 + open * (flap * 1.08 + 0.11) - resting * 0.065));
+        sign * (grounding * -0.26 + open * (flap * 1.08 + 0.11) - resting * 0.065+(sign>0?preen*.24:0)));
     }
     for (const { sign, foot } of feet) {
       foot.position.set(sign * (0.092 - open * 0.024), open * 0.148, 0.011 - open * 0.202);

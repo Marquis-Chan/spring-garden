@@ -62,5 +62,11 @@ export function createRiverBird(emit) {
       emit({type:'river-bird-land',site:bird.site});
     }
   }
-  return {bird,tap,step};
+  return {bird,tap,step,landOnRhino(){
+    if(!ready||night||bird.to||bird.sleep>.15)return false;
+    // 岸鸟若本来就在牛背，先到树枝再折返；每一站都双脚落稳。
+    if(bird.site!=='rhino')launch('rhino','reed');
+    else launch('branch','reed');
+    return true;
+  }};
 }

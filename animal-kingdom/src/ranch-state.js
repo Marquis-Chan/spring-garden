@@ -12,6 +12,15 @@ const cowNose=.810;
 const chickBeak=index=>.197*(1+.022*(index%3)/.545);
 const hayMouths=[[-2.07,-.09],[-1.57,-.09]];
 const waitForSleep=.57;
+// 各处棚檐与退雨后的原站位分开。鸡仔从左到右各走一条短路，母鸡沿后排横向走。
+export const ranchShelter={
+ pens:[{x:-1.97,z:-2.43,w:4.48,d:1.63,h:1.84},{x:2.44,z:-2.36,w:3.88,d:1.78,h:1.55}],
+ grainRoof:{x:-.13,z:.43,w:2.78,d:1.94,h:1.52},
+ cow:[[-3.13,-2.15,.63],[-.65,-2.07,-.57]],
+ lamb:[[1.39,-2.03,.27],[3.36,-1.97,-.38]],
+ hen:[[-.38,.43,.06]],rooster:[[4.11,-1.59,-.46]],
+ chick:[[-1.20,.98,.37],[-.88,1.15,.17],[-.02,.96,-.08],[.30,.49,-.19],[.66,.86,-.30]]
+};
 const gap=(a,x,z)=>Math.hypot(a.x-x,a.z-z);
 const bearing=(x,z)=>Math.atan2(x,z);
 const pulse=t=>t>0&&t<1?Math.sin(Math.PI*t):0;
@@ -35,6 +44,7 @@ function walk(a,x,z,dt,speed,yaw){
  turn(a,direction,dt);
  const alignment=ease((Math.cos(direction-a.yaw)-.72)/.28);
  const travel=Math.min(distance,speed*dt*alignment);
+ if(travel>0)a.sheltered=false;
  a.x+=(x-a.x)*travel/distance;a.z+=(z-a.z)*travel/distance;
  if(a.kind!=='dog')a.stride+=travel*(a.kind==='chick'?27:a.kind==='cow'?7.4:12);
  a.walking=travel/Math.max(.0001,speed*dt);
@@ -44,7 +54,7 @@ function walk(a,x,z,dt,speed,yaw){
 const idleDelay={cow:18,lamb:23,hen:12,rooster:27,chick:15,dog:1};
 function makeAnimal(kind,index,[x,z,yaw]){
  return {kind,index,x,y:0,z,yaw,time:0,gait:0,stride:index*1.3,sleep:0,bite:0,look:0,
-  display:0,call:0,hop:0,voice:9,attention:9,walking:0,idleAway:false,nextIdle:idleDelay[kind]+index*2.7};
+  display:0,call:0,hop:0,voice:9,attention:9,walking:0,idleAway:false,sheltered:false,nextIdle:idleDelay[kind]+index*2.7};
 }
 
 export function createRanch(emit=()=>{}){
@@ -60,7 +70,7 @@ export function createRanch(emit=()=>{}){
  let time=0,night=false,cowTurn=0,meal=null,queuedCow=null,hayRest=0;
  let flock=null,grainRest=0,queuedFlock=false,flockCaller=null;
  let jumps=null,queuedLamb=null,nextLeap=18,patrolSide=1,patrolWait=1.0;
- let wakingTap=null;
+ let wakingTap=null,weather='clear',weatherAt=0;
  const waitingSleep=new Set();
  const action=(name,kind,index)=>emit({type:'ranch-'+name,kind,index});
 
@@ -75,9 +85,9 @@ export function createRanch(emit=()=>{}){
   meal={index,phase:'walk',age:0};
   hay.amount=1;voice(cow);action('hay-offer','cow',index);
  }
- function leap(index,manual){
+ function leap(index,manual,afterLanding=false){
   if(jumps){if(manual)queuedLamb=index;return;}
-  jumps={lead:index,age:0,starts:groups.lamb.map(a=>({x:a.x,z:a.z,grounded:false}))};
+  jumps={lead:index,age:0,afterLanding,starts:groups.lamb.map(a=>({x:a.x,z:a.z,grounded:false}))};
   if(manual)voice(groups.lamb[index]);
   action('follow-hop','lamb',index);
  }
@@ -85,7 +95,15 @@ export function createRanch(emit=()=>{}){
   caller.attention=0;grain.pulse=1;
   if(flock){queuedFlock=true;flockCaller=caller;return;}
   voice(caller);
-  flock={age:0,peckTimes:Array(5).fill(0),allFedAt:null};
+  const dry=weather==='rain';
+  flock={age:0,peckTimes:Array(5).fill(0),allFedAt:null,dry};
+  const henPlace=dry?ranchShelter.hen[0]:[-1.91,1.39,.69];
+  henSeed.x=henPlace[0]+Math.sin(henPlace[2])*.418;henSeed.z=henPlace[1]+Math.cos(henPlace[2])*.418;
+  seeds.forEach((seed,i)=>{
+   const [x,z,yaw]=dry?ranchShelter.chick[i]:homes.chick[i];
+   seed.x=dry?x+Math.sin(yaw)*chickBeak(i):x+.23;
+   seed.z=dry?z+Math.cos(yaw)*chickBeak(i):z+(i%2?.99:.83);
+  });
   for(const seed of [henSeed,...seeds])seed.amount=1;
   action('scatter',caller.kind,caller.index);
  }
@@ -117,6 +135,21 @@ export function createRanch(emit=()=>{}){
  function idle(a,dt){
   if(a.sleep>.20)return;
   const [x,z,yaw]=homes[a.kind][a.index];
+  const place=ranchShelter[a.kind]?.[a.index];
+  if(weather==='rain'&&place){
+   const delay=a.kind==='cow'?.24+.84*a.index:a.kind==='chick'?.65+.23*a.index:.32;
+   if(time-weatherAt<delay)return;
+   let [sx,sz,heading]=place;
+   // 母鸡从谷堆背面来，避开前面五只小鸡的腿；退雨后也沿同一条后路走。
+   if(a.kind==='hen'&&a.x<sx-.12&&a.z>sz+.10){sx=a.x;heading=undefined;}
+   const arrived=walk(a,sx,sz,dt,a.kind==='cow'?.58:a.kind==='hen'||a.kind==='chick'?.70:.60,heading);
+   if(arrived&&Math.hypot(a.x-place[0],a.z-place[1])<.04){
+    if(!a.sheltered){a.sheltered=true;a.attention=0;}
+    if(a.kind==='hen')a.display=Math.max(a.display,.34);
+   }
+   return;
+  }
+  if(a.kind==='hen'&&a.z<.65&&a.x>x+.12){walk(a,x,a.z,dt,.65);return;}
   if(time>a.nextIdle){a.idleAway=!a.idleAway;a.nextIdle=time+idleDelay[a.kind]+a.index*1.6;}
   const side=a.index%2?-1:1;
   const offset=a.kind==='cow'?.27:a.kind==='chick'?.12:.20;
@@ -149,11 +182,13 @@ export function createRanch(emit=()=>{}){
  }
  // 每只羊在自己的跳道表演；先蓄力，前掌抬起，再依次落蹄。入夜时空中的一跃照常落地。
  function lambs(dt){
-  if(!jumps&&time>nextLeap&&!night)leap(Math.floor(time/18)%2,false);
+  if(!jumps&&time>nextLeap&&!night&&weather!=='rain')leap(Math.floor(time/18)%2,false);
   if(!jumps){if(!night)for(const a of groups.lamb)idle(a,dt);return;}
   jumps.age+=dt;
   for(const a of groups.lamb){
-   const j=a.index,home=homes.lamb[j],origin=jumps.starts[j],delay=j===jumps.lead?0:.50;
+   const j=a.index,home=homes.lamb[j],origin=jumps.starts[j];
+   const leadReverse=jumps.starts[jumps.lead].z>homes.lamb[jumps.lead][1]+.40;
+   const delay=j===jumps.lead?0:jumps.afterLanding?(leadReverse?1.13:.81):.50;
    const t=jumps.age-delay;
    if(t<0||origin.grounded)continue;
    const reverse=origin.z>home[1]+.40;
@@ -166,7 +201,7 @@ export function createRanch(emit=()=>{}){
    a.display=Math.max(a.display,.72*pulse(t/takeoff));
    a.x=origin.x+dx*ease(p);a.z=origin.z+dz*ease(p);
   }
-  if(jumps.age>2.27){jumps=null;nextLeap=time+19;
+  if(jumps.age>(jumps.afterLanding?3.08:2.27)){jumps=null;nextLeap=time+19;
    if(!night&&queuedLamb!==null){const i=queuedLamb;queuedLamb=null;leap(i,true);}
   }
  }
@@ -178,14 +213,16 @@ export function createRanch(emit=()=>{}){
   }else{
    flock.age+=dt;
    hen.look=.42*(1-ease((flock.age-.65)/.45));hen.display=Math.max(hen.display,.65*pulse(flock.age/1.17));
-   const guide=walk(hen,-1.91,1.39,dt,.55,.69);
-   if(guide&&flock.age>1.05&&Math.cos(hen.yaw-.69)>.998){
+   const [hx,hz,hy]=flock.dry?ranchShelter.hen[0]:[-1.91,1.39,.69];
+   const enterBack=flock.dry&&hen.x<hx-.12&&hen.z>hz+.10;
+   const guide=walk(hen,enterBack?hen.x:hx,hz,dt,.63,hy)&&!enterBack;
+   if(guide&&flock.age>1.05&&Math.cos(hen.yaw-hy)>.998){
     hen.bite=Math.max(0,Math.sin((flock.age-1.05)*7));
     if(hen.bite>.87)henSeed.amount=Math.max(0,henSeed.amount-2.4*dt);
    }
    rooster.look=-.58;
    for(const a of groups.chick){
-    const seed=seeds[a.index],yaw=.29-a.index*.06;
+    const seed=seeds[a.index],yaw=flock.dry?ranchShelter.chick[a.index][2]:.29-a.index*.06;
     if(flock.age<.29+a.index*.12)continue;
     const reach=chickBeak(a.index);
     if(walk(a,seed.x-Math.sin(yaw)*reach,seed.z-Math.cos(yaw)*reach,dt,.65,yaw)&&Math.cos(yaw-a.yaw)>.998){
@@ -194,7 +231,7 @@ export function createRanch(emit=()=>{}){
      if(a.bite>.86)seed.amount=Math.max(0,seed.amount-3.4*dt);
     }
    }
-   if(flock.peckTimes.every(t=>t>1.55)){
+   if(flock.peckTimes.every(t=>t>1.55)&&(!flock.dry||henSeed.amount<.06)){
     for(const seed of seeds)seed.amount=0;
     if(flock.allFedAt===null){flock.allFedAt=time;action('grain-eaten','hen',0);}
     if(time-flock.allFedAt>.48){
@@ -218,7 +255,7 @@ export function createRanch(emit=()=>{}){
   night=value;queuedCow=null;queuedLamb=null;queuedFlock=false;wakingTap=null;waitingSleep.clear();
   if(night){
    meal=null;flock=null;
-   for(const a of animals){a.voice=9;a.attention=9;}
+   for(const a of animals){a.voice=9;a.attention=9;a.sheltered=false;}
    if(jumps){
     groups.lamb.forEach((a,i)=>{jumps.starts[i].grounded=a.hop<.001;});
     if(jumps.starts.every(p=>p.grounded))jumps=null;
@@ -227,6 +264,12 @@ export function createRanch(emit=()=>{}){
    nextLeap=time+17;
    for(const a of animals)a.nextIdle=time+idleDelay[a.kind]+a.index*1.7;
   }
+ }
+ function setWeather(kind){
+  if(kind===weather)return;
+  weather=kind;weatherAt=time;
+  for(const a of animals){a.sheltered=false;a.idleAway=false;a.nextIdle=time+idleDelay[a.kind]+a.index*1.7;}
+  if(!jumps)nextLeap=time+18;
  }
  function step(seconds,active=true,dark=false){
   setNight(Boolean(dark));
@@ -250,7 +293,8 @@ export function createRanch(emit=()=>{}){
    for(const a of animals){
     if(a.kind==='dog'||(a.kind==='lamb'&&jumps))continue;
     const [x,z,yaw]=homes[a.kind][a.index];
-    const settled=walk(a,x,z,dt,a.kind==='cow'?.65:.75,yaw);
+    const exitBack=a.kind==='hen'&&a.z<.65&&a.x>x+.12;
+    const settled=walk(a,x,exitBack?a.z:z,dt,a.kind==='cow'?.65:.75,yaw)&&!exitBack;
     if(settled){
      a.sleep=sleepStep(a.sleep,true,dt);
      if(a.sleep>=waitForSleep&&waitingSleep.delete(a))action('sleep',a.kind,a.index);
@@ -259,5 +303,7 @@ export function createRanch(emit=()=>{}){
   }
   for(const a of animals)a.gait=approach(a.gait,a.walking,dt,6.2);
  }
- return {animals,props,tap,step,setNight,get time(){return time;},get night(){return night;}};
+ return {animals,props,tap,step,setNight,setWeather,get weather(){return weather;},
+  snowLeap(){if(!night&&!jumps&&groups.lamb.every(a=>a.sleep<.2))leap(0,true,true);},
+  get time(){return time;},get night(){return night;}};
 }

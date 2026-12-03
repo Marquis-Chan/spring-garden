@@ -13,13 +13,13 @@ export function createSkyFlight() {
   let clock = -arrivalDelay;
   let route = 0;
   return {
-    step(seconds, canFly) {
+    step(seconds, canFly,arrivalRate=1) {
       if (!canFly) {
         // 飞到一半遇到天黑，回来以后也从视野外重新开始。
         if (clock >= 0) clock = -arrivalDelay;
         return null;
       }
-      clock += seconds;
+      clock += seconds*(clock<0?arrivalRate:1);
       while (clock >= flightTime) {
         clock -= flightTime + passes[route].rest/idleClockRate;
         route = (route + 1) % passes.length;

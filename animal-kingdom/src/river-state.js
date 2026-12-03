@@ -546,6 +546,12 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   return {
     hippo, turtle, rhino, fish, leaves, grass, toothbrush,
     ducks:neighbors.ducks, bird:visitor.bird, tapDuck:neighbors.tapDuck, tapBird:visitor.tap,
+    landBirdOnRhino(){
+      if(rhinoMotion)return false;
+      if(rhino.gait>.20)return false;
+      if(!visitor.landOnRhino())return false;
+      rhinoRoutine.next=Math.max(rhinoRoutine.next,bankTime+2.2);return true;
+    },
     poseBird(dt,active,perches) { visitor.step(dt,active,night,!hippoMotion&&toothbrush.phase==='rest',perches); },
     get time() { return time; },
     get waves() { return waves.map(({ contacts, ...wave }) => wave); },

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {bounds,sites} from './state.js';
+import {bounds,sites,frogBank} from './state.js';
 import {riverPoints} from './river-state.js';
 
 const TAU=Math.PI*2;
@@ -285,6 +285,73 @@ export function makeDiorama(scene){
  pad(scene,3.19,.024,-.52,.39,1.21,2);
  pad(scene,-3.24,.027,1.83,.36,3.7,1);
  const plants=greenery(scene);
+ // 叶口在真正的岸上，踏石接到岸边的倒木。叶身呈拱形，前方留出能看到眼睛的缝。
+ const refuge=new T.Group(),reed=new T.Group(),cove=new T.Group(),rainDrop=new T.Group(),reedSnow=new T.Group();
+ scene.add(refuge,reed,cove,rainDrop);
+ const stepStone=frogBank[1],den=frogBank[2];
+ stone(scene,stepStone.x,-.04,stepStone.z,.64,.37,.52,0,.47,true);
+ refuge.position.set(den.x,den.y,den.z);
+ const log=add(refuge,new T.CapsuleGeometry(.16,1.40,5,14),mat('#614834'),-.23,.13,-.85);
+ log.rotation.z=1.36;
+ const bark=mat('#89603e');
+ stalk(refuge,[[-.83,.08,-.75],[-.49,.19,-.71],[.56,.23,-.73]],bark,.024);
+ stalk(refuge,[[.08,.17,-.84],[.42,.27,-.94],[.53,.34,-1.03]],bark,.053);
+ const duff=mat('#896144');
+ for(const [x,z,r] of [[-.75,.19,.52],[.63,-.29,-.60],[.42,.35,.62]]){
+  const patch=add(refuge,sphere,duff,x,groundHeight(den.x+x,den.z+z)-den.y+.017,z);
+  patch.scale.set(.21,.018,.085);patch.rotation.y=r;
+ }
+ const curled=new T.Group();refuge.add(curled);
+ const verts=[],faces=[],shades=[];
+ function leafPoint(s,t){
+  const w=.14+.88*Math.sin(Math.PI*(.045+t*.89))**.78;
+  const x=w*s-.21*(1-t)**2+.14*t*t;
+  const z=(t-.55)*1.83+.13*t*(1-s);
+  const front=T.MathUtils.smoothstep(t,.48,.92);
+  // 一侧贴木，另一侧撑开。尖端薄薄地卷回侧面，保留通向水边的低开口。
+  const y=.20+.88*(1-s**6)+.10*t-.14*t*t+.12*(s+.32)*front+.03*Math.cos(9*t+5*s)
+   +.14*front*Math.abs(s)**3;
+  return [x,y,z];
+ }
+ const chestnut=new T.Color('#78462d'),ochre=new T.Color('#ae7148');
+ for(let j=0;j<=14;j++)for(let i=0;i<=16;i++){
+  const t=j/14,s=(i-8)/8;
+  verts.push(...leafPoint(s,t));
+  const shade=chestnut.clone().lerp(ochre,.27+.43*(1-Math.abs(s))+.09*Math.cos(s*7+t*13));
+  shades.push(shade.r,shade.g,shade.b);
+  if(j<14&&i<16){const k=j*17+i;faces.push(k,k+17,k+1,k+1,k+17,k+18);}
+ }
+ const dryLeaf=new T.BufferGeometry();dryLeaf.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ dryLeaf.setAttribute('color',new T.Float32BufferAttribute(shades,3));dryLeaf.setIndex(faces);dryLeaf.computeVertexNormals();
+ add(curled,dryLeaf,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.93}));
+ const veinMaterial=mat('#c38957');
+ function vein(points,radius){
+  const xyz=points.map(([s,t])=>{const p=leafPoint(s,t);p[1]+=.012;return new T.Vector3(...p);});
+  add(curled,new T.TubeGeometry(new T.CatmullRomCurve3(xyz),12,radius,5,false),veinMaterial);
+ }
+ vein([[-.09,0],[-.09,.21],[-.07,.44],[-.09,.67],[-.06,.88],[-.03,1]],.018);
+ for(const t of [.17,.35,.54,.70])for(const side of [-1,1]){
+  vein([[-.08,t],[side*.31,t+.045],[side*.56,t+.105],[side*.78,t+.155]],.010);
+ }
+ stalk(curled,[leafPoint(-.09,0),[-.22,1.08,-1.10],[-.32,1.14,-1.30]],bark,.025);
+ reed.position.set(-1.55,.025,.72);
+ for(const [i,d] of [-.16,0,.15].entries()){
+  stalk(reed,[[d*.42,-.12,0],[d,.43,.015],[d*1.8,.75-.1*i,.07]],stemColors[0],.022);
+  const tip=add(reed,new T.CapsuleGeometry(.047,.13,4,8),cattail,d*1.8,.76-.1*i,.07);
+  tip.rotation.z=-d;
+ }
+ blade(reed,-.05,-.1,0,.52,.62,2.30,.081,leafMaterials[1]);
+ reed.add(reedSnow);
+ const white=mat('#ecf3ef');
+ for(let i=0;i<3;i++)add(reedSnow,sphere,white,(i-1)*.28,.86-i*.099,.077,false).scale.set(.072,.043,.061);
+ cove.position.set(2.13,.035,-1.31);
+ for(const [i,p] of [[-.22,-.02],[.21,0],[.11,-.19]].entries()){
+  const pebble=add(cove,sphere,stoneMaterials[i],p[0],.003,p[1]);pebble.scale.set(.115,.05,.077);
+ }
+ for(let i=0;i<3;i++)blade(cove,.20+i*.048,0,-.14,.23+i*.04,.12,2.8+i*.32,.03,leafMaterials[i]);
+ const waterPearl=add(rainDrop,sphere,new T.MeshStandardMaterial({color:'#bceee4',roughness:.16,emissive:'#639aa5',emissiveIntensity:.43}));
+ const snowPearl=add(rainDrop,sphere,white);
+ rainDrop.visible=false;reedSnow.visible=false;
  const sprayMaterial=new T.MeshStandardMaterial({color:'#c3ece0',emissive:'#46a892',emissiveIntensity:.23,roughness:.23});
  const sprayGroup=new T.Group();scene.add(sprayGroup);
  const dropGeometry=new T.SphereGeometry(1,10,7);
@@ -296,7 +363,21 @@ export function makeDiorama(scene){
  let splashAt=-10;
  let w=0;
  return {
-  hintNodes:{sites:[rocks,mainPad]},
+  hintNodes:{sites:[rocks,mainPad],refuge:curled,reed,cove},
+  weatherPose({snow,leaf,reedBend,opening,pass=0,load=0,drop,kind}){
+   reedSnow.visible=snow>.02;
+   reedSnow.scale.setScalar(Math.max(.01,snow)*(1-.66*reedBend));
+   reed.rotation.x=reedBend*.19;
+   mainPad.rotation.x=leaf*.075;mainPad.position.y=.148-leaf*.025;
+   curled.rotation.x=-opening*.34;curled.rotation.z=opening*.11;
+   curled.scale.y=.43+.57*load;curled.position.y=pass*.46;
+   rainDrop.visible=!!drop;
+   if(drop){
+    rainDrop.position.set(drop.x,drop.y,drop.z);
+    waterPearl.visible=kind==='rain';snowPearl.visible=kind==='snow';
+    rainDrop.scale.set(.087,.114,.087);
+   }
+  },
   land,surface,tick(time,night,shade,quiet){
    water.uniforms.time.value=time;water.uniforms.night.value=night;water.uniforms.shade.value=shade;
    if(!quiet){for(const [i,p] of plants.entries())p.rotation.z=Math.sin(time*.85+i*1.77)*.035;}

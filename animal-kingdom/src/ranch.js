@@ -2,10 +2,16 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {worldSurfaceHeight} from './world-landscape.js';
 import {makeRanchActor} from './ranch-actors.js';
+import {ranchShelter} from './ranch-state.js';
 
 export const ranchOrigin={x:6.5,z:-12};
 const level=(x,z)=>worldSurfaceHeight(ranchOrigin.x+x,ranchOrigin.z+z);
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+function gutterOutlet(roof,slope){
+ const {x,z,w,d,h}=roof,side=x<0?-1:1;
+ return V(x+side*(w/2+.15),level(x,z)+h-slope-.101-w*.007,z+d/2+.052);
+}
+export const ranchGrainGutter=gutterOutlet(ranchShelter.grainRoof,.13).add(V(ranchOrigin.x,0,ranchOrigin.z));
 const Y=V(0,1,0), ball=new T.SphereGeometry(1,12,8), box=new T.BoxGeometry();
 const timber=new T.CylinderGeometry(1,1.05,1,8), pebble=new T.IcosahedronGeometry(1,1);
 const palette=new Map();
@@ -79,6 +85,40 @@ function barn(parent){
  }
  bar(b,V(-.17,1.58,.94),V(-.17,1.98,.94),.042,.022,'#a38260');
  mesh(b,box,'#d0a877',.05,1.77,.942,.28,.36,.018);
+}
+// 棚沿只由后柱支起，把牛羊的脸、鸡仔的前排和喂食的手势留在开敞一侧。
+function rainEave(parent,roof,panels,grain=false){
+ const {x,z,w,d,h}=roof,base=level(x,z),back=z-d/2,front=z+d/2,slope=grain?.13:.19;
+ const cloth=grain?'#b39564':'#78978c',edge=grain?'#9e8156':'#577d74';
+ for(const side of [-1,1]){
+  // 谷棚左边悬挑，给奶牛伸向干草的头颈留出空位。
+  const px=grain&&side===-1?x:x+side*(w/2-.10),floor=level(px,back+.06);
+  mesh(parent,timber,'#a48260',px,(floor+base+h+slope)/2,back+.06,.075,base+h+slope-floor,.075);
+  bar(parent,V(px,base+h-.27,back+.06),V(px,base+h,front-.22),.046,.046,'#a48260',timber);
+ }
+ const depth=Math.hypot(d,2*slope),angle=Math.atan2(2*slope,d);
+ // 透光的棚板留在独立材质上，斜看谷棚仍能认出后排的牛脸和前面的鸡冠。
+ const fabric=new T.Mesh(box,new T.MeshStandardMaterial({color:grain?'#dbc9a0':'#b8ccc0',roughness:.54,
+  transparent:true,opacity:grain?.18:.32,depthWrite:false}));
+ fabric.name='透光防雨棚板';fabric.position.set(x,base+h,z);fabric.scale.set(w,.032,depth);
+ fabric.rotation.x=angle;panels.add(fabric);
+ for(const rail of [-1,1]){
+  const trim=mesh(parent,box,cloth,x+rail*w/2,base+h,z,.036,.045,depth);trim.rotation.x=angle;
+ }
+ mesh(parent,box,cloth,x,base+h+slope,back,w,.035,.047);
+ const count=grain?3:6;
+ for(let i=0;i<=count;i++){
+  const px=x-w/2+i*w/count;
+  const seam=mesh(parent,box,grain?'#c6ad7d':'#92a99a',px,base+h+.024,z,.021,.014,depth);
+  seam.rotation.x=angle;
+ }
+ // 半圆集水槽随屋檐略向外斜，弯头把水送到栏外的卵石，干垫前不设立柱。
+ const side=x<0?-1:1,left=x-w/2,right=x+w/2;
+ const gutterY=px=>base+h-slope-.017-side*(px-x)*.014;
+ bar(parent,V(left,gutterY(left),front),V(right,gutterY(right),front),.054,.061,edge,timber);
+ const end=x+side*w/2,tip=gutterOutlet(roof,slope);
+ bar(parent,V(end,gutterY(end),front),tip,.051,.055,edge,timber);
+ return tip;
 }
 function fence(parent,a,b,count){
  const posts=[];
@@ -194,6 +234,7 @@ function makeGrain(r,p){
   const t=1-p.pulse;
   seeds.forEach((seed,i)=>{
    const kernel=kernels[i],n=seed.amount;kernel.visible=n>.02;kernel.scale.setScalar(.30+.70*n);
+   kernel.position.set(seed.x,level(seed.x,seed.z)+.025,seed.z);
    const k=falling[i];k.visible=p.pulse>.01;
    if(k.visible)k.position.set(p.x+(seed.x-p.x)*t,level(seed.x,seed.z)+.03+.23*(1-t)+.42*Math.sin(t*Math.PI),p.z+(seed.z-p.z)*t);
   });
@@ -203,7 +244,14 @@ function makeGrain(r,p){
 export function makeRanchDiorama(scene,ranch){
  const root=group(scene,ranchOrigin.x,0,ranchOrigin.z);root.name='春日牧场';
  fields(root);
- const landscape=group(root);barn(landscape);borders(landscape);meadowFringe(landscape);bake(landscape);
+ const landscape=group(root);barn(landscape);borders(landscape);meadowFringe(landscape);
+ const panels=group(root);
+ const outlets=ranchShelter.pens.map(roof=>rainEave(landscape,roof,panels));
+ rainEave(landscape,ranchShelter.grainRoof,panels,true);
+ const outlet=outlets[0],stoneY=level(outlet.x,outlet.z)+.048;
+ mesh(landscape,pebble,'#93988a',outlet.x,stoneY-.035,outlet.z,.14,.055,.12);
+ bake(landscape);
+ const drip=mesh(root,ball,'#a3ccd0',outlet.x,outlet.y,outlet.z,.023,.045,.023);drip.visible=false;drip.castShadow=false;
  const indexedHints={},targets=[],point=V();
  function target(state,node,anchor,width,height,min,body=null){
   const {kind,index=0}=state,key='ranch-'+kind;
@@ -220,6 +268,13 @@ export function makeRanchDiorama(scene,ranch){
   target(s,m.root,m.root,s.kind==='hay'?.45:.29,.25,17);return m;
  });
  function tick(voice){
+  // 一滴顺着出水弯头落到栏边石上，雨停后不再从空中补出新水珠。
+  const dripAge=(ranch.time+1.7)%3.4,fall=.54;
+  drip.visible=ranch.weather==='rain'&&dripAge<fall;
+  if(drip.visible){
+   const t=dripAge/fall;drip.position.y=outlet.y+(stoneY-outlet.y)*t*t;
+   drip.scale.set(.022,.025+.030*t,.022);
+  }
   ranch.animals.forEach((s,i)=>{
    const m=animals[i];m.root.position.set(s.x,level(s.x,s.z)+s.y,s.z);m.root.rotation.y=s.yaw;
    const name=s.kind==='dog'?'dog':'ranch-'+s.kind;
@@ -227,5 +282,6 @@ export function makeRanchDiorama(scene,ranch){
    m.pose(s.kind==='dog'?{...pose,groundAt:level}:pose);
   });props.forEach(p=>p.tick());
  }
- tick();return {root,indexedHints,targets,tick,point(target,body=false){return (body?target.body:target.anchor).getWorldPosition(point);}};
+ tick();return {root,indexedHints,targets,tick,weatherRoofs:panels.children,
+  point(target,body=false){return (body?target.body:target.anchor).getWorldPosition(point);}};
 }

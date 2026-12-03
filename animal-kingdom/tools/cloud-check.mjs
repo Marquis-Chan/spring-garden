@@ -7,9 +7,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.POND_PLAYWRIGHT || 'playwright');
 const output = path.resolve(process.argv[2] || 'qa/cloud');
 const url = new URL('../动物王国.html', import.meta.url).href;
-const viewports = [[1440, 900], [430, 740]].filter(([width]) =>
+const viewports = [[1440, 900], [430, 740], [390,844], [740,390]].filter(([width]) =>
   !process.env.POND_TEST_WIDTH || width === Number(process.env.POND_TEST_WIDTH));
-assert.ok(viewports.length, 'POND_TEST_WIDTH 应为 1440 或 430');
+assert.ok(viewports.length, 'POND_TEST_WIDTH 应为 1440、430、390 或 740');
 await fs.mkdir(output, { recursive: true });
 
 const browser = await chromium.launch({
@@ -21,7 +21,7 @@ const summary = [];
 
 try {
   for (const [width, height] of viewports) {
-    const hasTouch = width === 430;
+    const hasTouch = width !== 1440;
     const context = await browser.newContext({ viewport: { width, height }, hasTouch, offline: true, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const cdp = hasTouch ? await context.newCDPSession(page) : null;
@@ -118,8 +118,47 @@ try {
       await up();
     }
 
+    let gameHeight;
     function cloudDistance(a, b) {
-      return Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
+      return Math.hypot((a.x - b.x) * width, (a.y - b.y) * gameHeight);
+    }
+
+    // 从当前相机的透明 WebGL 画面取树冠的实际轮廓，再用真实指针验证遮挡。
+    async function crownSamples() {
+      return page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+        const scene = document.querySelector('#stage'), screen = scene.getBoundingClientRect();
+        const habitat = document.querySelector('#habitat').getBoundingClientRect();
+        const cloud = document.querySelector('#cloud').getBoundingClientRect();
+        const buttons = document.querySelector('#weather-choices').getBoundingClientRect();
+        const sun = document.querySelector('#sun').getBoundingClientRect();
+        const image = document.createElement('canvas');
+        image.width = Math.ceil(habitat.width);
+        image.height = Math.ceil(habitat.height * .42);
+        const ctx = image.getContext('2d', {willReadFrequently:true});
+        ctx.drawImage(scene,screen.x,screen.y,screen.width,screen.height);
+        const pixels = ctx.getImageData(0,0,image.width,image.height).data;
+        const offsets = [[-.36,.18],[-.20,.11],[0,.09],[.20,.11],[.36,.18],[0,-.19]];
+        const full=[], partial=[];
+        function alpha(x,y) {
+          return pixels[(Math.floor(y)*image.width+Math.floor(x))*4+3]??0;
+        }
+        for(let y=Math.ceil(Math.max(cloud.height*.47+(innerWidth<=480?buttons.bottom+2:0),screen.top+4));y<habitat.height*.36;y+=7){
+          for(let x=habitat.width*.15;x<habitat.width*.84;x+=9){
+            if(Math.hypot(x-sun.x-sun.width/2,y-sun.y-sun.height/2)<cloud.width*.74)continue;
+            if(x+cloud.width*.52>buttons.x&&y-cloud.height*.52<buttons.bottom)continue;
+            const marks=offsets.map(([u,v])=>{
+              const px=Math.round(x+cloud.width*u),py=Math.round(y+cloud.height*v);
+              const samples=[[0,0],[-3,-3],[-3,3],[3,-3],[3,3]].map(([dx,dy])=>alpha(px+dx,py+dy));
+              return {x:px,y:py,solid:samples.every(a=>a>225),sky:samples.every(a=>a<24)};
+            });
+            const occluded=marks.filter(p=>p.solid),open=marks.filter(p=>p.sky);
+            if(occluded.length===marks.length && full.every(p=>Math.hypot(x-p.x,y-p.y)>45))full.push({x,y});
+            if(occluded.length>=1 && open.length>=3 && partial.every(p=>Math.hypot(x-p.x,y-p.y)>34))
+              partial.push({x,y,hidden:occluded[0]});
+          }
+        }
+        resolve({full:full.slice(0,5),partial:partial.slice(0,7)});
+      })));
     }
 
     async function validateLayers() {
@@ -143,23 +182,34 @@ try {
       await page.goto(url);
       await wait(() => window.pondInspect?.().ready || !document.getElementById('unsupported').hidden);
       assert.ok((await state())?.ready, errors.join('\n'));
+      gameHeight=(await state()).height;
       await validateLayers();
 
       const sun = await center('#sun');
       const overSun = { x: sun.x, y: sun.y - 3 };
       trace.phase = '太阳遮光与入林缘时的位置保留';
       await parkCloud(overSun);
-      await wait(() => { const current = window.pondInspect(); return current.cloud.pin && current.shade > .64; });
+      const parkedAtLight=({x,y})=>{
+        const current=window.pondInspect();
+        return current.cloud.pin && current.cover>.84 && current.shade>.86 &&
+          Math.hypot(current.cloud.x*current.width-x,current.cloud.y*current.height-y)<3;
+      };
+      await wait(parkedAtLight,overSun);
       const sunShade = await state();
       trace.dayShade = sunShade.shade;
+      for(const kind of ['rain','clear']){
+        await tap(await center('#weather-choices [data-kind='+kind+']'));
+        await wait(k=>window.pondInspect().weather.kind===k,kind);
+        await wait(parkedAtLight,overSun);
+        assert.deepEqual((await state()).cloud,sunShade.cloud,'切换雨晴后，云应留在孩子停住的位置');
+      }
       await capture('01-sun-shaded');
       await view('grove');
       assert.deepEqual((await state()).cloud, sunShade.cloud);
 
-      // 各镜头的树冠轮廓不同，尝试少量已在场景画面确认过的内部位置。
-      const crownTargets = hasTouch
-        ? [{ x: 213, y: 103 }, { x: 207, y: 115 }, { x: 225, y: 103 }]
-        : [{ x: 825, y: 53 }, { x: 820, y: 57 }, { x: 851, y: 55 }];
+      const candidates=await crownSamples();
+      const crownTargets=candidates.full;
+      assert.ok(crownTargets.length&&candidates.partial.length,'当前取景应有实心树冠和天空旁的叶缘');
       trace.phase = '按住拖入树冠并松手归位';
       await capture('02-grove-before-drag');
       let restored = false;
@@ -186,12 +236,12 @@ try {
       assert.ok(restored, '尝试的树冠内部位置都未触发完全遮挡归位');
       await capture('04-crown-released');
 
-      const partial = hasTouch ? { x: 162, y: 67 } : { x: 593, y: 57 };
-      const onTree = hasTouch ? { x: 195, y: 76 } : { x: 639, y: 68 };
+      const partial = candidates.partial[0];
+      const onTree = {x:partial.hidden.x,y:partial.hidden.y};
       trace.phase = '部分挡住的云可停留，点击冠内热区不会误抓';
       await parkCloud(partial);
       const partialCloud = (await state()).cloud;
-      assert.ok(cloudDistance(partialCloud, { x: partial.x / width, y: partial.y / height }) < 3,
+      assert.ok(cloudDistance(partialCloud, { x: partial.x / width, y: partial.y / gameHeight }) < 3,
         '只挡住部分的云要能就地固定');
       const insideShape = await page.evaluate(({ x, y }) => {
         const shape = document.querySelector('#cloud-body');
@@ -223,7 +273,7 @@ try {
       await tap(await center('#sun'));
       await wait(() => window.pondInspect().night > .94);
       await parkCloud(overSun);
-      await wait(() => { const current = window.pondInspect(); return current.cloud.pin && current.shade > .64; });
+      await wait(parkedAtLight,overSun);
       const moon = await state();
       trace.moonShade = moon.shade;
       trace.phase = '月亮遮光与重进林缘时的位置保留';

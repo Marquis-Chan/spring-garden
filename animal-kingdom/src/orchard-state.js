@@ -9,6 +9,8 @@ export const orchardPoints = {
   basket: { x: 5.95, y: .38, z: 5.68 },
   catToy: catToyRest,
   catHideBush,
+  shelterLeaf: {x:2.72,y:.83,z:6.58},
+  butterflyShelter: {x:1.58,y:.92,z:7.30},
   dog: { x: 4.54, y: .38, z: 7.22 },
   cat: { x: 2.57, y: .38, z: 6.56 },
   butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 1.65, y: .76, z: 7.98 }, { x: 4.10, y: .75, z: 8.35 }],
@@ -67,9 +69,11 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
   let enteringAppleLane = false;
   let catGlance = null;
   let butterflyMove = null;
-  let beesOutside = false;
+  let beesOutside = false, shelteredWeather=false, clearAt=Infinity;
+  let catDripUntil=-Infinity;
   const dogRoutine = { index: 0, next: 2.05, speed: 0 };
   const catRoutine = { index: 0, next: 2.95, speed: 0 };
+  const shelterRoutine={index:0,next:0,speed:0},shelterStance=[points.cat];
   let nextButterfly = 3.8;
   const nextBee = [4.45, 5.3];
 
@@ -327,7 +331,13 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     const sight = butterflyMove?.manual ? 2.15 : .90;
     const flyingNearby = !night && butterfly.flight > 0 && distance(cat, butterfly) < sight;
     const target = catGlance?.point ?? (flyingNearby ? butterfly : null);
-    const moved = stroll(cat, catRoutine, catStroll, .36, 1.9, dt, daily && !target && age > 1.34 && catToy.toy.phase!=='carry');
+    const mayWalk=daily&&!target&&age>1.34&&time>catDripUntil&&catToy.toy.phase==='rest';
+    // 阵雨里猫留在宽叶够得着的一侧。正在玩草穗或躲猫猫时，先完成孩子手上的动作。
+    const moved=shelteredWeather?stroll(cat,shelterRoutine,shelterStance,.36,1.9,dt,mayWalk):
+      stroll(cat,catRoutine,catStroll,.36,1.9,dt,mayWalk);
+    if(shelteredWeather&&mayWalk&&distance(cat,points.cat)<.035){
+      cat.yaw+=clamp(angleDelta(cat.yaw,.055),-dt*2.9,dt*2.9);
+    }
     if (catGlance) {
       const turn = angleDelta(cat.yaw, bearing(cat, catGlance.point));
       if (Math.abs(turn) > .42) cat.yaw += clamp(turn, -dt * 4.6, dt * 4.6);
@@ -353,7 +363,7 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
       emit({ type: 'sleep', animal: 'butterfly' });
       return;
     }
-    moveButterfly(true);
+    if(!shelteredWeather)moveButterfly(true);
   }
 
   function moveButterfly(manual = false) {
@@ -374,7 +384,7 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
   function guideBees(outside, skyChanged=false) {
     beesOutside = outside;
     for (const [index, bee] of bees.entries()) {
-      const hiveIdle = !outside && !night && index === 0;
+      const hiveIdle = !outside && !night && !shelteredWeather && index === 0;
       const visible = outside || hiveIdle;
       if (!visible && !bee.visible) {
         beeMoves[index] = null;
@@ -399,6 +409,7 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
       if(bees.every(bee=>!bee.visible))emit({type:'sleep',animal:'hive'});
       return;
     }
+    if(shelteredWeather)return;
     guideBees(!beesOutside);
     if (beesOutside) emit({ type: 'bee-flight' });
   }
@@ -442,6 +453,7 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     night = next;
     if(night){catToy.putDown();catHide.leave();}
     guideBees(false,true);
+    if(!night&&!shelteredWeather&&butterfly.sheltered)clearAt=time+2.8;
     if (!night) {
       dogRoutine.next = dayTime + 1.2;
       catRoutine.next = dayTime + 1.9;
@@ -463,13 +475,21 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     if (daily) dayTime += dt * idleClockRate;
     dog.time = cat.time = time;
     for (const apple of apples) stepApple(apple);
-    if (daily && !butterflyMove && dayTime >= nextButterfly) moveButterfly();
+    if(!night&&!shelteredWeather&&time>=clearAt){
+      clearAt=Infinity;butterfly.sheltered=false;
+      moveButterfly();guideBees(false,true);
+    }
+    if(shelteredWeather&&!butterflyMove&&!butterfly.sheltered){
+      butterflyMove=flight(butterfly,points.butterflyShelter,-1,1.25,.31);
+    }
+    if (daily && !shelteredWeather && clearAt===Infinity && !butterflyMove && dayTime >= nextButterfly) moveButterfly();
     // 在途的蝴蝶照常落花。停在花上后保留姿势，不再推进扇翅时间。
     butterfly.sleep=sleepStep(butterfly.sleep,night&&!butterflyMove,dt);
     butterflyMove=stepInsect(butterfly,butterflyMove,dt,44);
+    butterfly.sheltered=butterfly.perch===-1;
     butterfly.flap=butterfly.sleep===1?0:butterfly.flap*(1-butterfly.sleep);
     for (const [index, bee] of bees.entries()) {
-      if (daily && bee.visible && !beeMoves[index] && dayTime >= nextBee[index]) {
+      if (daily && !shelteredWeather && bee.visible && !beeMoves[index] && dayTime >= nextBee[index]) {
         if (beesOutside) {
           beeMoves[index] = { ...flight(bee, points.beeFlowers[index], index, .98, .27 + .10 * index), loop: index ? 1 : -1 };
         } else if (index === 0) {
@@ -493,6 +513,18 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     get basketCount() { return apples.filter(apple => apple.phase === 'basket').length; },
     get basketTilt() { return pulse((time - basketAt) / basketActionDuration); },
     step, setNight, tapApple, tapDog, tapCat, tapButterfly, tapHive, tapBasket,
+    setWeather(kind){
+      const wet=kind!=='clear';
+      if(wet===shelteredWeather)return;
+      shelteredWeather=wet;
+      if(wet){clearAt=Infinity;guideBees(false,true);}
+      else if(!night)clearAt=time+3;
+    },
+    holdForDrip(){
+      if(night||cat.sleep>.15||cat.paw>.05||catGlance||catHide.state.phase!=='idle'||catToy.toy.phase==='carry')return false;
+      catDripUntil=time+1.6;return true;
+    },
+    get dogFree(){return !night&&!trackedApple&&dog.gait<.28&&dog.sleep<.10;},
     tapCatHide,leaveCatHide:catHide.leave,
     tapToy(yaw=0){if(!night&&cat.sleep<.2&&catHide.state.phase==='idle'){catGlance=null;catCallAt=-Infinity;catToy.tap(yaw);}},
     guideToy:catToy.guide,putToyDown:catToy.putDown

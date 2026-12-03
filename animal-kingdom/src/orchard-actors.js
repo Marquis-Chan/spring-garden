@@ -436,7 +436,7 @@ export function makeCorgi(T) {
     cord(T,head,side+' muzzle crease',lip.map(([x,y])=>[sign*x,y,faceDepth(x,y)+.0018]),.0034,mouth);
   }
 
-  function pose({ time = 0, stride = 0, gait = 0, sniff = 0, bark = 0, sleep = 0, feet,groundAt,x=0,z=0 } = {}) {
+  function pose({ time = 0, stride = 0, gait = 0, sniff = 0, bark = 0, sleep = 0, listenRain=0, feet,groundAt,x=0,z=0 } = {}) {
     const rest = s(sleep, 0, 1);
     const run = gait * (1 - rest);
     const noseDown = sniff * (1 - rest);
@@ -453,7 +453,7 @@ export function makeCorgi(T) {
     tail.rotation.set(rest * -0.19, Math.sin(time * (5 + run * 4)) * (0.14 + run * 0.38) * (1 - rest), 0);
     for (const { sign, ear } of ears) {
       ear.rotation.set(-0.08 - rest * 0.53 + run * Math.sin(stride + sign) * 0.062,
-        sign * 0.19, sign * (-0.23 - rest * 0.19));
+        sign * 0.19-.46*listenRain, sign * (-0.23 - rest * 0.19)+.21*listenRain);
     }
     const blink = blinking(time, 4.9, 0.16);
     for (const closeEye of eyes) closeEye(rest, blink);
@@ -536,14 +536,14 @@ export function makeButterfly(T) {
     }
   }
 
-  function pose({ time = 0, flap = 0, flight = 0, perch = null, sleep = 0 } = {}) {
+  function pose({ time = 0, flap = 0, flight = 0, perch = null, sleep = 0, sheltered=false } = {}) {
     const landed = perch == null ? 0 : 1 - flight;
     body.position.y = Math.sin(time * 9) * flight * 0.007;
     body.rotation.x = flight * -0.13;
     for (const { sign, hinge } of wings) {
       const quietWing = flap * 0.25 * landed;
       hinge.rotation.set(flight * 0.10, sign * (0.04 + landed * 0.09),
-        sign * (0.17 + landed * (0.67 + sleep * .56) + flight * flap * 0.89 + quietWing));
+          sign * (0.17 + landed * (0.67 + Math.max(sleep,Number(sheltered)) * .56) + flight * flap * 0.89 + quietWing));
     }
   }
 

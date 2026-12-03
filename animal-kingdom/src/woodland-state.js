@@ -3,18 +3,19 @@ import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.j
 const peckerYaw = -2.10;
 const barkOutward = { x: -Math.sin(peckerYaw), z: -Math.cos(peckerYaw) };
 
-function barkPoint(y) {
+function barkPoint(y,offset=0) {
   const height = (y - 2.01) / .57;
   const centerX = 8.60 + height * .04;
   const radius = .30 - height * .05;
-  return { x: centerX + radius * barkOutward.x, y, z: -1.64 + radius * barkOutward.z };
+  const angle=Math.atan2(barkOutward.x,barkOutward.z)+offset;
+  return { x: centerX + radius * Math.sin(angle), y, z: -1.64 + radius * Math.cos(angle) };
 }
 
 export const woodlandPoints = {
   squirrelRoots: [{ x: 8.05, y: .51, z: -.48 }, { x: 9.42, y: .38, z: -.16 }],
   squirrelPerch: { x: 7.86, y: 1.22, z: -.58 },
-  peckerPerches: [1.68, 2.25].map(barkPoint),
-  wood: [2.01, 2.58].map(barkPoint),
+  peckerPerches: [1.68, 2.25].map(y=>barkPoint(y)),
+  wood: [2.01, 2.58].map(y=>barkPoint(y)),
   foxStops: [{ x: 9.63, y: .38, z: 3.58 }, { x: 10.65, y: .38, z: 3.34 }],
   litter: [{ x: 9.62, y: .38, z: 4.23 }, { x: 10.95, y: .38, z: 3.96 }]
 };
@@ -57,17 +58,89 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
   let soundSource = null;
   let peckerMove = null;
   let peckerPack = null;
+  let barkOffset=0,barkShift=null,weatherWood=null;
   let queuedWood = null;
   let foxMove = null;
   let queuedFox = null;
   let foxCallAt = -Infinity;
+  let weather='clear',coneStored=false,cacheJob=null,transitionDue=0,snowSettled=false;
+  let rainContact=null, shelteredNight=false,peckerShelter=false,foreground=true,foxReserved=false;
+  const cachePoint={x:points.squirrelRoots[1].x+.083,y:.447,z:points.squirrelRoots[1].z+.285};
+  Object.assign(squirrel,{coneOwner:'paws',rake:0,chew:0});
+
+  function setWeather(value){
+    if(value===weather)return;
+    if(value!=='clear')shelteredNight=true;
+    weather=value;snowSettled=false;transitionDue=time+(weather==='clear'?3:1.25);
+    peckerShelter=value==='rain';
+    foxReserved=false;
+    if(foxMove?.print)leavePrint();
+    // 移动中的动物先停在安全落脚点，已拿在手中的同一枚果保留归属。
+    if(cacheJob?.phase==='travel'){cacheJob=null;squirrelGoal=null;}
+    if(cacheJob)cacheJob.notify=false;
+  }
+  function cacheStory(kind,notify=true){
+    if(night||squirrel.sleep>.1||cacheJob||squirrelMove||time-squirrelCallAt<.7)return false;
+    cacheJob={kind,phase:'travel',age:0,notify};
+    squirrelGoal=1;squirrelGoalQuiet=true;startSquirrel();
+    return true;
+  }
+  function setCachePhase(phase){cacheJob.phase=phase;cacheJob.age=0;}
+  function shelterPerch(){
+    if(squirrelMove||squirrel.site===2)return;
+    squirrelGoal=2;squirrelGoalQuiet=true;startSquirrel();
+  }
+  function stepCache(dt,active){
+    squirrel.rake=squirrel.chew=0;
+    if(!active||!foreground)return;
+    if(!cacheJob){
+      if(night && shelteredNight){shelterPerch();return;}
+      if(!night&&time>=transitionDue&&!snowSettled&&weather==='snow'){
+        if(coneStored){shelterPerch();snowSettled=squirrel.site===2&&!squirrelMove;}
+        else cacheStory('store',false);
+      }else if(!night&&time>=transitionDue&&weather==='clear'&&coneStored)cacheStory('recover',false);
+      return;
+    }
+    const job=cacheJob;
+    if(job.phase==='travel'){
+      if(night){cacheJob=null;return;}
+      if(squirrelMove||squirrel.site!==1)return;
+      setCachePhase(coneStored?'pickup':'lower');
+    }
+    job.age+=dt;
+    if(job.phase==='lower'){
+      squirrel.rake=pulse(job.age/.48);
+      squirrel.hold=1-ease((job.age-.34)/.53);
+      if(job.age>=.87){
+        coneStored=true;
+        if(job.kind==='rain'&&job.notify&&!night&&weather==='rain'){
+          rainContact?.(cachePoint);emit({type:'squirrel-rustle',...cachePoint});
+        }
+        setCachePhase('settle');
+      }
+    }else if(job.phase==='pickup'){
+      squirrel.hold=ease((job.age-.23)/.56);
+      if(job.age>=.23)coneStored=false;
+      if(job.age>=.82){
+        if(job.kind==='recover'){cacheJob=null;return;}
+        setCachePhase(job.kind==='eat'?'chew':'lower');
+      }
+    }else if(job.phase==='chew'){
+      squirrel.chew=Math.sin(Math.PI*job.age*2.4)**2;
+      if(job.age>=1.65)setCachePhase('lower');
+    }else if(job.phase==='settle'&&job.age>.26){
+      cacheJob=null;snowSettled=false;
+      if(weather==='snow'||night)shelterPerch();
+      squirrelRoutineAt=routineTime+idleDelay(4.2);
+    }
+  }
 
   function sleepTap(animal, motion) {
     if (!motion) emit({ type: 'sleep', animal });
   }
 
   function startSquirrel() {
-    if (squirrelGoal === null || squirrelGoal === squirrel.site || night) {
+    if (squirrelGoal === null || squirrelGoal === squirrel.site || (night&&!(shelteredNight&&squirrelGoal===2))) {
       squirrelGoal = null;
       return;
     }
@@ -84,6 +157,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       sleepTap('squirrel', squirrelMove);
       return;
     }
+    if(cacheJob)return;
     squirrelGoal = index;
     squirrelGoalQuiet = quiet;
     squirrelRoutineAt = routineTime + 3.8;
@@ -95,7 +169,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       sleepTap('squirrel', squirrelMove);
       return;
     }
-    if (squirrelMove && !squirrelMove.quiet) return;
+    if (cacheJob||squirrelMove && !squirrelMove.quiet) return;
     squirrelCallAt = time;
     emit({ type: 'squirrel-call' });
     goSquirrel((squirrelMove?.index ?? squirrel.site) === 0 ? 1 : 0);
@@ -139,21 +213,23 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
         squirrelRoutineAt = routineTime + idleDelay(2.65);
         if (!quiet) emit({ type: 'squirrel-land', index, ...to });
         // 松果真的随松鼠落到朝草窝的树根，才让近处的兔听见一下。
-        if (active && !night && index === 1) emit({ type: 'squirrel-rustle', ...to });
+        if (active && !night && index === 1 && !cacheJob) emit({ type: 'squirrel-rustle', ...to });
         startSquirrel();
       }
     }
     squirrel.yaw += angleDelta(squirrel.yaw, heading) * Math.min(1, dt * (squirrelMove ? 14 : 5));
-    squirrel.sleep = sleepStep(squirrel.sleep, night && !squirrelMove, dt);
+    squirrel.sleep = sleepStep(squirrel.sleep, night && !squirrelMove && (!shelteredNight||squirrel.site===2)&&!cacheJob, dt);
     const listening = night ? 0 : pulse((time - squirrelListenAt) / .95);
     squirrel.listen = listening ? clamp(angleDelta(squirrel.yaw, bearing(squirrel, soundSource)) / 1.2, -1, 1) * listening : 0;
     squirrel.look = squirrel.listen;
-    squirrel.hold = 1 - .17 * squirrel.climb;
-    squirrel.carry = squirrel.hold;
+    squirrel.hold = coneStored?0:1 - .17 * squirrel.climb;
+    stepCache(dt,active);
+    squirrel.carry = coneStored?0:squirrel.hold;
+    squirrel.coneOwner=coneStored?'cache':squirrelMove?'mouth':'paws';
   }
 
   function setPeckerTarget(index) {
-    const target = points.wood[index];
+    const target = barkOffset?barkPoint(points.wood[index].y,barkOffset):points.wood[index];
     const dx = target.x - pecker.x;
     const dz = target.z - pecker.z;
     pecker.targetX = dx * Math.cos(pecker.yaw) - dz * Math.sin(pecker.yaw);
@@ -178,9 +254,10 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
 
   function tapPecker() {
     if (night) {
-      sleepTap('pecker', peckerMove);
+      sleepTap('pecker', peckerMove||barkShift);
       return;
     }
+    if(barkShift||barkOffset){weatherWood=pecker.site;return;}
     if (peckerMove?.quiet) {
       queuedWood = null;
       peckerMove.peckAfter = true;
@@ -190,10 +267,11 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
   function tapWood(index) {
     if (!valid(index, points.wood)) return;
     if (night) {
-      sleepTap('pecker', peckerMove);
+      sleepTap('pecker', peckerMove||barkShift);
       return;
     }
     emit({ type: 'wood-touch', index, ...points.wood[index] });
+    if(barkShift||barkOffset){weatherWood=index;return;}
     if (peckerMove?.quiet) {
       peckerMove.peckAfter = index === peckerMove.index;
       queuedWood = peckerMove.peckAfter ? null : index;
@@ -223,6 +301,17 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
 
   function stepPecker(dt) {
     pecker.flight = pecker.flap = pecker.peck = pecker.climb = pecker.climbDirection = 0;
+    if(barkShift){
+      if(foreground)barkShift.age+=dt;
+      const u=clamp(barkShift.age/.92),previous=barkOffset;
+      barkOffset=mix(barkShift.from,barkShift.to,ease(u));
+      Object.assign(pecker,barkPoint(points.peckerPerches[pecker.site].y,barkOffset));
+      pecker.yaw=peckerYaw+barkOffset;pecker.climb=pulse(u);
+      pecker.climbDirection=Math.sign(barkShift.to-barkShift.from);pecker.stride+=Math.abs(barkOffset-previous)*12;
+      setPeckerTarget(pecker.site);
+      if(u===1)barkShift=null;
+      return;
+    }
     if (peckerMove) {
       const { at, from, index, quiet, peckAfter } = peckerMove;
       const to = points.peckerPerches[index];
@@ -288,8 +377,36 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     foxMove = { index, from, to, duration, heading, turnTime, dig, quiet, at: time, landed: false, flipped: false };
   }
 
+  function sniffPrint(print,rabbit){
+    foxReserved=false;
+    const gap=distance(fox,print);
+    if(night||weather!=='snow'||foxMove&&!foxMove.quiet||gap>3.05||distance(rabbit,print)<.98)return false;
+    // 在雪印前方一个吻长的位置停下，引导鼻尖朝向旧足迹。
+    const heading=bearing(fox,print);
+    const to={x:print.x-Math.sin(heading)*.59,z:print.z-Math.cos(heading)*.59};
+    foxMove={index:fox.site,from:position(fox),to,duration:Math.max(.32,distance(fox,to)/1.42),
+      heading,turnTime:.30,dig:false,quiet:true,at:time,landed:false,print};
+    return true;
+  }
+  function leavePrint(){
+    // 嗅过后退回原来的前排观察区，下一轮兔子才会穿过这块雪。
+    startFox(fox.site,false,true);foxMove.returning=true;
+  }
+  function reserveTrail(rabbit,stops){
+    if(night||foxReserved||foxMove?.print||foxMove&&!foxMove.quiet)return false;
+    let from=rabbit;
+    for(const to of stops){
+      const dx=to.x-from.x,dz=to.z-from.z;
+      const u=clamp(((fox.x-from.x)*dx+(fox.z-from.z)*dz)/(dx*dx+dz*dz||1));
+      if(Math.hypot(fox.x-from.x-u*dx,fox.z-from.z-u*dz)<1.02)return false;
+      from=to;
+    }
+    foxMove=null;foxReserved=true;return true;
+  }
+
   function tapFox() {
-    if (foxMove && !foxMove.quiet) return;
+    if(foxReserved)return;
+    if (foxMove && (!foxMove.quiet||foxMove.print)) return;
     foxCallAt = time;
     emit({ type: 'fox-call' });
     startFox(1 - (foxMove?.index ?? fox.site), false);
@@ -300,6 +417,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     litterTouchAt[index] = time;
     for (const patch of litter) patch.selected = patch.index === index;
     emit({ type: 'litter-touch', index, ...points.litter[index] });
+    if(foxReserved)return;
     if (foxMove?.quiet) {
       startFox(index, true);
       return;
@@ -335,7 +453,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       fox.gait = action.quiet && dt ? clamp(moved / (dt * .82), 0, .91) : pulse(progress);
       fox.stride += moved * 13.4;
       const target = points.litter[action.index];
-      const heading = action.quiet ? action.heading : progress < 1 ? action.heading : action.dig ? bearing(fox, target) : -.23;
+      const heading = action.print?bearing(fox,action.print):action.quiet ? action.heading : progress < 1 ? action.heading : action.dig ? bearing(fox, target) : -.23;
       fox.yaw += angleDelta(fox.yaw, heading) * Math.min(1, dt * (action.quiet ? 9 : 14));
       fox.ears = action.dig ? pulse(age / .48) : 0;
       if (progress === 1) {
@@ -352,12 +470,13 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
           if (!action.flipped && arrived >= .74) flipLitter(action);
         } else if (action.quiet) {
           fox.ears = .27 * pulse(arrived / .57);
-          fox.sniff = .48 * pulse((arrived - .10) / .65);
+          fox.sniff = (action.print?.96:.48) * pulse((arrived - .10) / .65);
         }
         if (arrived >= (action.dig ? 1.24 : action.quiet ? .83 : .17)) {
           foxMove = null;
           foxRoutineAt = routineTime + idleDelay(2.3);
-          if (queuedFox !== null) {
+          if(action.print)leavePrint();
+          else if (queuedFox !== null) {
             const next = queuedFox;
             queuedFox = null;
             startFox(next, true);
@@ -374,10 +493,14 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
   function setNight(value) {
     night = Boolean(value);
     if (night) {
+      foxReserved=false;
+      if(foxMove?.print)leavePrint();
       squirrelGoal = null;
+      if(cacheJob){cacheJob.notify=false;if(cacheJob.phase==='travel')cacheJob=null;}
       squirrelCallAt = squirrelListenAt = -Infinity;
       peckerPack = null;
       queuedWood = null;
+      weatherWood=null;
     }
   }
 
@@ -386,14 +509,22 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     time += dt;
     if (active) {
     routineTime += dt * idleClockRate;
-      if (!foxMove && routineTime >= foxRoutineAt) startFox(1 - fox.site, false, true);
-      if (!night && !squirrelMove && routineTime >= squirrelRoutineAt && squirrel.sleep < .18) {
+      if (!foxReserved&&!foxMove && routineTime >= foxRoutineAt) startFox(1 - fox.site, false, true);
+      if (!night && weather!=='snow' && !cacheJob && !squirrelMove && routineTime >= squirrelRoutineAt && squirrel.sleep < .18) {
         goSquirrel(squirrel.site === 0 ? 1 : 0, true);
       }
-      if (!night && !peckerMove && !peckerPack && routineTime >= peckerRoutineAt && pecker.sleep < .18) {
+      if(foreground&&!night&&!barkShift&&!peckerMove&&!peckerPack&&pecker.sleep<.1&&barkOffset&&(weather!=='rain'||weatherWood!==null)){
+        barkShift={from:barkOffset,to:0,age:0};
+      }else if(foreground&&!night&&!barkShift&&!barkOffset&&weatherWood!==null){
+        const index=weatherWood;weatherWood=null;reachWood(index);
+      }else if(foreground&&!night&&peckerShelter&&!barkShift&&!peckerMove&&!peckerPack&&pecker.sleep<.1){
+        barkShift={from:barkOffset,to:-.89,age:0};peckerShelter=false;peckerRoutineAt=routineTime+idleDelay(8);
+      }else if (!night && !barkShift && !barkOffset && !peckerMove && !peckerPack && routineTime >= peckerRoutineAt && pecker.sleep < .18) {
         reachWood(1 - pecker.site, true);
       }
     }
+    if(!foreground&&squirrelMove&&(cacheJob||weather==='snow'))squirrelMove.at+=dt;
+    if(!foreground&&(foxMove?.print||foxMove?.returning))foxMove.at+=dt;
     squirrel.time = pecker.time = fox.time = time;
     stepSquirrel(dt, active);
     stepPecker(dt);
@@ -403,6 +534,9 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
   setPeckerTarget(0);
   return {
     squirrel, pecker, fox, litter, get time() { return time; },
-    step, setNight, tapSquirrel, tapRoot, tapSquirrelPerch, tapPecker, tapWood, tapFox, tapLitter
+    step, setNight, tapSquirrel, tapRoot, tapSquirrelPerch, tapPecker, tapWood, tapFox, tapLitter,
+    setWeather,cacheStory,cachePoint,sniffPrint,reserveTrail,get coneStored(){return coneStored},get cachePhase(){return cacheJob?.phase??null},
+    onRainContact(fn){rainContact=fn;},foreground(value){foreground=value},
+    cancelWeather(){foxReserved=false;if(foxMove?.print)leavePrint();if(cacheJob)cacheJob.notify=false;}
   };
 }

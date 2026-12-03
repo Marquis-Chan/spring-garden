@@ -63,6 +63,11 @@ export function makeWoodlandDiorama(scene,points,groundAt){
  ring.rotation.x=-Math.PI/2;
  branch(root,[[low.x-.29,.36,low.z-.22],[low.x-.27,.87,low.z-.21],[low.x-.24,1.53,low.z-.25]],.174,.105);
  const perch=branch(root,[[low.x-.18,1.101,low.z-.20],[low.x,1.146,low.z],[low.x+.36,1.153,low.z+.127]],.100,.058);
+ branch(root,[[low.x-.27,1.38,low.z-.23],[low.x-.10,1.90,low.z-.43],[low.x+.44,2.14,low.z-.32]],.064,.024);
+ for(let i=0;i<7;i++){
+  const leaf=add(root,sphere,foliage[i%3],low.x-.35+i*.12,2.00+.18*Math.sin(i*.49),low.z-.33-.17*Math.cos(i*1.2),[.22,.065,.14]);
+  leaf.rotation.z=.32*Math.sin(i*2.4);
+ }
  let farRoot;
  for(const [i,p] of [far,{x:far.x-.38,z:far.z-.38},{x:far.x+.32,z:far.z-.30}].entries()){
   const mossPatch=add(root,sphere,moss,p.x,groundAt(p.x,p.z)+.022,p.z-.11,[.24,.058,.13]);
@@ -78,6 +83,53 @@ export function makeWoodlandDiorama(scene,points,groundAt){
  }
  scene.add(cones);
  cones.scale.setScalar(.78);
+ const cache=new T.Group();root.add(cache);
+ cache.position.set(far.x+.08,groundAt(far.x,far.z),far.z+.28);
+ add(cache,sphere,clay('#83664b'),0,.012,0,[.29,.055,.23]);
+ for(let i=0;i<8;i++){
+  const angle=i*2.4,r=.19+(i%2)*.05;
+  const husk=add(cache,sphere,fallen[i%4],Math.cos(angle)*r,.055,Math.sin(angle)*r,[.075,.032,.04]);
+  husk.rotation.set(Math.sin(angle)*.28,angle,.31);
+ }
+ for(const [x,z,tilt] of [[-.17,.02,-.73],[.16,-.11,.52]]){
+  const core=new T.Group();cache.add(core);core.position.set(x,.087,z);core.rotation.z=tilt;
+  add(core,sphere,twig,0,0,0,[.037,.101,.040]);
+  for(let j=0;j<6;j++){
+   const a=j*2.4,scale=add(core,sphere,fallen[1],.044*Math.cos(a),-.047+j*.018,.044*Math.sin(a),[.044,.024,.033]);
+   scale.rotation.z=.49*Math.cos(a);scale.rotation.x=.38*Math.sin(a);
+  }
+ }
+ const softSnow=new T.Group();root.add(softSnow);softSnow.position.set(10.35,.38,2.17);
+ const frost=clay('#e1e6d8',{transparent:true,opacity:0,depthWrite:false});
+ const coat=clay('#e2e9e4',{vertexColors:true,transparent:true,opacity:0,depthWrite:false});
+ const sheet=new T.BufferGeometry(),vertices=[],colors=[],triangles=[];
+ for(let band=0;band<5;band++)for(let i=0;i<48;i++){
+  const a=i*Math.PI/24,r=band/4*(1+.10*Math.sin(3*a)+.095*Math.cos(7*a)+.035*Math.cos(11*a));
+  vertices.push(1.53*r*Math.cos(a),.031-.024*band/4,.74*r*Math.sin(a));
+  colors.push(.88+.08*Math.sin(a*3)*r,.94,.92,band===4?0:band===3?.59:.91);
+  if(band<4){
+   const k=band*48+i,n=band*48+(i+1)%48;
+   triangles.push(k,n,k+48,n,n+48,k+48);
+  }
+ }
+ sheet.setAttribute('position',new T.Float32BufferAttribute(vertices,3));sheet.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+ sheet.setIndex(triangles);sheet.computeVertexNormals();
+ const powder=add(softSnow,sheet,coat,0,0,0);powder.castShadow=false;
+ const flecks=Array.from({length:5},(_,i)=>{
+  const fleck=add(softSnow,sphere,frost,(i-2)*.073,.04,.06,[.042,.027,.050]);
+  fleck.castShadow=false;return fleck;
+ });
+ const frostCache=add(cache,sphere,frost,.10,.049,-.02,[.13,.04,.15]);frostCache.castShadow=false;
+ const printClay=clay('#8b907c',{transparent:true,opacity:0,depthWrite:false});
+ const prints=Array.from({length:12},()=>{
+  const group=new T.Group();root.add(group);
+  for(const s of [-1,1])for(const front of [false,true]){
+   const toe=add(group,sphere,printClay,s*(front?.167:.282),0,front?.35:-.24,[front?.059:.078,.009,front?.08:.135]);
+   toe.rotation.y=s*(front?.14:.247);toe.castShadow=false;
+  }
+  group.visible=false;return group;
+ });
+ let printCount=0,hasSnow=false;
  for(const [i,[x,z]] of [[9.02,4.05],[11.42,3.91],[10.31,4.57]].entries())brush(root,x,groundAt(x,z)-.08,z,i+3);
  const litter=points.litter.map((p,i)=>Array.from({length:12},(_,j)=>{
   const a=j*2.39,spread=.058*Math.sqrt(j)+.014*j;
@@ -93,7 +145,25 @@ export function makeWoodlandDiorama(scene,points,groundAt){
  return {
   root,cone:cones,
   // 两个啄击点共用同一段枯木，远端落脚点对应地面的苔藓。
-  hintNodes:{wood:points.wood.map(()=>trunk),roots:[[stump,top],farRoot],perch,litter:litter.map(group=>group.map(({leaf})=>leaf))},
+  hintNodes:{wood:points.wood.map(()=>trunk),roots:[[stump,top],farRoot],perch,litter:litter.map(group=>group.map(({leaf})=>leaf)),cache,softSnow},
+  placeCone(state,model){
+   if(state.coneStored){const p=state.cachePoint;cones.position.set(p.x,p.y,p.z);cones.rotation.set(-.20,.28,-.05);}
+   else{model.cone.getWorldPosition(cones.position);model.cone.getWorldQuaternion(cones.quaternion);}
+  },
+  footprint(p){
+   const print=prints[printCount++%prints.length];
+   print.visible=true;print.position.set(p.x,groundAt(p.x,p.z)+.039,p.z);print.rotation.y=p.yaw;
+  },
+  weatherPose(snow,touch,cacheTouch){
+   hasSnow=snow>.04;frost.opacity=snow*.90;coat.opacity=snow;printClay.opacity=snow*.84;
+   softSnow.visible=frostCache.visible=hasSnow;
+   softSnow.scale.y=1+.68*touch;cache.rotation.z=cacheTouch*.069;
+   for(let i=0;i<flecks.length;i++){
+    const angle=i*2.40;
+    flecks[i].position.set((i-2)*.073+Math.cos(angle)*.19*touch,.04+(.14+i*.031)*touch,.06+Math.sin(angle)*.19*touch);
+   }
+   if(!hasSnow&&printCount){for(const print of prints)print.visible=false;printCount=0;}
+  },
   react(event,time){if(event.type==='peck-hit')knock={...event,time};},
   tick(state){
    for(const [i,group] of litter.entries())for(const [j,{leaf,a,x,y,z}] of group.entries()){
@@ -105,6 +175,7 @@ export function makeWoodlandDiorama(scene,points,groundAt){
    const age=knock?state.time-knock.time:Infinity;
    for(const [i,dust] of debris.entries()){
     dust.visible=age<.40;
+    dust.material=hasSnow?frost:fallen[2];
     if(dust.visible)dust.position.set(knock.x+Math.sin(i*2.39)*age*.68,knock.y+.24*age-2*age*age,knock.z+age*(.33+i*.09));
    }
   }

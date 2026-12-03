@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-Spring Garden v0.5.9 rebuilds the original animal game as a quiet 3D world for young children and their families. Tap an animal or drag the map and explore at your own pace. There are no scores or levels to beat.
+Spring Garden v0.6.0 rebuilds the original animal game as a quiet 3D world for young children and their families. Tap an animal or drag the map and explore at your own pace. There are no scores or levels to beat.
 
 **[Play online](https://marquis-chan.github.io/spring-garden/)** · **[Download for offline play](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)** · [Release history](https://github.com/Marquis-Chan/spring-garden/releases)
 
@@ -18,7 +18,7 @@ The offline edition is a single HTML file. Open it in a modern browser with WebG
 
 Meet crabs and silver fish in the penguin tidepool, or invite a polar bear out of its ice cave.
 
-In v0.5.9, take turns rolling a seed pod with the lion in the savanna, or play hide-and-seek with the orchard cat, now modeled as a short-haired calico.
+In v0.6.0, choose clear skies, light rain, or light snow in the top right. The weather stays with you as you move or switch between day and night. Discover 26 repeatable rain and snow interactions across the thirteen habitats, from a sloth tugging a dripping leaf to a frog hiding in a rolled leaf.
 
 ## Classic edition
 

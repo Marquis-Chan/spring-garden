@@ -48,6 +48,31 @@ export function createGrove(emit = () => {}) {
   let nextBird = 6.25;
   let rabbitSide = 1;
   let queuedBird = false;
+  let snowTrail=null, trailSide=0,weather='clear',branchVisit=false,foreground=true,preenAt=-Infinity;
+
+  // 雪路的末段落在干草上。狐狸只能在兔子离开最后一枚印子后收到邀请。
+  function hopTrail() {
+    const trail=snowTrail;
+    if(!trail)return;
+    const to=trail.stops[trail.leg];
+    rabbitMove={cover:trail.leg===2?trailSide:null,grassIndex:null,from:position(rabbit),to,
+      at:time,started:false,landed:false,routine:false,snow:true};
+  }
+  function startTrail(onPrint,onClear,reserve=()=>true){
+    if(night||rabbitMove||snowTrail||weather!=='snow')return false;
+    const side=1-trailSide;
+    const mids=side?[{x:9.90,z:1.99},{x:10.87,z:2.07}]:[{x:10.70,z:1.96},{x:9.68,z:2.18}];
+    const stops=[...mids.map(p=>({...p,y:.38})),grasses[side]];
+    if(!reserve(rabbit,stops))return false;
+    trailSide=side;
+    snowTrail={leg:0,stops,onPrint,onClear};
+    nextRabbit=routineTime+5.5;
+    hopTrail();return true;
+  }
+  function setWeather(value){
+    if(weather===value)return;
+    weather=value; snowTrail=null;branchVisit=value!=='clear';
+  }
 
   function stirGrass(index, strength, source) {
     const { x, z } = grasses[index];
@@ -140,6 +165,7 @@ export function createGrove(emit = () => {}) {
     if (next === night) return;
     night = next;
     if (!night) return;
+    snowTrail=null;
 
     // 入夜中断未完成的接触。已经飞出的鸟保留轨迹，落地后安静归枝。
     pendingPeck = false;
@@ -150,6 +176,7 @@ export function createGrove(emit = () => {}) {
   }
 
   function stepRabbit(dt) {
+    rabbit.weatherTrail=!!rabbitMove?.snow;
     rabbit.crouch = rabbit.air = rabbit.land = 0;
     rabbit.peek = rabbit.cover === null ? 1 : coveredPeek;
     const listening = pulse((time - contactAt) / 1.1);
@@ -157,6 +184,7 @@ export function createGrove(emit = () => {}) {
     rabbit.listen = listening ? listening * direction : 0;
 
     if (!rabbitMove) {
+      if(listening&&rabbit.cover!==null)rabbit.peek+=.42*pulse((time-contactAt-.23)/.88);
       if(listening&&rabbit.cover===null){
         rabbit.yaw+=turn(rabbit.yaw,bearing(rabbit,listenPoint))*Math.min(1,dt*3.6*listening);
       }
@@ -193,7 +221,7 @@ export function createGrove(emit = () => {}) {
     rabbit.y = mix(move.from.y, move.to.y, travel) + .87 * amplitude * 4 * progress * (1 - progress);
 
     // 只在兔已离地并经过低枝附近时惊动鸟，避免点草直接触发另一段表演。
-    if (!move.routine && !night && !birdMove && bird.perch === 0 && progress > .24 && progress < .95 && distance(rabbit, branches[0]) < 2.04) {
+    if (!move.snow && !move.routine && !night && !birdMove && bird.perch === 0 && progress > .24 && progress < .95 && distance(rabbit, branches[0]) < 2.04) {
       startFlight(1, 'rabbit');
     }
 
@@ -205,9 +233,15 @@ export function createGrove(emit = () => {}) {
       Object.assign(rabbit, move.to);
       rabbit.cover = move.cover;
       emit({ type: 'hop', phase: 'land', routine: move.routine, ...move.to });
+      if(move.snow && snowTrail && !night && snowTrail.leg<2)snowTrail.onPrint({...move.to,yaw:rabbit.yaw});
     }
     if (rest < 1) return;
     rabbitMove = null;
+    if(move.snow&&snowTrail){
+      if(!night && ++snowTrail.leg<3){hopTrail();return;}
+      if(!night)snowTrail.onClear(snowTrail.stops[1]);
+      snowTrail=null;
+    }
     if (pendingListen) {
       const point = pendingListen;
       pendingListen = null;
@@ -222,6 +256,7 @@ export function createGrove(emit = () => {}) {
 
   function stepBird(dt) {
     bird.look = pulse((time - lookAt) / .46);
+    bird.preen=foreground&&weather==='rain'&&!night&&!birdMove?pulse((time-preenAt)/1.12):0;
     bird.flap = bird.flight = bird.peck = 0;
     bird.sleep = sleepStep(bird.sleep,night&&!birdMove&&bird.perch!==null,dt);
     if (!birdMove) {
@@ -264,6 +299,7 @@ export function createGrove(emit = () => {}) {
     bird.perch = move.perch;
     bird.flap = bird.flight = 0;
     birdMove = null;
+    if(move.reason==='weather'&&weather==='rain')preenAt=time;
     emit({ type: 'flight', phase: 'land', reason: move.reason, ...move.to });
     if (queuedBird && !night) {
       queuedBird = false;
@@ -286,6 +322,9 @@ export function createGrove(emit = () => {}) {
     rabbit.time = bird.time = time;
     if (active) {
     routineTime += dt * idleClockRate;
+      if(foreground&&!night&&branchVisit&&!birdMove&&!pendingPeck&&bird.sleep<.05){
+        startFlight(0,'weather');branchVisit=false;nextBird=routineTime+idleDelay(11);
+      }
       if (!rabbitMove && routineTime >= nextRabbit && time - contactAt > 1.1 && time - duckAt > .5) {
         startHop(rabbit.cover, null, true);
         rabbitSide *= -1;
@@ -296,9 +335,12 @@ export function createGrove(emit = () => {}) {
         nextBird = routineTime + idleDelay(10.3);
       }
     }
+    if(!foreground&&rabbitMove?.snow)rabbitMove.at+=dt;
     stepRabbit(dt);
     stepBird(dt);
   }
 
-  return { rabbit, bird, get time() { return time; }, step, setNight, tapGrass, tapRabbit, tapBird, listenNear };
+  return { rabbit, bird, get time() { return time; }, step, setNight, tapGrass, tapRabbit, tapBird, listenNear,startTrail,setWeather,
+    get trailLeg(){return snowTrail?.leg??null;},
+    foreground(value){foreground=value;},cancelWeather(){snowTrail=null;branchVisit=false;} };
 }
