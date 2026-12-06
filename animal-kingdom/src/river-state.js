@@ -83,6 +83,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   let brushFrom = null;
   let brushMovedAt = -Infinity;
   let brushTravel = 0;
+  let keyStroke = null;
 
   function alongPath(actor, routine, path, dt, ready, pace, strideSize, pause) {
     if (!ready || bankTime < routine.next) return 0;
@@ -126,6 +127,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   function returnToothbrush() {
     if (['rest', 'returning', 'closing'].includes(toothbrush.phase)) return;
     brushFrom = { amount: toothbrush.amount, open: toothbrush.open };
+    keyStroke = null;
     toothbrush.phase = 'returning';
     brushAt = time;
     brushMovedAt = -Infinity;
@@ -133,6 +135,18 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   }
 
   function moveToothbrush(u, v = 0) {
+    keyStroke = null;
+    brushAtTeeth(u,v);
+  }
+
+  function strokeWithKey(){
+    if(toothbrush.phase!=='active')return;
+    const to=keyStroke?-keyStroke.to:toothbrush.u>0?-.76:.76;
+    keyStroke={from:toothbrush.u,fromV:toothbrush.v,to,at:time};
+  }
+
+  // 鼠标和空格走同一条牙列，只有刷头真正移动才累积泡泡。
+  function brushAtTeeth(u, v) {
     if (toothbrush.phase !== 'active' || !Number.isFinite(u) || !Number.isFinite(v)) return;
     const x = clamp(u, -1, 1), y = clamp(v, -1, 1);
     const moved = Math.hypot(x - toothbrush.u, (y - toothbrush.v) * .18);
@@ -183,6 +197,11 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
         hippoRoutine.next = bankTime + idleDelay(2.65);
         emit({ type: 'hippo-brush-done' });
       }
+    }
+    if(keyStroke){
+      const t=clamp((time-keyStroke.at)/.42),p=ease(t);
+      brushAtTeeth(mix(keyStroke.from,keyStroke.to,p),mix(keyStroke.fromV,0,p));
+      if(t===1)keyStroke=null;
     }
     toothbrush.stroke = pulse((time - brushMovedAt) / .40);
     hippo.lift = hippo.gape = hippo.brushing = toothbrush.open;
@@ -556,6 +575,6 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     get time() { return time; },
     get waves() { return waves.map(({ contacts, ...wave }) => wave); },
     step, setNight, tapHippo, tapTurtle, tapStone, tapRhino, tapGrass, tapFish, tapWater,
-    tapToothbrush, moveToothbrush, returnToothbrush
+    tapToothbrush, moveToothbrush, strokeWithKey, returnToothbrush
   };
 }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {branch,crownGeometry,pathStrip} from './grove-diorama.js';
+import {makeRainforestSlide} from './rainforest-slide-view.js';
 
 const clay=(color,roughness=.86,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
 const soft=new T.SphereGeometry(1,18,13),rock=new T.IcosahedronGeometry(1,2);
@@ -62,6 +63,7 @@ function seatTip(seat){
 
 export function makeRainforestDiorama(scene,points,groundAt){
  const root=new T.Group();scene.add(root);
+ const slide=makeRainforestSlide(root,groundAt);
  pathStrip(root,[[32.28,2.6],[34.40,2.59],[35.95,2.85],[38.08,2.72],[40.22,2.96]],.40,'#a6966a',.017);
  for(const [x,z,h] of [[33.72,-1.89,2.77],[36.04,-2.42,2.62],[39.53,-2.19,2.84],[41.04,-.42,2.48]]){
   canopy(root,x,groundAt(x,z)-.035,z,h);
@@ -124,7 +126,7 @@ export function makeRainforestDiorama(scene,points,groundAt){
  const berry=add(root,soft,fruit,fruitPoint.x,fruitPoint.y,fruitPoint.z,[.070,.067,.068]);
  const bananas=points.bananas.map(()=>banana(root));
  // 支撑爪、摆动的身体和前景捡香蕉的小猴之间留出连续的明暗对比。
- for(const [i,[x,z,r]] of [[33.14,2.55,.27],[33.60,1.58,.42],[35.93,2.83,.26],
+ for(const [i,[x,z,r]] of [[33.14,2.55,.27],[33.60,1.58,.42],[38.57,2.36,.26],
   [39.76,2.13,.43],[40.42,1.42,.61],[41.07,2.29,.29],
   [33.45,.55,.44],[35.63,-1.37,.48],[39.13,-1.58,.41],[40.13,-.39,.49]].entries()){
   const y=groundAt(x,z);add(root,rock,moss,x,y+.025,z,[r,r*.29,r*.69]);
@@ -141,8 +143,9 @@ export function makeRainforestDiorama(scene,points,groundAt){
   mesh.scale.setScalar(scale);
  }
  return {
-  root,monkeyTopAt,toucanTopAt,hintNodes:{bananas,dropBanana:ripeFruit,leaf:leafFood,slothBough:bough,berry,monkeyBoughs},
+  root,monkeyTopAt,toucanTopAt,slideTargets:slide.targets,hintNodes:{slide:slide.trunk,bananas,dropBanana:ripeFruit,leaf:leafFood,slothBough:bough,berry,monkeyBoughs},
   tick(state,monkey,sloth,toucan,groundMonkey){
+   slide.tick(state.slide);
    state.bananas.forEach((data,i)=>{
     place(bananas[i],data,monkey,data.phase==='mouth'?.86-.66*state.monkey.eatProgress:1);
     if(data.phase==='mouth'){

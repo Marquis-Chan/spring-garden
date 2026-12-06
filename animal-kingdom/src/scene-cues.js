@@ -9,7 +9,7 @@ export const sceneCues = {
   savanna: [{kind:'lion-seed-pod'}, {kind:'bough',index:0}, {kind:'elephant'}],
   river: [{kind:'hippo-brush'}, {kind:'hippo'}, {kind:'river-grass',index:0}, {kind:'croc'}],
   asia: [{kind:'shared-fruit'}, {kind:'tiger-tuft'}],
-  rainforest: [{kind:'toucan-berry'}, {kind:'drop-banana'}, {kind:'macaw'}],
+  rainforest: [{kind:'toucan-berry'}, {kind:'monkey-slide'}, {kind:'drop-banana'}, {kind:'macaw'}],
   coast: [{kind:'coast-ramp'}, {kind:'coast-crab'}, {kind:'coast-kelp'}, {kind:'coast-stone'}],
   ocean: [{kind:'ocean-animal',index:'whale'}, {kind:'ocean-animal',index:'shark'}]
 };

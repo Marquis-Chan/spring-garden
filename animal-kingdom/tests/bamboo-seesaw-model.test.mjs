@@ -37,6 +37,31 @@ function clearOfHandles(rig,handles){
  });
 }
 
+test('两只幼崽在各自板端随同一块板起落，上下板都避开扶手和对方',()=>{
+ const game=createBamboo(),view=makeBambooDiorama(new T.Scene()),s=game.seesaw;
+ game.tap('panda-seesaw');
+ const positions=[new T.Box3(),new T.Box3()];
+ let leftHigh=false,rightHigh=false;
+ for(let frame=0;frame<1030;frame++){
+  if(frame===180)game.tap('panda-left');
+  if(frame===545)game.tap('panda-seesaw');
+  game.step(dt,true,frame>=650);view.tick(game);view.root.updateMatrixWorld(true);
+  for(const [j,rig] of view.bears.slice(1).entries()){
+   const bottom=bottomOverBoard(rig.root,view.seesaw.beam);
+   assert.ok(bottom>-.005,`第 ${frame} 帧，幼崽 ${j} 穿过板面 ${bottom}`);
+   clearOfHandles(rig.root,view.seesaw.handles);
+   positions[j].setFromObject(rig.root,true);
+   if(s.partner==='ride')assert.ok(bottom<.017,'双崽都应坐实');
+  }
+  assert.ok(!positions[0].intersectsBox(positions[1]));
+  if(s.partner==='ride'){
+   leftHigh||=s.angle<-.12&&positions[0].min.y>positions[1].min.y+.17;
+   rightHigh||=s.angle>.12&&positions[1].min.y>positions[0].min.y+.17;
+  }
+ }
+ assert.ok(leftHigh&&rightHigh);
+});
+
 test('熊猫越过后板沿，落座后贴住倾斜木面，天黑时原路下板',()=>{
  const state=createBamboo(),view=makeBambooDiorama(new T.Scene());
  state.tap('panda-seesaw');

@@ -145,6 +145,19 @@ test('点狐狸换灌丛，忙时的连续点叶只接续最新目标', () => {
   assert.equal(events.filter(event => event.type === 'fox-call').length, 1);
 });
 
+test('狐狸翻完叶落爪后立刻点它，也会转身出发',()=>{
+  const {woodland,events,advance}=setup();
+  woodland.tapLitter(1);
+  advance(1.81);
+  assert.ok(events.some(e=>e.type==='litter-flip'));
+  for(let frame=0;frame<90&&woodland.fox.dig>0;frame++)advance(1/60);
+  assert.equal(woodland.fox.dig,0);
+  woodland.tapFox();
+  advance(2);
+  assert.equal(woodland.fox.site,0);
+  assert.ok(events.some(e=>e.type==='fox-call'));
+});
+
 test('入夜后松鼠和啄木鸟停息，夜点发休息事件，狐狸仍可翻叶', () => {
   const { woodland, events, advance } = setup();
   woodland.tapPecker();

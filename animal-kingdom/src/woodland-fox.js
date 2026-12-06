@@ -1,4 +1,5 @@
 import {blink,clay,closedShape,eye,group,legPart,makeLeg,mesh,paintSphere,tube} from './savanna-actors.js';
+import {foxLegs} from './paw-walk.js';
 
 export function makeFox(T,groundAt){
  const root=group(T,null,'赤狐'),body=group(T,root,'躯干'),head=group(T,body,'头',[0,.48,.324]);
@@ -36,7 +37,7 @@ export function makeFox(T,groundAt){
   eyes.push(eye(T,head,'眼',small,[side*.158,-.001,.219],side*.60,amber,cocoa,cream));
   for(const front of [false,true]){
    const leg=makeLeg(T,root,'爪',legPart(T),orange,cocoa,'狐掌',[.052,.042,.075]);
-   feet.push({leg,side,front});
+   feet.push(leg);
   }
  }
  const tail=group(T,body,'蓬尾',[0,.475,-.486]);
@@ -46,7 +47,7 @@ export function makeFox(T,groundAt){
  mesh(T,tail,'白尾尖',tailForm,fiber);
  const nose=group(T,head,'鼻前',[0,-.116,.431]);
 
- function pose({x:worldX,y:worldY=0,z:worldZ=0,yaw=0,time=0,gait=0,stride=0,sniff=0,dig=0,ears:alert=0,call=0}={}){
+ function pose({x:worldX,y:worldY=0,z:worldZ=0,yaw=0,time=0,gait=0,stride=0,sniff=0,dig=0,ears:alert=0,call=0,feet:steps}={}){
   const strideWave=Math.sin(stride),rotX=Math.cos(yaw),rotZ=Math.sin(yaw);
   body.position.y=.014*Math.abs(strideWave)*gait-.042*dig;
   body.rotation.z=.026*gait*strideWave;
@@ -60,13 +61,13 @@ export function makeFox(T,groundAt){
    ear.rotation.y=side*(.34+.29*alert)+.07*Math.sin(time*3+side);
   }
   for(const open of eyes)open(blink(time,4.25));
-  for(const {leg,side,front} of feet){
-   const phase=stride+((front?side:-side)>0?Math.PI:0),x=side*(front?.127:.155),z=front?.25:-.38;
+  for(const [i,leg] of feet.entries()){
+   const {side,front,x,z}=foxLegs[i],foot=steps?.[i];
    const scrape=front?dig*(.61+.39*Math.cos(time*19+side*Math.PI*.5)):0;
-   const swing=gait*Math.max(0,Math.sin(phase)),step=Math.cos(phase)*gait*.158+scrape*.39;
-   const floor=worldX===undefined?0:groundAt(worldX+x*rotX+(z+step)*rotZ,worldZ-x*rotZ+(z+step)*rotX)-worldY;
-   leg.place([x,.37+body.position.y,z],[x,.19+floor*.45+swing*.045,z+step*.65+(front?.035:-.056)],
-    [x,floor+swing*.107,z+step],front?.062:.076,.040,swing*-.5);
+   const pawX=foot?.localX??x,pawZ=(foot?.localZ??z)+scrape*.39,lift=foot?.up??0;
+   const floor=worldX===undefined?0:groundAt(worldX+pawX*rotX+pawZ*rotZ,worldZ-pawX*rotZ+pawZ*rotX)-worldY;
+   leg.place([x,.37+body.position.y,z],[(pawX+x)*.5,.19+floor*.45+lift*.45,z+(pawZ-z)*.65+(front?.035:-.056)],
+    [pawX,floor+lift,pawZ],front?.062:.076,.040,foot?.pitch??0);
   }
  }
  pose();

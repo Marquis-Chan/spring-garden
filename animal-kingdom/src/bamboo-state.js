@@ -19,7 +19,7 @@ export function createBamboo(emit=()=>{}){
   stride:0,sleep:0,attention:0,look:0,reach:0,nibble:0,voice:0,ear:0,greet:0,
   boardSupport:0,boardLift:0,boardTilt:0,boardSurface:0}));
  const play={phase:'idle',age:0,lead:1,bend:0,bite:0,side:1,signal:0,night:false};
- const board=createSeesaw({...bears[2]},emit);
+ const board=createSeesaw({...bears[2]},{...bears[1]},emit);
  let held=false;
  let time=0,meal=0,turn=0,queued=null,wakeTap=null,nextIdle=13;
  const sleepTaps=new Set();
@@ -52,6 +52,7 @@ export function createBamboo(emit=()=>{}){
    else sleepTaps.add(resting.index);
    return;
   }
+  if(board.state.paired&&['panda-left','panda-right','panda-seesaw'].includes(kind))return;
   if(kind==='panda-seesaw'){
    held=holding;
    if(play.phase!=='seesaw')board.cue(held);
@@ -60,7 +61,9 @@ export function createBamboo(emit=()=>{}){
   if(i<3)bears[i].ear=1;else if(kind!=='panda-seesaw')play.signal=1;
   if(play.phase==='seesaw'){
    const stage=board.state.phase;
-   if(kind==='panda-seesaw'||(kind==='panda-right'&&stage==='ride')){
+   if(kind==='panda-left'&&!board.leaving){
+    held=false;board.join();
+   }else if(kind==='panda-seesaw'||(kind==='panda-right'&&stage==='ride')){
     if(board.leaving)queued='panda-seesaw';
     else board.press(holding);
    }else{queued=kind;board.leave();}
@@ -84,14 +87,15 @@ export function createBamboo(emit=()=>{}){
   if(!active&&!play.night&&play.phase==='idle'&&board.state.angle===0&&board.state.press===0&&bears.every(b=>b.sleep===0))return;
   dt=clamp(dt,0,.065);if(!dt)return;
   time+=dt;const prev=play.age;play.age+=dt;const t=play.age;
-  if(play.phase!=='seesaw')board.tick(dt,bears[2]);
+  if(play.phase!=='seesaw')board.tick(dt,bears[2],bears[1]);
   if(play.night)queued=null;
   play.bend=0;play.bite=0;play.signal=Math.max(0,play.signal-2*dt);
   for(const [i,b] of bears.entries()){
    b.ear=Math.max(0,b.ear-1.8*dt);
    b.x=homes[i][0];b.z=homes[i][1];b.yaw=homes[i][2];b.roll=b.tuck=b.walk=b.stride=b.reach=b.nibble=b.voice=b.greet=0;
-   b.boardSupport=b.boardLift=b.boardTilt=b.boardSurface=0;
-   b.sleep=sleepStep(b.sleep,play.night&&(play.phase==='idle'||(play.phase==='seesaw'&&i!==2)),dt);
+   b.boardSupport=b.boardLift=b.boardTilt=b.boardSurface=b.boardPush=0;
+   const atHome=play.phase==='idle'||(play.phase==='seesaw'&&(i===0||(i===1&&board.state.partner==='rest')));
+   b.sleep=sleepStep(b.sleep,play.night&&atHome,dt);
    if(b.sleep>.54&&sleepTaps.delete(i))emit({type:'panda-sleep',animal:bambooKinds[i]});
    b.look=.12*Math.sin(time*.59+i*1.8)*(1-b.sleep);b.attention=0;
   }
@@ -100,12 +104,15 @@ export function createBamboo(emit=()=>{}){
    const kind=wakeTap;wakeTap=null;tap(kind,kind==='panda-seesaw'&&held);
   }
   if(play.phase==='seesaw'){
-   const done=board.tick(dt,bears[2]);
+   const done=board.tick(dt,bears[2],bears[1]);
    if(!play.night){
     const cheering=board.state.cheer;
     bears[0].look=.25+(board.state.angle+.185)*.3;
-    bears[0].greet=cheering;bears[1].attention=.45+.50*cheering;
-    bears[1].look=.65;bears[1].ear=Math.max(bears[1].ear,cheering);
+    bears[0].greet=cheering;
+    if(board.state.partner==='rest'){
+     bears[1].attention=.45+.50*cheering;
+     bears[1].look=.65;bears[1].ear=Math.max(bears[1].ear,cheering);
+    }
    }
    if(done)finish();
   }else if(play.phase==='call'){
@@ -159,5 +166,6 @@ export function createBamboo(emit=()=>{}){
   }
  }
  return {bears,play,seesaw:board.state,tap,step,setNight,leaveSeesaw,releaseSeesaw,
+  get seesawRequested(){return !play.night&&!board.state.paired&&((play.phase==='seesaw'&&!board.leaving)||queued==='panda-seesaw'||wakeTap==='panda-seesaw');},
   pressSeesaw(){tap('panda-seesaw',true);},get time(){return time;}};
 }

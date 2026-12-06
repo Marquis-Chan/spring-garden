@@ -132,7 +132,8 @@ export function makePanda(parent,index){
   root.rotation.set(0,b.yaw,b.boardTilt??0);root.scale.setScalar(b.size);
   tumble.rotation.x=b.roll;
   tumble.rotation.z=(index===2?-.33:.29)*b.sleep;
-  body.rotation.x=.055+.69*b.walk+.16*b.tuck+.82*restingLow+.055*b.sleep+.015*Math.sin(time*1.35+index);
+  const push=b.boardPush??0;
+  body.rotation.x=.055+.69*b.walk+.16*b.tuck+.82*restingLow+.055*b.sleep+.015*Math.sin(time*1.35+index)+.15*push;
   body.rotation.z=.036*b.walk*b.stride;
   head.position.set(0,.48-.098*b.tuck-.05*b.sleep,.075+.075*b.walk+.058*b.tuck);
   head.rotation.set(.012+.18*b.tuck-.56*b.walk-.73*restingLow+.31*b.sleep-.115*b.attention-.13*b.voice+.044*b.nibble,
@@ -161,7 +162,7 @@ export function makePanda(parent,index){
    // 乘板时前掌张开找平衡，板端升高时抬掌回应孩子。
    if(seat){
     const hello=side<0?seat*b.ear:0;
-    goal.lerp(loc.set(side*(.41+.095*hello),.035+.70*(b.boardTilt??0)+.255*hello,.353),seat);
+    goal.lerp(loc.set(side*(.41+.095*hello-.05*push),.035+s*.70*(b.boardTilt??0)+.255*hello-.08*push,.353),seat);
    }
    if(index===0){
     if(side===-1)goal.lerp(loc.set(-.44,.30,.32),b.greet);

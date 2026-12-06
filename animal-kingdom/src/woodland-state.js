@@ -1,4 +1,5 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
+import {createPawWalk,foxLegs} from './paw-walk.js';
 
 const peckerYaw = -2.10;
 const barkOutward = { x: -Math.sin(peckerYaw), z: -Math.cos(peckerYaw) };
@@ -40,6 +41,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
   };
   const fox = { ...points.foxStops[0], yaw: -.23, time: 0, site: 0, gait: 0, stride: 0, ears: 0, sniff: 0, dig: 0, call: 0 };
   fox.y = groundAt(fox.x, fox.z);
+  const advancePaws=createPawWalk(fox,foxLegs,{minSwingTime:.09});
   const litter = points.litter.map((point, index) => ({ ...point, index, selected: false, stir: 0, scatter: 0 }));
   const litterTouchAt = litter.map(() => -Infinity);
   const litterFlipAt = litter.map(() => -Infinity);
@@ -371,10 +373,10 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     const from = position(fox);
     const to = points.foxStops[index];
     const length = distance(from, to);
-    const heading = bearing(from, to);
-    const turnTime = quiet ? Math.max(.13, Math.abs(angleDelta(fox.yaw, heading)) / 4.8) : .08;
-    const duration = length > .04 ? quiet ? length / .72 + .18 : .71 : 0;
-    foxMove = { index, from, to, duration, heading, turnTime, dig, quiet, at: time, landed: false, flipped: false };
+    const heading = length>0 ? bearing(from,to) : fox.yaw;
+    const turnTime = Math.abs(angleDelta(fox.yaw,heading))/(quiet?4.8:6);
+    const duration = length>0 ? quiet ? length / .72 + .18 : Math.max(.14,length/1.48) : 0;
+    foxMove = { index, from, to, duration, heading, fromYaw:fox.yaw, turnTime, dig, quiet, at: time, landed: false, flipped: false };
   }
 
   function sniffPrint(print,rabbit){
@@ -383,9 +385,10 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     if(night||weather!=='snow'||foxMove&&!foxMove.quiet||gap>3.05||distance(rabbit,print)<.98)return false;
     // 在雪印前方一个吻长的位置停下，引导鼻尖朝向旧足迹。
     const heading=bearing(fox,print);
-    const to={x:print.x-Math.sin(heading)*.59,z:print.z-Math.cos(heading)*.59};
-    foxMove={index:fox.site,from:position(fox),to,duration:Math.max(.32,distance(fox,to)/1.42),
-      heading,turnTime:.30,dig:false,quiet:true,at:time,landed:false,print};
+    const forward=Math.max(0,gap-.59);
+    const to={x:fox.x+Math.sin(heading)*forward,z:fox.z+Math.cos(heading)*forward};
+    foxMove={index:fox.site,from:position(fox),to,duration:Math.max(.32,forward/1.42),
+      heading,fromYaw:fox.yaw,turnTime:Math.abs(angleDelta(fox.yaw,heading))/4.8,dig:false,quiet:true,at:time,landed:false,print};
     return true;
   }
   function leavePrint(){
@@ -451,10 +454,14 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       fox.y = groundAt(fox.x, fox.z);
       const moved = distance(before, fox);
       fox.gait = action.quiet && dt ? clamp(moved / (dt * .82), 0, .91) : pulse(progress);
-      fox.stride += moved * 13.4;
       const target = points.litter[action.index];
-      const heading = action.print?bearing(fox,action.print):action.quiet ? action.heading : progress < 1 ? action.heading : action.dig ? bearing(fox, target) : -.23;
-      fox.yaw += angleDelta(fox.yaw, heading) * Math.min(1, dt * (action.quiet ? 9 : 14));
+      // 先在原地转到路线方向；抵达叶堆后才转向要翻动的叶子。
+      if(progress<1){
+        const turn=action.turnTime?clamp(age/action.turnTime):1;
+        fox.yaw=action.fromYaw+angleDelta(action.fromYaw,action.heading)*turn;
+      }else if(action.dig){
+        fox.yaw+=clamp(angleDelta(fox.yaw,bearing(fox,target)),-dt*5,dt*5);
+      }
       fox.ears = action.dig ? pulse(age / .48) : 0;
       if (progress === 1) {
         const arrived = age - (action.duration ? action.duration + action.turnTime : 0);
@@ -472,7 +479,8 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
           fox.ears = .27 * pulse(arrived / .57);
           fox.sniff = (action.print?.96:.48) * pulse((arrived - .10) / .65);
         }
-        if (arrived >= (action.dig ? 1.24 : action.quiet ? .83 : .17)) {
+        // 翻叶前爪落地，就可以接下一次点击。
+        if (arrived >= (action.dig ? 1.16 : action.quiet ? .83 : .17)) {
           foxMove = null;
           foxRoutineAt = routineTime + idleDelay(2.3);
           if(action.print)leavePrint();
@@ -529,6 +537,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     stepSquirrel(dt, active);
     stepPecker(dt);
     stepFox(dt);
+    advancePaws(dt);
   }
 
   setPeckerTarget(0);

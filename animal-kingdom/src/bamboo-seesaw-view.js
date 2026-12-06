@@ -95,7 +95,7 @@ export function makeBambooSeesaw(parent){
  function tick(state){
   beam.rotation.z=state.angle;
   // 小手一按，厚软的叶垫先压扁，松开再鼓起来。
-  pad.scale.y=1-.40*state.press;
+  pad.scale.y=(1-.40*state.press)*(1-.985*(state.padFold??0));
  }
  function pointOnSeesaw(u,out){
   return beam.localToWorld(out.set(halfLength*T.MathUtils.clamp(u,-1,1),deckTop,0));

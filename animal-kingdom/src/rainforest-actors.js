@@ -49,7 +49,7 @@ function jointedArm(T, root, name, sphere, upper, lower, widths, lengths) {
     const height = Math.sqrt(Math.max(.00010, first ** 2 - (sweep * distance) ** 2));
     kink.copy(bend).addScaledVector(direction, -bend.dot(direction)).normalize();
     middle.copy(a).addScaledVector(direction, sweep * distance).addScaledVector(kink, height);
-    middle.y = Math.max(middle.y,floor);
+    middle.y = Math.max(middle.y,typeof floor==='function'?floor(middle):floor);
     elbow.position.copy(middle);
     elbow.scale.setScalar(widths[1] * 1.01);
     between(shoulder, a, middle, widths[0], 1.07);
@@ -112,7 +112,7 @@ function monkeyPalm(T, hand, sphere, skin, palm, leg = false) {
     [-.058, .013, .017], [-.050, .004, .026]], .015, skin, 7);
 }
 
-export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } = {}) {
+export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, surfaceAt = null } = {}) {
   const root = group(T, null, 'White-faced capuchin');
   root.scale.setScalar(scale);
   const torso = group(T, root, 'Capuchin trunk');
@@ -182,11 +182,15 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
   function pose({time=0,x=home.x,y=ground?0:home.y,z=home.z,yaw=0,site=0,leap=-1,landingSite=site,
     reach=0,reachX=.26,reachY=.39,reachZ=.28,bring=0,chew=0,
     sleep=0,swing=0,air=0,crouch=0,land=0,look=0,lookDown=0,call=0,tailGrip:gripping=1,
-    gait=0,stride=0,alert=0,leftGroundY=y,rightGroundY=y,leftHandGroundY=y,rightHandGroundY=y}={}) {
+    gait=0,stride=0,alert=0,slideSit=0,followSurface=false,leftGroundY=y,rightGroundY=y,leftHandGroundY=y,rightHandGroundY=y}={}) {
     const moving = Math.max(swing,air);
     const releasing = leap >= 0 ? smooth(leap,0,.21) : 0;
     const landing = leap >= 0 ? smooth(leap,.72,1) : 0;
     const c=Math.cos(yaw),s=Math.sin(yaw);
+    const wood=followSurface&&surfaceAt;
+    const floorAt=(lx,lz)=>(surfaceAt(x+scale*(lx*c+lz*s),z+scale*(lz*c-lx*s))-y)/scale;
+    const pitchAt=(lx,lz)=>wood?-Math.atan2(floorAt(lx,lz+.035)-floorAt(lx,lz-.035),.07):0;
+    const seatPitch=pitchAt(0,-.04);
     function local(anchor,out) {
       const dx=anchor.x-x,dz=anchor.z-z;
       return out.set(dx*c-dz*s,anchor.y-y,dx*s+dz*c);
@@ -201,9 +205,9 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
     const scan = Math.sin(time*1.42+(ground?2.8:.7))*awake;
     torso.position.set(.027 * reach - .041 * moving,
       .435 - .042 * resting - .060 * crouch - .048 * land + Math.sin(time*2.4)*.008
-       - (ground?.048+.10*gait+.096*resting-.048*call:0),
+       - (ground?.048+.10*gait+.096*resting-.048*call+(.117-.06*Math.abs(seatPitch))*slideSit:0),
       -.022 + .044 * reach + .031 * moving);
-    torso.rotation.set(.121+.12*moving+.13*crouch+.10*resting+.11*gait,.14*reach,.10*resting-.29*moving+.026*scan);
+    torso.rotation.set(.121+.12*moving+.13*crouch+.10*resting+.11*gait-.36*slideSit,.14*reach,.10*resting-.29*moving+.026*scan);
     head.rotation.set(-.20*reach+.33*resting-.095*call-.13*alert+.034*scan+.31*lookDown*awake*(1-moving),
       .30*reach-.18*resting+.29*look+.11*scan,.13*resting);
     jaw.rotation.x = .30 * call * (1-resting) + .18 * chew * (.56 + .44 * Math.sin(time * 18));
@@ -212,17 +216,20 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
     head.updateMatrix();
     target.copy(mouth.position).applyMatrix4(head.matrix).applyMatrix4(torso.matrix);
     if (ground) {
-      const leg = groundMonkeyFoot(gait,stride,1,true);
-      palm.set(leg.x,(rightHandGroundY-y+.022)/scale+leg.lift+.14*call,leg.z);
+      const leg = groundMonkeyFoot(gait,stride,1,true,slideSit);
+      palm.set(leg.x,(rightHandGroundY-y+.022)/scale+leg.lift+.14*call+.31*slideSit,leg.z);
+      if(wood)palm.y+=.014;
     } else palm.set(.215+.061*moving,.187+.134*moving,.204+.068*moving);
     palm.lerp(end.set(reachX,reachY,reachZ),smooth(reach));
     palm.lerp(target,gather);
     hand.position.copy(palm);
     hand.rotation.set(-.24*reach+.41*gather,.36*reach,.26*gather);
+    if(wood)hand.rotation.x+=pitchAt(palm.x,palm.z);
     if (ground) {
-      const leg = groundMonkeyFoot(gait,stride,-1,true);
-      supportHand.position.set(leg.x,(leftHandGroundY-y+.012)/scale+leg.lift,leg.z);
-      supportHand.rotation.set(0,-.12,0);
+      const leg = groundMonkeyFoot(gait,stride,-1,true,slideSit);
+      supportHand.position.set(leg.x,(leftHandGroundY-y+.012)/scale+leg.lift+.35*slideSit,leg.z);
+      if(wood)supportHand.position.y+=.018;
+      supportHand.rotation.set(pitchAt(leg.x,leg.z),-.12,0);
     } else {
       const lifting = Math.max(releasing,.82*smooth(crouch,.22,.94));
       supportHand.position.set(-.265,.236+.072*moving,.181+.060*moving);
@@ -240,9 +247,10 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
     for (const {side,foot,leg} of legs) {
       const floor = side < 0 ? leftGroundY : rightGroundY;
       if (ground) {
-        const step = groundMonkeyFoot(gait,stride,side);
+        const step = groundMonkeyFoot(gait,stride,side,false,slideSit);
         foot.position.set(step.x,(floor-y+.012)/scale+step.lift,step.z);
-        foot.rotation.set(limitFootLift(step.lift),side*.14,0);
+        foot.rotation.set(limitFootLift(step.lift)+pitchAt(step.x,step.z),side*.14,0);
+        if(wood)foot.position.y+=.012;
       } else {
         const footIndex=Number(side>0), catchFoot=side<0?landing:smooth(landing,.17,1);
         foot.position.set(side*.146,.13+.041*side,-.102-.034*side);
@@ -254,7 +262,7 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
       start.set(side*.105,-.141,-.029).applyMatrix4(torso.matrix);
       end.set(0,.029,-.044).applyEuler(foot.rotation).add(foot.position);
       // 地猴低身取果时，弯曲的膝盖仍应留在脚下坡面的上方。
-      leg(start,end,knee,ground?(floor-y)/scale+.084:-Infinity);
+      leg(start,end,knee,wood?joint=>floorAt(joint.x,joint.z)+.12:ground?(floor-y)/scale+.084:-Infinity);
     }
     const tailFirm=ground?0:smooth(gripping)*(1-.94*Math.max(land,smooth(crouch,.09,.74)));
     const p=tail.dots;
@@ -264,8 +272,11 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null } =
       const t=(i-2)/(p.length-3);
       p[i].set(-.102-.190*Math.sin(t*2.65)+.023*Math.sin(time*2.5+t*2),
         .185+.212*Math.sin(t*2.94)+.042*moving,-.280-.143*Math.sin(t*2.74));
-      if (ground) p[i].set(-.12-.19*Math.sin(t*3.1)+.08*scan*t,.13+.21*Math.sin(t*2.45),-.38-.34*t);
+      if (ground) p[i].set(-.12-.19*Math.sin(t*3.1)+.08*scan*t,.13+.21*Math.sin(t*2.45)+slideSit*(.09+.22*t),-.38-.34*t+.16*t*slideSit);
       else p[i].lerp(local(perches[site].tail[i-2],wrap),tailFirm);
+    }
+    if(wood)for(const dot of p){
+      dot.y=Math.max(dot.y,floorAt(dot.x,dot.z)+.075);
     }
     tailGrip.position.copy(p.at(-1));
     tail.update();

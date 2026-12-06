@@ -1,4 +1,5 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
+import {createMonkeySlide,slideSurface} from './rainforest-slide.js';
 
 export const rainPoints = {
   monkeyBranches: [{ x: 34.76, y: 1.42, z: .14 }, { x: 35.61, y: 1.64, z: -.53 }],
@@ -31,10 +32,10 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const pulse = progress => progress > 0 && progress < 1 ? Math.sin(Math.PI * progress) : 0;
 const valid = (index, list) => Number.isInteger(index) && index >= 0 && index < list.length;
 
-export function groundMonkeyFoot(gait, stride, side, fore = false) {
+export function groundMonkeyFoot(gait, stride, side, fore = false, sit = 0) {
   const phase = stride + (side < 0 ? 0 : Math.PI) + (fore ? Math.PI + .24 : 0);
-  return { x: side * (fore ? .159 : .122),
-    z: (fore ? .25 : -.054) + .143 * gait * Math.cos(phase),
+  return { x: side * (fore ? .159+.16*sit : .122+.038*sit),
+    z: (fore ? .25-.16*sit : -.054+.28*sit) + .143 * gait * Math.cos(phase),
     lift: .086 * gait * Math.max(0, Math.sin(phase)) };
 }
 
@@ -60,7 +61,9 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   const home = points.groundMonkey;
   const groundMonkey = { ...home, y: groundAt(home.x, home.z), yaw: .24, time: 0, gait: 0, stride: 0,
     reach: 0, reachX: 0, reachY: 0, reachZ: 0, hold: 0, bring: 0, chew: 0, crouch: 0, sleep: 0,
-    call: 0, look: 0, alert: 0, tailGrip: 0 };
+    call: 0, look: 0, alert: 0, tailGrip: 0, slideSit: 0, followSurface: false };
+  const slide=createMonkeySlide(groundAt,home);
+  let slideAfterFood=false;
   const sloth = { ...points.sloth, yaw: .05, time: 0, reach: 0, reachX: 0, reachY: 0, reachZ: 0,
     gripX: 0, gripY: 0, gripZ: 0, hold: 0, bring: 0, chew: 0, sleep: 0, look: 0,
     stretch: 0, sway: 0, boughShake: 0, watch: 0, crawl: -1, crawlSpan: 0, fruitLean: 0 };
@@ -177,6 +180,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   }
 
   function tapGroundMonkey() {
+    if(!night && slide.state.phase!=='idle'){slide.press();return;}
     if (night) {
       if (groundFoodAt === null) emit({ type: 'sleep', animal: 'groundMonkey' });
       return;
@@ -367,6 +371,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   }
 
   function startGroundPickup() {
+    if(slide.state.phase!=='idle')return;
     if (night || (groundMove && groundMove.action !== 'routine') || groundFoodAt !== null || time - bananaLandedAt < .29 || dropBanana.phase !== 'ground') return;
     const length = distance(dropBanana, groundMonkey);
     const progress = 1 - Math.min(.36 / Math.max(length, .001), 1);
@@ -378,16 +383,23 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     const actor = groundMonkey;
     const c = Math.cos(actor.yaw), s = Math.sin(actor.yaw);
     function floor(side, fore) {
-      const { x, z } = groundMonkeyFoot(actor.gait, actor.stride, side, fore);
+      const { x, z } = groundMonkeyFoot(actor.gait, actor.stride, side, fore, actor.slideSit);
       const wx = actor.x + groundMonkeyScale * (x * c + z * s);
       const wz = actor.z + groundMonkeyScale * (z * c - x * s);
-      return groundAt(wx, wz);
+      return slide.state.phase==='idle'?groundAt(wx,wz):slideSurface(wx,wz,groundAt);
     }
     actor.leftGroundY = floor(-1, false);
     actor.rightGroundY = floor(1, false);
     actor.leftHandGroundY = floor(-1, true);
     actor.rightHandGroundY = floor(1, true);
   }
+
+  function tapSlide(){
+    if(night){if(slide.state.phase==='idle')tapGroundMonkey();return;}
+    if(groundFoodAt!==null||groundMove?.action==='pickup'){slideAfterFood=true;return;}
+    groundMove=null;groundReturnAt=Infinity;slide.press();
+  }
+  function leaveSlide(){slideAfterFood=false;slide.leave();}
 
   function stepGroundMonkey(dt, active) {
     const actor = groundMonkey;
@@ -396,6 +408,20 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     actor.look = actor.call * .40;
     actor.crouch = .25 * actor.call;
     actor.alert = dropBanana.phase === 'ground' && !night ? pulse((time - bananaLandedAt) / .34) : 0;
+    if(slideAfterFood&&groundFoodAt===null&&groundMove?.action!=='pickup'){
+      slideAfterFood=false;tapSlide();
+    }
+    if(slide.state.phase!=='idle'){
+      const landed=slide.step(dt,actor);
+      actor.followSurface=slide.state.phase!=='idle';
+      if(landed&&active&&!night&&!slide.state.closing){
+        groundNotice={at:time,point:position(actor)};monkeyNext=routineTime+2;
+        groundCallAt=time;emit({type:'monkey-call',animal:'groundMonkey',...position(actor)});
+      }
+      actor.sleep=sleepStep(actor.sleep,false,dt);
+      if(slide.state.phase==='idle'){groundSide=0;groundNext=routineTime+idleDelay(2.75);}
+      sampleGroundMonkey();return;
+    }
     let heading = .24;
     if (!night && groundFoodAt === null && dropBanana.phase === 'ground') startGroundPickup();
     if (!night && !groundMove && groundFoodAt === null && dropBanana.phase !== 'ground') {
@@ -819,6 +845,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     const next = Boolean(value);
     if (night === next) return;
     night = next;
+    if(night)leaveSlide();
     slothNapUntil = null;
     if (!night) {
       if (slothIdleAt !== null) slothIdleAt = time;
@@ -868,6 +895,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   localPoint(sloth, leaf, 'reach');
   localPoint(toucan, berry, 'target');
   return {
+    slide:slide.state,tapSlide,leaveSlide,get slideRequested(){return slideAfterFood||(slide.state.phase!=='idle'&&!slide.state.closing);},
     monkey, groundMonkey, sloth, toucan, bananas, dropBanana, leaf, berry, get time() { return time; },
     get weatherArmFree(){return !night&&!slothBusy()&&!slothCrawl&&slothNapUntil===null;},
     holdUmbrella(){

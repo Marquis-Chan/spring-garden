@@ -2,6 +2,7 @@ import * as T from 'three';
 import {blink,closedShape,group,mesh,tube} from './savanna-actors.js';
 import {clamp,ease,idleClockRate,mix,sleepStep} from './state.js';
 import {makeSilverFry} from './coast-tidepool.js';
+import {createPawWalk,polarBearLegs} from './paw-walk.js';
 
 const floor=.48,home={x:42.13,z:19.35};
 export const icePoints={cave:{x:42.12,y:1.80,z:20.76}};
@@ -31,6 +32,7 @@ function fishRoute(fish){
 export function createIce(emit=()=>{}){
  const bear={x:home.x,y:floor,z:home.z,yaw:0,phase:'den',stride:0,gait:0,crouch:.27,
   sniff:0,shake:0,look:0,progress:0,time:0,reach:0,dip:0,offer:0,bite:0,mealScale:0,sleep:0};
+ const advancePaws=createPawWalk(bear,polarBearLegs,{scale:1.68,canTrot:false,minSwingTime:.12});
  const fish=swimSpots.map((_,index)=>{
   const swimmer={index,mode:'swim',size:1,clock:0,swallow:0};
   cruise(swimmer,0);
@@ -158,7 +160,6 @@ export function createIce(emit=()=>{}){
   bear.progress=progress;bear.x=home.x+sample.x;bear.z=home.z+sample.z;
   bear.yaw=Math.atan2(tangent.x,tangent.z)+(back?Math.PI:0);
   const travel=Math.abs(before-progress)*pathLength;
-  bear.stride+=travel*8.2;
   bear.gait=clamp(travel/(dt*1.17));
   bear.crouch=.27*(1-ease(progress/.42));
  }
@@ -197,7 +198,6 @@ export function createIce(emit=()=>{}){
    case 'turn-den': {
     const atDen=bear.phase==='turn-den',p=clamp(age/.99),turn=ease(p)*Math.PI;
     bear.yaw=atDen?Math.PI+turn:endpointYaw+turn;bear.gait=.63*pulse(p);
-    bear.stride+=dt*9*bear.gait;
     if(p===1){if(atDen){bear.yaw=0;enter('den');emit({type:'bear-settled'});}else enter('returning');}
     break;
    }
@@ -206,6 +206,7 @@ export function createIce(emit=()=>{}){
     if(bear.progress===0)enter('turn-den');
     break;
   }
+  advancePaws(dt);
   fishing(dt);
  }
  return {bear,fish,get time(){return time;},get splashAge(){return splashAge;},step,setNight,tapCave,tapBear,tapFish,canFish};
@@ -265,8 +266,7 @@ function polarBear(root){
  for(const side of [-1,1])oval(face,'鼻孔',coal,side*.062,.968,1.390,.023,.014,.009);
  oval(pelvis,'小尾巴',white,0,.785,-1.011,.129,.127,.116);
  const legs=[];
- for(const side of [-1,1])for(const front of [false,true]){
-  const x=side*(front?.234:.257),z=front?.40:-.64;
+ for(const {x,z,side,front} of polarBearLegs){
   const limb=group(T,bear,'蹠行的熊掌',[x,0,z]);
   const rings=[[.061,.078,.14],[.109,.112,.137],[.20,.104,.112],[.34,.102,.103],
    [.49,.135,.142],[.64,.151,.164],[.79,.164,.170],[.92,.121,.134]];
@@ -309,16 +309,15 @@ function polarBear(root){
   for(const {eye,lid} of eyes){
    eye.scale.y=Math.max(.035,blink(s.time+.55,4.7)*(1-s.sleep));eye.visible=s.sleep<.92;lid.visible=!eye.visible;
   }
-  for(const {side,front,skin,paw,pts,rings,segments} of legs){
-   const phase=s.stride+(side>0?Math.PI:0)+(front?.42:2.93);
+  for(const [i,{side,front,skin,paw,pts,rings,segments}] of legs.entries()){
+   const foot=s.feet[i],{x:rootX,z:rootZ}=polarBearLegs[i];
    const scoop=front&&side===-1;
    const reach=scoop?s.reach:0,offer=scoop?s.offer:0,dip=scoop?s.dip:0;
-   const dx=mix(-.22*reach,foodAtLips.x+.234,offer);
-   const delta=mix(Math.cos(phase)*.185*s.gait+.82*reach,foodAtLips.z-.50,offer);
-   const lift=mix(Math.max(0,Math.sin(phase))*.125*s.gait+.12*reach-.81*dip,foodAtLips.y-.143,offer);
+   const dx=mix(mix(foot.localX-rootX,-.22,reach),foodAtLips.x+.234,offer);
+   const delta=mix(mix(foot.localZ-rootZ,.82,reach),foodAtLips.z-.50,offer);
+   const lift=mix(mix(foot.up,.12,reach)-.81*dip,foodAtLips.y-.143,offer);
    paw.position.set(dx,lift,delta);
    // 只要熊探身，腿根就必须跟随肩胛或髋部；脚掌仍由冰面或捞鱼目标定位。
-   const rootX=side*(front?.234:.257),rootZ=front?.40:-.64;
    joint.set(rootX,.78,rootZ).applyQuaternion(pelvis.quaternion).add(pelvis.position);
    const pos=skin.attributes.position;
    for(let k=0;k<rings.length;k++){
