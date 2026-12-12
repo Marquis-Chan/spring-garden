@@ -2,31 +2,41 @@
 
 **中文** · [English](README.en.md)
 
-春日小花园 v0.6.3 把原来的动物互动小游戏重做成一座可以慢慢逛的 3D 动物王国。它为喜欢动物的幼儿和一起陪玩的家长而做：没有分数或闯关要求，孩子可以点动物、拖动地图，想去哪里就去哪里。
+**“宝宝，你猜，点一下泡泡，谁会跳起来？”**
 
-**[在线玩](https://marquis-chan.github.io/spring-garden/)** · **[下载离线版](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)** · [发布记录](https://github.com/Marquis-Chan/spring-garden/releases)
+这是一个给 **2 岁左右、喜欢动物的宝宝** 和家长一起玩的免费小游戏。点一下池塘里的彩色泡泡，小青蛙就会跳起来把它顶破。还想看？那就再来一次。
 
-## 这次可以玩什么
+**[▶ 现在就玩](https://marquis-chan.github.io/spring-garden/)**　·　[在全景地图上选动物](https://marquis-chan.github.io/spring-garden/map/)　·　[下载离线版](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)
 
-- 拖动连续的大地图，走近十三处场景：池塘、林缘、果园、草原、河岸、亚洲树林、雨林、海岸、冰岸、海底、桉树林、竹林和牧场。
+无广告，不用注册或安装。没有分数，也不用闯关。
 
-- 看池塘里的小蝌蚪找青蛙，到果园点小兔子，或在雨林看巨嘴鸟和树懒抢同一颗果实。
+[![动物王国全景图，点图开始玩。从左边的小池塘和牧场，一直逛到右边的冰岸和海底。](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
-- 点太阳或月亮切换昼夜。动物会休息，白天偶尔还有一群鸟从天空飞过。
+## 今天，先去找谁玩？
 
-离线版是一个 HTML 文件。下载后用支持 WebGL 2 的现代浏览器打开；若 3D 无法启动，可使用启用了硬件加速的 Chrome 或 Edge。首次点按后允许声音，无需安装或注册。
+可以让孩子指一指，**点下面的图片**就能直接去找它。
 
-企鹅湾可以点潮池请出螃蟹、点海藻让银鱼换群；北极熊会从冰洞探头走出来。
+[<img src="docs/map/pond.jpg" width="32%" alt="去池塘，和小青蛙一起顶泡泡">](https://marquis-chan.github.io/spring-garden/#visit-pond)
+[<img src="docs/map/bamboo.jpg" width="32%" alt="去竹林，陪熊猫宝宝玩跷跷板">](https://marquis-chan.github.io/spring-garden/#visit-bamboo)
+[<img src="docs/map/coast.jpg" width="32%" alt="去企鹅湾，在石头边找螃蟹">](https://marquis-chan.github.io/spring-garden/#visit-coast)
 
-v0.6.3 可以在池塘点彩色泡泡，让青蛙跳起来把它们顶破。这版也调整了多处动物的步态和睡姿，补充了互动音效，让雪花在地面场景里更容易看见。
+- **[小青蛙](https://marquis-chan.github.io/spring-garden/#visit-pond)**　“听听看，它怎么叫？”点点青蛙，和孩子一起学一声。
+- **[熊猫宝宝](https://marquis-chan.github.io/spring-garden/#visit-bamboo)**　“跷跷板这边低了，另一边呢？”点一下跷跷板，等熊猫宝宝坐上去。
+- **[小企鹅](https://marquis-chan.github.io/spring-garden/#visit-coast)**　“石头旁边藏着谁？”点点小水洼，找找螃蟹。
 
-## 经典版
+游戏里有 **13 个场景**。拖动地图慢慢逛，也能点底部的小图标换地方。试着下一场雨、飘一会儿雪。玩够了，点一下太阳，和小动物们说晚安。
 
-[在线玩经典版](https://marquis-chan.github.io/spring-garden/classic/) · [经典版 v0.2.1 离线下载](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1)。原来的 2D 小花园和源码继续保存在同一仓库。
+## 想带出门玩？
 
-## 构建与许可
+有网时[下载 `spring-garden.html`](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)，用浏览器打开这个文件就能离线玩，声音也在里面。出门前可以先断网试一次。
 
-新版的源码、录音、测试和构建工具在 [animal-kingdom/](animal-kingdom/)。使用 Node.js 24：
+3D 版需要支持 WebGL 2 的浏览器。如果打不开，试试启用硬件加速的 Chrome 或 Edge，或[在线玩经典 2D 版](https://marquis-chan.github.io/spring-garden/classic/)。
+
+[查看更新记录](https://github.com/Marquis-Chan/spring-garden/releases) · [下载经典版 v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1)
+
+## 想一起改进小花园？
+
+欢迎在 [Issues](https://github.com/Marquis-Chan/spring-garden/issues) 留下想见的动物、想玩的互动，也欢迎提交代码。新版源码、录音和测试在 [animal-kingdom/](animal-kingdom/)。使用 Node.js 24 构建离线版。
 
 ```sh
 cd animal-kingdom
@@ -35,6 +45,6 @@ npm test
 npm run build
 ```
 
-构建生成 `animal-kingdom/动物王国.html`。
+输出文件为 `animal-kingdom/动物王国.html`。仓库根目录保留经典版源码。[网站打包脚本](tools/build-site.mjs)会把两个版本和[中英文互动地图](tools/family-guide.mjs)打包，交给 GitHub Pages 发布。
 
-原创代码和美术使用 [MIT 许可](LICENSE)。录音保留各自的许可；旧版录音说明不适用于已替换的音轨，复用时请按当前素材清单核对。来源和改动见[新版素材署名](animal-kingdom/THIRD_PARTY_NOTICES.md)。
+原创代码和美术采用 [MIT 许可](LICENSE)。录音各有许可，复用前请按版本核对[动物王国素材署名](animal-kingdom/THIRD_PARTY_NOTICES.md)或[经典版素材署名](THIRD_PARTY_NOTICES.md)。

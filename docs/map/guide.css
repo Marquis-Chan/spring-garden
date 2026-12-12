@@ -1,0 +1,101 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --ink: #204839;
+  --forest: #236547;
+  --soft: #506655;
+  --paper: #fffbef;
+  font: 16px/1.6 "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+body { margin: 0 auto; width: min(1120px, 93%) }
+a { color: inherit; text-decoration: none }
+a:focus-visible, .scroll:focus-visible, summary:focus-visible { outline: 4px solid #9e411c; outline-offset: 4px }
+a:hover, summary:hover { color: #9e411c }
+img { display: block; width: 100%; height: auto }
+header, footer, nav, .brand, .instructions { display: flex; align-items: center; justify-content: space-between }
+header { padding: 22px 0 }
+.brand { gap: 9px; font-size: 22px; font-weight: 900; letter-spacing: .03em }
+nav { gap: clamp(18px,4vw,40px); font-weight: 700 }
+nav a { padding: 10px 0 }
+.intro { text-align: center; padding: 20px 0 12px }
+h1,h2,h3,p { margin: 0; text-wrap: balance }
+h1,h2 { line-height: 1.25; font-weight: 900 }
+h1 { font-size: clamp(30px,5vw,62px); letter-spacing: -.04em }
+h1 em { font-style: normal; position: relative; display: inline-block }
+h1 em::before {
+  content: ""; position: absolute; inset: 67% -4% 6%; z-index: -1;
+  background: #f8cc61; transform: rotate(-5deg); border-radius: 40% 14% 46% 10%;
+}
+.intro p { margin: 16px 0 20px; font-size: clamp(16px,2vw,20px); color: var(--soft) }
+.play {
+  display: inline-flex; align-items: center; gap: 12px; padding: 12px 33px 13px;
+  background: var(--forest); color: white; border-radius: 40px;
+  box-shadow: 0 4px #153d30; font-weight: 800; font-size: 19px;
+}
+.play svg { color: #ffdc83 }
+.play:hover { background: #194c35; color: #fff }
+.play:active { translate: 0 3px; box-shadow: 0 1px #153d30 }
+small { display: block; margin-top: 17px; font-size: 14px; color: var(--soft) }
+.atlas { margin: 12px auto 0 }
+.instructions { margin: 0 8px 10px; font-size: 15px; font-weight: bold }
+.swipe { display: none }
+.scroll {
+  overflow-x: auto; border-radius: 27px; box-shadow: 0 4px 0 #dedbc4;
+  scrollbar-color: #577a60 #e5e4cb; scrollbar-width: thin;
+}
+.world { position: relative; min-width: 850px; background: #b9cb91 }
+.pin {
+  position: absolute; transform: translate(-50%,-50%); white-space: nowrap;
+  font-size: clamp(14px,1.5vw,16px); font-weight: 800; line-height: 1;
+  padding: 10px clamp(10px,1.2vw,15px);
+  background: #fffcf0; border-radius: 16px; box-shadow: 0 3px 0 #54421640,0 4px 16px #23472b29;
+}
+.pin::before { content:""; position:absolute; inset:-5px 0 }
+.pin::after { content:""; position:absolute; background:inherit; width:12px; height:12px; bottom:-4px; left:calc(50% - 6px); transform:rotate(45deg); border-radius:2px }
+.pin:is(:hover,:focus-visible) { background: var(--ink); color: white; z-index:1 }
+h2 { font-size: clamp(24px,3vw,34px) }
+.ideas { margin: 76px auto 62px; text-align: center }
+.photos { display:grid; grid-template-columns: repeat(3,1fr); gap: 3%; margin: 34px auto 0 }
+.story { display: block }
+.story img { border: 7px solid white; border-radius: 22px; box-shadow: 0 4px 14px #5c49271c }
+.story:first-child img { rotate: -2deg }
+.story:last-child img { rotate: 2deg }
+.story:hover img { rotate: 0deg; box-shadow: 0 5px 18px #5c492744 }
+h3 { font-size: clamp(18px,2vw,21px); margin: 23px 0 6px }
+.story p, .note p { color: var(--soft); line-height: 1.85 }
+.note { max-width: 620px; margin: auto }
+.note p { margin: 14px 0; text-wrap: pretty }
+.note a { color: var(--forest); text-decoration: underline; text-underline-offset: 4px; font-weight: 700 }
+details { border-block: 1px dashed #9fab8a; margin-top: 32px }
+summary { padding: 16px 0; font-weight: 700; cursor: pointer }
+details p { margin-top: 0 }
+footer { margin: 50px auto 30px; font-size: 14px; color: var(--soft) }
+@media (max-width: 915px) {
+  .swipe { display: inline; font-weight: 400 }
+  .scroll { border-radius: 18px }
+}
+@media (max-width: 700px) {
+  body { width: 92% }
+  header { padding: 14px 0 }
+  .brand { font-size: 17px; gap: 4px }
+  .brand svg { width: 36px }
+  nav { font-size: 14px; gap: 14px }
+  .intro { padding: 22px 0 14px }
+  .intro p { margin-top: 12px }
+  .instructions { margin-inline: 2px; font-size: 13px }
+  .photos { display: block; margin-top: 28px }
+  .story { margin: 0 auto 36px; max-width: 420px }
+  .ideas { margin: 46px auto }
+  h3 { margin-top: 17px }
+  footer { font-size: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pin, .story img, .play { transition: color .18s, background .18s, rotate .22s, box-shadow .18s }
+}
+.pin:is([href$="-orchard"],[href$="-savanna"],[href$="-river"])::after { top: -4px; bottom: auto }
+@media (max-width: 380px) {
+  .instructions { font-size: 12px }
+  .pin[href$="-bamboo"] { margin-left: -12px }
+}

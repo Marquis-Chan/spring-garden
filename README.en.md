@@ -2,31 +2,41 @@
 
 [中文](README.md) · **English**
 
-Spring Garden v0.6.3 rebuilds the original animal game as a quiet 3D world for young children and their families. Tap an animal or drag the map and explore at your own pace. There are no scores or levels to beat.
+**“What do you think will happen if we tap that bubble?”**
 
-**[Play online](https://marquis-chan.github.io/spring-garden/)** · **[Download for offline play](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)** · [Release history](https://github.com/Marquis-Chan/spring-garden/releases)
+A little frog jumps up and pops it. And if your toddler says “Again!”, there’s another bubble waiting.
 
-## What to explore
+I made this free animal game for **children around age two** and their grown-ups. No ads, accounts or installation. No scores or levels to beat.
 
-- Drag a continuous map and visit thirteen habitats: the pond, grove, orchard, savanna, riverbank, Asian woodland, rainforest, coast, ice shore, ocean, eucalyptus grove, bamboo grove and ranch.
+**[▶ Play now](https://marquis-chan.github.io/spring-garden/)** · [Pick an animal on the map](https://marquis-chan.github.io/spring-garden/map/en/) · [Download for offline play](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)
 
-- Watch tadpoles find the frog, tap the orchard rabbits, or see a toucan and a sloth reach for the same berry.
+[![Tap to play. A panoramic view of Animal Kingdom from the pond and farm to the ice and ocean.](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
-- Tap the sun or moon to change the time of day. Animals rest, and small flocks occasionally cross the daytime sky.
+## Who shall we visit first?
 
-The offline edition is a single HTML file. Open it in a modern browser with WebGL 2 support. Try Chrome or Edge with hardware acceleration enabled if 3D does not start. Sound becomes available after the first interaction; no installation or account is needed.
+Let your child point to a picture. **Tap it to go straight there.**
 
-Meet crabs and silver fish in the penguin tidepool, or invite a polar bear out of its ice cave.
+[<img src="docs/map/pond.jpg" width="32%" alt="Pop bubbles with the frog at the pond">](https://marquis-chan.github.io/spring-garden/#visit-pond)
+[<img src="docs/map/bamboo.jpg" width="32%" alt="Join a panda cub on the seesaw">](https://marquis-chan.github.io/spring-garden/#visit-bamboo)
+[<img src="docs/map/coast.jpg" width="32%" alt="Find a crab by the penguins">](https://marquis-chan.github.io/spring-garden/#visit-coast)
 
-In v0.6.3, tap the colorful bubbles at the pond to make the frog jump and pop them. Animals walk and rest more naturally, more interactions have sound effects, and snowfall is easier to see in land habitats.
+- **[Frog pond](https://marquis-chan.github.io/spring-garden/#visit-pond)** — “What does a frog sound like?” Tap the frog and try copying its call together.
+- **[Panda grove](https://marquis-chan.github.io/spring-garden/#visit-bamboo)** — “One end goes down. What happens to the other?” Tap the seesaw and watch a panda cub climb aboard.
+- **[Penguin bay](https://marquis-chan.github.io/spring-garden/#visit-coast)** — “Who’s hiding by those rocks?” Tap the tide pool to find a crab.
 
-## Classic edition
+Drag the map or tap the pictures along the bottom to explore **13 habitats**. Make it rain or snow. When it’s time to go, tap the sun and say goodnight to the animals.
 
-[Play the classic edition](https://marquis-chan.github.io/spring-garden/classic/) · [Download classic v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1). The original 2D game and its source remain in this repository.
+## Taking it on a trip?
 
-## Build and licensing
+[Save `spring-garden.html`](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) while you’re online. Open that one file in a browser to play offline, sounds included. Try it in airplane mode before you leave.
 
-The new source, audio, tests and build tools are in [animal-kingdom/](animal-kingdom/). With Node.js 24:
+The 3D game needs WebGL 2. If it won’t start, try Chrome or Edge with hardware acceleration enabled, or [play the classic 2D game online](https://marquis-chan.github.io/spring-garden/classic/).
+
+[Release notes](https://github.com/Marquis-Chan/spring-garden/releases) · [Download classic v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1)
+
+## Make the garden your own
+
+[Suggest an animal or an interaction](https://github.com/Marquis-Chan/spring-garden/issues) or send a pull request. The 3D game, recordings and tests live in [animal-kingdom/](animal-kingdom/). To build the offline game, use Node.js 24.
 
 ```sh
 cd animal-kingdom
@@ -35,6 +45,6 @@ npm test
 npm run build
 ```
 
-The build produces `animal-kingdom/动物王国.html`.
+The output is `animal-kingdom/动物王国.html`. The classic source lives at the repository root. The [site builder](tools/build-site.mjs) packages both games and the [bilingual interactive map](tools/family-guide.mjs) for GitHub Pages.
 
-Original code and art are [MIT licensed](LICENSE). Recordings retain their individual licenses; source credits are maintained separately. Consult the current asset list; historical releases retain their original terms. See the [Animal Kingdom audio credits](animal-kingdom/THIRD_PARTY_NOTICES.md).
+Original code and art are [MIT licensed](LICENSE). Recordings have separate licenses. Check the credits for the edition you’re using before reusing audio from [Animal Kingdom](animal-kingdom/THIRD_PARTY_NOTICES.md) or the [classic game](THIRD_PARTY_NOTICES.md).
