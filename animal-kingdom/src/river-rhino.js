@@ -1,4 +1,5 @@
 import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
+import {forwardStep} from './state.js';
 import { blink, clay, closedShape, eye, group, mesh, tube } from './savanna-actors.js';
 
 const smooth = (a, b, value) => {
@@ -211,7 +212,7 @@ export function makeRhino(T,groundAt) {
     const cos=Math.cos(yaw),sin=Math.sin(yaw);
     for(const {foot,side,front} of feet) {
       const phase=stride+((front?side:-side)>0?Math.PI:0);
-      const step=Math.cos(phase)*gait*.157, swing=Math.max(0,Math.sin(phase))*gait;
+      const step=forwardStep(phase)*gait*.157, swing=Math.max(0,Math.sin(phase))*gait;
       const z=(front?foreZ:hindZ)+step,x=side*stance;
       const floor=groundAt&&worldX!==undefined?groundAt(worldX+x*cos+z*sin,worldZ-x*sin+z*cos)-worldY:0;
       foot.position.set(x,floor-body.position.y+swing*.108,z);

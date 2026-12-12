@@ -1,4 +1,5 @@
 export const sites=[{x:-1.67,z:-.48,y:.29},{x:.69,z:.23,y:.23}];
+export const bubbleSource={x:-.66,y:.50,z:2.66};
 // 两处额外的落脚点只属于避雪路线，原有的石头与荷叶仍各自可点。
 export const frogBank=[sites[0],{x:-2.29,z:-1.58,y:.25},{x:-2.59,z:-2.67,y:.45}];
 export const bounds={x:4.53,z:3.13,cx:0,cz:.34};
@@ -6,6 +7,13 @@ export const callPulses=[[.044,.356],[.827,1.134],[1.636,1.935]];
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 export const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
 export const mix=(a,b,q)=>a+(b-a)*q;
+// 本地 +Z 是前方。sin 为正时抬脚前送，落地半周匀速向后抵消身体位移。
+// 有些互动会沿原路退半步，负相位也要沿同一条脚印倒放。
+export function forwardStep(phase){
+ const turns=phase/Math.PI;
+ const t=turns-2*Math.floor(turns/2);
+ return t<1?-Math.cos(t*Math.PI):3-2*t;
+}
 // 0 为完全清醒，1 为睡稳。中途再点日月，从当前姿势平顺反向。
 export function sleepStep(value, resting, dt){
  return clamp(value+(resting?dt/2.4:-dt/1.8));
@@ -51,8 +59,10 @@ export function createPond(emit=()=>{}) {
  greetingAt=-100,eligible=false,awaitDeparture=false,releaseAt=0,greetings=0,speed=0,dragging=false,loopPhase=.2,lastRipple=-1;
  let pondTime=0,nextRoutine=7;
  let tadpoleVisit=null,weather='clear',shore=0,weatherPause=0,weatherLook=null,foreground=true;
+ const bubble={...bubbleSource,active:false,phase:'float',count:0,visible:true,burst:null,celebrate:0,refill:1};
+ let bubbleAt=-Infinity,again=false,lastPop=-Infinity,prizeAt=-Infinity;
  frog.away=false;
- const model={frog,fish,get time(){return t},get busy(){return !!hop},get target(){return target},get greetingCount(){return greetings},
+ const model={frog,fish,bubble,get time(){return t},get busy(){return !!hop},get target(){return target},get greetingCount(){return greetings},
   get frogTouchable(){return !frog.away},get sheltered(){return shore===2&&!hop}};
  // 声音与世界位移分开；音频播放不会阻塞下一步点按。
  function speak(audible=true){
@@ -71,6 +81,7 @@ export function createPond(emit=()=>{}) {
  }
  function playSite(n) {
   if(!sites[n])return;
+  if(bubble.active)leaveBubbles();
   if(frog.away||weather==='snow'){
    const p=sites[n];
    emit({type:'bank-touch',site:n,x:p.x+(n===0?.89:.72),z:p.z+.46});return;
@@ -92,28 +103,71 @@ export function createPond(emit=()=>{}) {
  }
  function tapFrog(){
   if(frog.away)return;
+  if(bubble.active){tapBubble();return;}
   nextRoutine=pondTime+7;
   if(hop?.quiet&&!hop.interactive&&t-hop.at<.18){hop=null;queued=null;}
   nudge();speak();
+ }
+ // 保留荷叶原来的起落点。孩子提前连点只预约下一跳，不会在半空改变方向。
+ function tapBubble(){
+  if(weather==='snow'||frog.away||!foreground)return;
+  bubble.active=true;nextRoutine=pondTime+7;
+  if(hop||bubble.phase==='rise'||bubble.phase==='burst'){again=true;return;}
+  again=false;bubbleAt=t;bubble.phase='rise';
+  emit({type:'ripple',x:bubbleSource.x,z:bubbleSource.z,strength:.82});
+ }
+ function leaveBubbles(){
+  bubble.active=again=false;bubble.phase='float';bubble.count=0;
+  bubble.burst=null;bubble.celebrate=0;bubble.refill=1;prizeAt=lastPop=-Infinity;
+  if(hop)hop.bubble=false;
+  Object.assign(bubble,bubbleSource);
+ }
+ function stepBubble(){
+  bubble.visible=weather!=='snow'&&!frog.away&&foreground;
+  if(!bubble.visible)return;
+  if(bubble.burst&&t-lastPop>.60)bubble.burst=null;
+  bubble.celebrate=clamp((t-prizeAt)/1.48);
+  if(bubble.celebrate===1)bubble.celebrate=0;
+  if(bubble.phase==='float'){
+   bubble.y=bubbleSource.y+.043*Math.sin(t*2.1);
+   bubble.refill=ease((t-lastPop-.55)/.35);
+   if(again&&!hop)tapBubble();
+   else if(bubble.active&&!hop&&t-bubbleAt>11)bubble.active=false;
+  }
+  if(bubble.phase==='rise'){
+   const age=t-bubbleAt,u=ease(age/.59),side=frog.site===0?1:-1;
+   bubble.refill=Math.max(bubble.refill,ease(age/.2));
+   bubble.x=mix(bubbleSource.x,-.49+.22*side,u);
+   bubble.z=mix(bubbleSource.z,-.125+.066*side,u);
+   bubble.y=mix(bubbleSource.y,2.70,u)+.15*Math.sin(u*Math.PI);
+   if(!hop&&age>=.34){
+    startHop(1-frog.site);hop.bubble=true;
+   }
+  }
+  if(bubble.phase==='burst'&&!hop&&t-lastPop>.58){
+   bubble.phase='float';bubbleAt=t;bubble.refill=0;Object.assign(bubble,bubbleSource);
+  }
  }
  function noticeTadpoles({site,x,z}){
   if(frog.away)return;
   tadpoleVisit={site,x,z,at:t};
  }
  function guide(p,held=false) {
+  if(bubble.active)leaveBubbles();
   target=aroundRock(waterPoint(p,.81),fish);dragging=held;
   releaseAt=t+(held?4.8:4.7);
   if(t-lastRipple>.13){lastRipple=t;emit({type:'ripple',...waterPoint(p,.97),strength:held ? .78 : .98});}
  }
  function finishDrag(){dragging=false;releaseAt=t+4.7;}
  function fishTap(){
+  if(bubble.active)leaveBubbles();
   touchFishAt=t;
   const s=Math.sign(fish.x)||1;
   target=aroundRock(waterPoint({x:fish.x-.88*s,z:fish.z+.68},.73),fish);
   releaseAt=t+2.6;emit({type:'ripple',x:fish.x,z:fish.z,strength:.74});
  }
  function testGreeting(){
-  if(hop||frog.away)return;
+  if(hop||frog.away||bubble.active)return;
   const distance=dist(frog,fish);
   const canExhaust=distance>1.42;
   if(awaitDeparture&&canExhaust&&t-greetingAt>1.5){awaitDeparture=false;eligible=true;}
@@ -124,6 +178,7 @@ export function createPond(emit=()=>{}) {
  }
  function setWeather(value){
   if(value===weather)return;
+  if(value==='snow')leaveBubbles();
   weather=value;weatherPause=t+(value==='snow'?1.05:1.6);
   weatherLook=null;
  }
@@ -149,11 +204,12 @@ export function createPond(emit=()=>{}) {
  }
  function step(dt,active=false) {
   dt=clamp(dt,0,.05);t+=dt;
+  stepBubble();
   if(active){
    if(foreground)planShelter();
    pondTime+=dt*idleClockRate;
    // 拖水引鱼、问候和叫声都先完成；日常跳不会抢走孩子正在观察的动作。
-   if(weather!=='snow'&&!frog.away&&pondTime>=nextRoutine&&!hop&&!target&&!dragging&&t-callAt>=2.18&&t>=bobUntil){
+   if(!bubble.active&&weather!=='snow'&&!frog.away&&pondTime>=nextRoutine&&!hop&&!target&&!dragging&&t-callAt>=2.18&&t>=bobUntil){
     nextRoutine=pondTime+idleDelay(9.2);
     startHop(1-frog.site,true);
    }
@@ -176,10 +232,19 @@ export function createPond(emit=()=>{}) {
    }
    const face=Math.atan2(hop.to.x-hop.from.x,hop.to.z-hop.from.z);
    frog.yaw+=deltaAngle(frog.yaw,face)*Math.min(1,dt*14)*(h<landing+.06?1:.1);
+   // 鼻尖先于跳跃最高点碰到泡膜，按飞行进度触发，跨帧也只破一次。
+   if(hop.bubble&&bubble.phase==='rise'&&u>=.417){
+    lastPop=t;bubble.phase='burst';bubble.count++;
+    bubble.burst={x:bubble.x,y:bubble.y,z:bubble.z,at:t};
+    emit({type:'bubble-pop',count:bubble.count,...bubble.burst});
+   }
    if(h>=landing&&!hop.landed){
     hop.landed=true;frog.site=hop.n;
     if(hop.shore!==undefined)shore=hop.shore;
     emit({type:hop.shore!==undefined||hop.shoreApproach?'bank-land':hop.interactive?'land':'routine-land',site:hop.n,x:frog.x,z:frog.z});
+    if(hop.bubble&&bubble.count%3===0){
+     prizeAt=t;speak();emit({type:'bubble-celebrate',count:bubble.count});
+    }
    }
    if(h>=landing+.23){
     // 观察里的一跳没有解锁问候，已有的引鱼进度也不会被清掉。
@@ -196,7 +261,8 @@ export function createPond(emit=()=>{}) {
    if(shore===2)frog.crouch=.58;
    const young=tadpoleVisit?.site===frog.site&&t-tadpoleVisit.at<1.75?tadpoleVisit:null;
    const nearby=dist(frog,fish)<2;
-   const watched=frog.away?null:weatherLook&&t-weatherLook.at<1.1?weatherLook:young||(nearby?fish:null);
+   const recentDrop=weatherLook&&t-weatherLook.at<1.1?weatherLook:null;
+   const watched=frog.away?null:bubble.phase==='rise'?bubble:recentDrop||young||(nearby?fish:null);
    const desired=frog.away?.62:watched?Math.atan2(watched.x-frog.x,watched.z-frog.z):.37;
    frog.yaw+=deltaAngle(frog.yaw,desired)*dt*4.2;
    frog.look=watched?clamp((watched.x-frog.x)*.7,-1,1):.16;
@@ -228,6 +294,6 @@ export function createPond(emit=()=>{}) {
   fish.tail=Math.sin(t*(speed>.65?10:5))*Math.min(.9,.24+speed*.31);
   testGreeting();
  }
- return Object.assign(model,{step,playSite,guide,finishDrag,fishTap,tapFrog,noticeTadpoles,setWeather,watchWater,dartFrom,
-  foreground(value){foreground=value},delayShelter(seconds){weatherPause=Math.max(weatherPause,t+seconds)}});
+ return Object.assign(model,{step,playSite,guide,finishDrag,fishTap,tapFrog,tapBubble,leaveBubbles,noticeTadpoles,setWeather,watchWater,dartFrom,
+  foreground(value){if(!value&&bubble.active)leaveBubbles();foreground=value;},delayShelter(seconds){weatherPause=Math.max(weatherPause,t+seconds)}});
 }

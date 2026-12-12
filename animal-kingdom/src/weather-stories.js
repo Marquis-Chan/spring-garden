@@ -12,12 +12,12 @@ import {bambooOrigin,hillHeight} from './bamboo-state.js';
 import {worldSurfaceHeight} from './world-landscape.js';
 import {ranchGrainGutter} from './ranch.js';
 import {makeStoryProps} from './weather-story-props.js';
+import {snowStyle} from './weather-climate.js';
 
 const p=(x,y,z)=>({x,y,z});
 const offset=(a,x,y,z)=>p(a.x+x,a.y+y,a.z+z);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const pulse=t=>t>0&&t<1?Math.sin(t*Math.PI):0;
-const warm=new Set(['savanna','river','rainforest','coast','eucalyptus']);
 const atNode=new Vector3();
 function pointAt(node,fallback){
  if(node?.getWorldPosition){
@@ -148,7 +148,6 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
    lookout:null,waitForPerch:false,visualOnly:false,beforeTurn:fishTurn};
   lastKind=intent.kind;
   if(hive||butterfly){job.end=offset(src,.07,0,.18);job.visualOnly=true;}
-  if(weather==='snow'&&warm.has(mode))job.visualOnly=true;
   if(mode==='ocean')job.visualOnly=true;
   if(!pure&&mode==='orchard'&&weather==='rain'){
    const tip=offset(source,.03,-.115,.36);
@@ -182,7 +181,7 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
  }
  function tap(intent){return Boolean(intent&&start(intent));}
  function demo(selected=false){
-  if(!current||weather==='snow'&&(warm.has(mode)||mode==='ocean'))return false;
+  if(!current||weather==='snow'&&snowStyle(mode)!=='ground')return false;
   if(!start(focus(),true))return false;
   job.selected=selected;
   return true;

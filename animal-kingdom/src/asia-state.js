@@ -49,7 +49,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
   const points = asiaPoints;
   const bear = {
     ...points.bear, yaw: .30, time: 0, stand: 0, reach: 0, reachX: 0, reachY: 1.27, reachZ: .64,
-    chew: 0, hold: 0, bring: 0, gait: 0, stride: 0, food: null
+    chew: 0, eatProgress: 0, hold: 0, bring: 0, gait: 0, stride: 0, food: null
   };
   const leaf = { ...points.leaf, id: 0, phase: 'branch' };
   const fruits = points.fruitBranches.map((point, id) => ({ ...point, id, phase: 'branch', rotation: 0 }));
@@ -233,7 +233,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       emit({type:'shared-fruit-mouth'});
       emit({type:'bear-call',food:'shared-fruit'});
     }
-    if(sharedFruit.phase==='mouth')bear.chew=pulse((age-1.86)/.42);
+    if(sharedFruit.phase==='mouth')chewBite((age-1.86)/.42);
     if(age>=2.30){
       sharedFruit.phase='spent';
       bear.food=null;
@@ -298,6 +298,12 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     emit({ type, id: item.id, ...position(item) });
   }
 
+  // 下颌可以反复开合，吃掉的部分不能随下颌重新长出来。
+  function chewBite(progress) {
+    bear.chew = pulse(progress);
+    bear.eatProgress = ease(progress);
+  }
+
   function chewFood(action, age, start, end) {
     const item = action.prop;
     if (age >= start && item.phase === 'held') {
@@ -307,7 +313,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       emit({ type: 'bear-call', food: action.kind, id: item.id });
     }
     if (item.phase !== 'mouth') return;
-    bear.chew = pulse((age - start) / (end - start));
+    chewBite((age - start) / (end - start));
     if (age < end) return;
     item.phase = 'spent';
     bear.food = null;
@@ -521,20 +527,21 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     }
     const age = time-feed.at;
     const seedsYaw = bearing(points.peacockFeedStop,points.peacockSeedStone);
-    if (feed.phase === 'approach') {
-      const progress = clamp(age/feedWalkTime);
-      walkPeacock(feed.from,points.peacockFeedStop,progress);
-      if (progress === 1) {
-        feed.phase = 'peck';
+    if (feed.phase === 'approach' || feed.phase === 'return') {
+      const back = feed.phase === 'return';
+      const stop = back ? points.peacock : points.peacockFeedStop;
+      const heading = bearing(feed.from,stop);
+      // 从侧边巡游处也可能来吃，先转到实际路线再迈步，站稳才回头。
+      if (Math.abs(turn(peacock.yaw,heading)) > .72 && distance(feed.from,stop)>.01) {
         feed.at = time;
+        return heading;
       }
-      return seedsYaw;
-    }
-    if (feed.phase === 'return') {
       const progress = clamp(age/feedWalkTime);
-      walkPeacock(feed.from,points.peacock,progress);
-      if (progress === 1) peacockFeed = null;
-      return progress > .72 ? .35 : Math.PI;
+      walkPeacock(feed.from,stop,progress);
+      if (progress < 1) return heading;
+      if (back) peacockFeed = null;
+      else {feed.phase = 'peck';feed.at = time;}
+      return back ? .35 : seedsYaw;
     }
 
     // 头先降，喙到该粒的表面时才发出接触并收走同一粒。
@@ -621,7 +628,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       const { from, to, at } = peacockWalk;
       const progress = clamp((time - at) / 1.05);
       walkPeacock(from, to, progress);
-      yaw = progress > .84 ? .35 : bearing(from, to);
+      yaw = progress === 1 ? .35 : bearing(from, to);
       if (progress === 1) {
         peacockWalk = null;
         nextPeacock = routineTime + idleDelay(4.7);

@@ -11,7 +11,7 @@ const follow=(value,target,dt,speed=8)=>mix(value,target,1-Math.exp(-speed*dt));
 export function createGumGround(emit){
  const wallaby={...wallabyHome,action:'rest',site:0,yaw:-.94,up:0,tuck:0,nibble:0,peek:0,look:0,ears:0};
  const grass={height:1,bend:0};
- const hedgehog={action:'stir',dist:-1.08,turn:0,feet:0,bite:0,preyHidden:false,visible:false,night:false};
+ const hedgehog={action:'stir',dist:-1.08,turn:0,feet:0,gait:0,bite:0,preyHidden:false,visible:false,night:false};
  let time=0,age=0,night=false,listen=9,pouch=10,regrow=10,linger=0,depart=0,to=0,phaseAge=0;
  let sleepAtDen=false,queuedFeed=false,queuedPouch=false,previousDist=hedgehog.dist;
  function act(action){wallaby.action=action;age=0;}
@@ -115,7 +115,11 @@ export function createGumGround(emit){
     if(night&&sleepAtDen){sleepAtDen=false;emit({type:'hedgehog-den-sleep'});}}
   }
   b.visible=b.dist>-.97;
-  b.feet+=Math.abs(b.dist-previousDist)*17+(b.action==='home-turn'?dt*7:0);
+  // 洞内遇到天黑时原路退回，完全出洞后则转过身，向前走回家。
+  const step=(b.dist-previousDist)*(b.turn>.5?-1:1);
+  const turning=b.action==='home-turn';
+  b.feet+=step*Math.PI/.096+(turning?dt*10:0);
+  b.gait=turning?.42:clamp(Math.abs(step)/Math.max(.001,dt*.53));
  }
  return {wallaby,hedgehog,grass,tap,step,canTap,birdSong,get time(){return time;}};
 }

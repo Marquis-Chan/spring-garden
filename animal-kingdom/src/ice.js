@@ -148,6 +148,7 @@ export function createIce(emit=()=>{}){
   if(!caught&&age>.49&&f.mode==='ready'){f.mode='escape';emit({type:'fish-escaped',index:f.index});}
   if(!trip.contact&&age>=.89){
    trip.contact=true;splashAge=0;
+   emit({type:'fishing-splash',index:f.index});
    if(caught){f.mode='held';emit({type:'fish-scooped',index:f.index});}
   }
   if(f.mode==='held')f.swallow=ramp(2.08,2.52);
@@ -294,11 +295,13 @@ function polarBear(root){
   const bob=.025*Math.sin(s.stride*2)*s.gait,shake=Math.sin(s.time*16)*s.shake;
   const lean=s.reach*(1-s.offer);
   // 下水前先把重心送到冰沿，左肩随身侧下沉。掌心仍落在鱼游到的那一点。
-  pelvis.position.set(-.043*lean,bob-.36*s.crouch-.087*lean-.012*s.dip+.009*Math.sin(s.time*1.73),.265*lean);
+  // 洞中腹部接近冰面后只保留轻微呼吸，前掌不随躯干沉入冰里。
+  const rest=ease(s.sleep);
+  pelvis.position.set(-.043*lean,bob-.36*s.crouch+.033*rest-.087*lean-.012*s.dip+(.009-.006*rest)*Math.sin(s.time*1.73),.265*lean);
   pelvis.rotation.set(.485*lean,0,.066*shake+.135*lean);
   neck.rotation.set(-.24*s.sniff+.068*s.crouch+.36*s.reach+.18*s.offer,
    s.look+.19*shake-.16*s.offer,.085*shake-.09*s.reach);
-  neck.rotation.x+=.26*s.offer;
+  neck.rotation.x+=.26*s.offer+.37*rest;
   grip.position.x=-.21*s.mealScale*s.offer;
   jaw.rotation.x=Math.max(.58*s.bite,.33*(s.voice??0)*(1-s.sleep));
   if(s.offer>0){

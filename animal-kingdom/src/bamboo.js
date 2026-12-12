@@ -97,13 +97,33 @@ function hill(parent){
  const surface=mesh(T,parent,'向前缓缓落下的草坡',g,matte('#ffffff',{vertexColors:true,transparent:true,depthWrite:false}));surface.castShadow=false;
 }
 const Z=V(0,0,1),aim=V(),tip=V(),contact=V(),from=V(),to=V(),pA=V(),pB=V();
+const youngCulm=matte('#81b747'),nodeRim=matte('#d2dc80'),nodeBase=matte('#518e42');
+const nodeShape=new T.CylinderGeometry(.96,1.06,1,14);
 function bambooShoot(root){
  const base=V(.73,.15,-.13),control=V(),grip=V(),shoulder=V(),end=V(),bud=V(),lip=V(),approach=V();
  const joints=group(T,root,'会弯的嫩竹'),bloom=group(T,joints,'可握住的竹梢');
- const segments=[];
- for(let i=0;i<22;i++){
-  const r=.040*(1-i*.032);
-  const stem=mesh(T,joints,'弯曲的嫩竹枝身',cylinder,i%4===0?ring:culm[2]);segments.push({stem,r});
+ const segments=[],sprigs=[];
+ for(let i=0;i<25;i++){
+  const r=.058-.030*i/24;
+  const stem=mesh(T,joints,'青翠的竹秆',cylinder,youngCulm);
+  let node=null;
+  if(i%4===3){
+   node=group(T,joints,'微凸的竹节');
+   mesh(T,node,'节下深绿的箨环',nodeShape,nodeBase,[0,-.012,0],[r*1.22,.022,r*1.22]);
+   mesh(T,node,'浅黄的竹节边',nodeShape,nodeRim,[0,.008,0],[r*1.23,.023,r*1.23]);
+  }
+  segments.push({stem,r,node});
+ }
+ // 侧枝长在节上，叶片沿枝错开。弯下喂食时叶梢朝外垂，留出幼崽的脸和前掌。
+ for(const [index,side] of [[7,1],[15,1],[19,-1]]){
+  const sprig=group(T,joints,'竹节上的侧枝');
+  rod(sprig,V(),V(.24,.12,.045),.014,nodeBase);
+  for(let j=0;j<3;j++){
+   const m=mesh(T,sprig,'细长的侧叶',blade,foliage[j+1],[.12+j*.055,.06+j*.028,.023+j*.010],
+    [.65,.65,.36-j*.046]);
+   m.rotation.order='YXZ';m.rotation.set(.14-j*.38,.77+j*.54,-.32+j*.23);
+  }
+  sprigs.push({index,side,sprig});
  }
  const shootTip=mesh(T,bloom,'叶尖',tenderBlade,softLeaf);
  const bracts=[];
@@ -136,7 +156,14 @@ function bambooShoot(root){
   for(const [i,{stem,r}] of segments.entries()){
    position(i/segments.length,pA);position((i+1)/segments.length,pB);
    aim.subVectors(pB,pA);stem.position.copy(pA).lerp(pB,.5);
-   stem.scale.set(r,aim.length()+.006,r);stem.quaternion.setFromUnitVectors(Y,aim.normalize());
+   stem.scale.set(r,aim.length()+.012,r);stem.quaternion.setFromUnitVectors(Y,aim.normalize());
+   const {node}=segments[i];
+   if(node){node.position.copy(pA);node.quaternion.copy(stem.quaternion);}
+  }
+  for(const {index,side,sprig} of sprigs){
+   sprig.position.copy(segments[index].node.position);
+   sprig.rotation.set(0,side===1?-.28:-2.68,-lower*.95,'YXZ');
+   sprig.scale.setScalar((index===7?.74:1)*(1-lower*.35));
   }
   bloom.position.copy(end);
   tip.copy(end).add(from.set(-.24,.15,.23)).lerp(lip,offer);
@@ -145,11 +172,11 @@ function bambooShoot(root){
   for(const [i,m] of bracts.entries()){
    const s=i%2?1:-1,short=1-.54*play.bite-.23*b;
    // 下垂的侧叶留在下巴下面，使熊猫衔住叶尖时仍看得见眼睛。
-   m.rotation.order='YXZ';m.rotation.set(-.17+1.29*lower,s*(.78+.20*i)*(1-.62*lower)+.08*Math.sin(t*1.4+i),s*.25);
-   m.scale.set((1.13-.07*i)*short,.65,(.52-.067*i)*short);m.position.set(s*.024,0,-.026*i);
+   m.rotation.order='YXZ';m.rotation.set(-.38+.12*i+(1.50-.12*i)*lower,s*(.78+.20*i)*(1-.62*lower)+.08*Math.sin(t*1.4+i),s*.25);
+   m.scale.set((.99-.07*i)*short,.65,(.62-.067*i)*short);m.position.set(s*.024,0,-.018*i);
   }
  }
- return {root:joints,bloom,tip:shootTip,tick};
+ return {root:joints,bloom,tip:shootTip,nodes:segments.map(s=>s.node).filter(Boolean),tick};
 }
 
 export function makeBambooDiorama(scene){

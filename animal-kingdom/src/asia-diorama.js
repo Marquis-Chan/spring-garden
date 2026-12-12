@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {branch,crownGeometry,pathStrip} from './grove-diorama.js';
+import {bearBiteOffset} from './asia-bear-owl.js';
 
 const clay=(color,params={})=>new T.MeshStandardMaterial({color,roughness:.86,...params});
 const soft=new T.SphereGeometry(1,18,13),stone=new T.IcosahedronGeometry(1,3);
@@ -87,9 +88,12 @@ export function makeAsiaDiorama(scene,points,groundAt){
  branch(root,[leafTip,[leafTarget.x+.15,leafTarget.y+.23,leafTarget.z+.10],
   [leafTarget.x+.01,leafTarget.y+.055,leafTarget.z+.012]],.018,.006);
  const foodLeaf=new T.Group();root.add(foodLeaf);
+ const vein=clay('#c6d581');
  for(const [j,bearing] of [-.74,.16,1.12].entries()){
-  const blade=part(foodLeaf,soft,ferns[j],j*.054-.048,.004+.015*j,.039*j,[.075,.018,.107]);
-  blade.rotation.set(.39,bearing,-.25);
+  const blade=new T.Group();foodLeaf.add(blade);
+  blade.rotation.set(.44,bearing,-.12);
+  part(blade,soft,ferns[j],0,0,.082,[.068,.017,.111]);
+  part(blade,soft,vein,0,.014,.074,[.005,.004,.094]);
  }
  const fruits=points.fruitBranches.map(()=>fruit(root));
  const sharedFruit=fruit(root,sharedSkin);
@@ -121,18 +125,23 @@ export function makeAsiaDiorama(scene,points,groundAt){
    for(const [food,mesh] of [[state.leaf,foodLeaf],...state.fruits.map((p,i)=>[p,fruits[i]]),[state.sharedFruit,sharedFruit]]){
     mesh.visible=food.phase!=='spent';
     if(!mesh.visible)continue;
+    const scale=food.phase==='mouth'?1-.90*state.bear.eatProgress:1;
     if(food.phase==='held'||food.phase==='mouth'){
      const joint=food.phase==='held'?bear.paw:bear.mouth;
      joint.getWorldPosition(landing);mesh.position.copy(landing);
      if(food.phase==='mouth'){
-      const yaw=state.bear.yaw;
-      mesh.position.x+=Math.sin(yaw)*.072;
-      mesh.position.z+=Math.cos(yaw)*.072;
+      // 第一帧延续掌心到嘴边的交接点，咬下后把余下的果肉贴回嘴角。
+      const yaw=state.bear.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
+      const side=bearBiteOffset.x*scale,depth=bearBiteOffset.z*scale;
+      mesh.position.x+=c*side+s*depth;
+      mesh.position.y+=bearBiteOffset.y*scale;
+      mesh.position.z+=c*depth-s*side;
      }
     }else mesh.position.set(food.x,food.y,food.z);
-    const scale=food.phase==='mouth'?Math.max(.12,1-.78*state.bear.chew):1;
     mesh.scale.setScalar(scale);
     mesh.rotation.y=food.phase==='drop'?state.time*7:state.bear.reach*.14;
+    if(food===state.leaf)mesh.rotation.y=Math.atan2(Math.sin(state.bear.yaw),Math.cos(state.bear.yaw))*
+     (food.phase==='mouth'?1:state.bear.bring);
     mesh.rotation.z=food.phase==='drop'?state.time*8:food.phase==='held'?state.bear.bring*.35:0;
    }
   }

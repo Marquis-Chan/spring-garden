@@ -12,13 +12,14 @@ import {createIce,makeIceDiorama} from '../src/ice.js';
 import {viewFor} from '../src/map-view.js';
 
 const atlas=weatherAtlas();
-test('高度图能分清荷叶、开放水面、谷仓屋顶和无雪的暖地',()=>{
+test('高度图能分清荷叶、开放水面、谷仓屋顶，暖地也接雪',()=>{
  assert.ok(atlas.sample(3.75,-15.95).y>2.7);
  assert.ok(atlas.sample(-1.67,-.48).y>.23);
  for(const [x,z] of [[-1.2,.95],[36.72,13.47],[27.2,7.85],[16.20,6.24],[44,26.9],[54.6,16.1]]){
   assert.ok(atlas.sample(x,z).water,`水面 ${x} ${z}`);
  }
- for(const [x,z] of [[37,.2],[29,-1],[36.72,13.47],[16.2,6.24]])assert.equal(atlas.sample(x,z).zone,0);
+ for(const [x,z] of [[37,.2],[16.2,6.24]])assert.equal(atlas.sample(x,z).zone,1);
+ for(const [x,z] of [[29,-1],[36.72,13.47]])assert.equal(atlas.sample(x,z).zone,1);
  assert.equal(atlas.sample(19,-12).zone,1);assert.equal(atlas.sample(6.5,-12).zone,1);
 });
 function setup(){
@@ -31,14 +32,24 @@ function setup(){
  }
  return {run,weather};
 }
-test('海底没有雨雪粒子，暖站小雪留在窗里，减弱动态模式保留静态表面',()=>{
+test('全部十二个地面场景切入后持续飘雪，海底和减弱动态模式不发粒子',()=>{
  const {run,weather}=setup();
- assert.ok(run('bamboo',210).snow>0);
- for(const view of ['savanna','river','rainforest','coast','eucalyptus','ocean'])assert.equal(run(view,100).snow,0);
+ for(const view of ['pond','grove','orchard','savanna','river','asia','rainforest','coast','ice','eucalyptus','bamboo','ranch']){
+  assert.ok(run(view,145).snow>0,view);
+ }
+ assert.equal(run('ocean',100).snow,0);
  assert.equal(run('bamboo',100,{reduced:true}).snow,0);
  assert.equal(run('bamboo',1,{reduced:true}).frost,1);
  weather.kind='rain';weather.rain=1;weather.snow=0;weather.revision++;
  assert.equal(run('ocean',160).rain,0);assert.ok(run('pond',210).rain>0);
+});
+test('带雪换景时第一帧就能看到错落的雪片，切换途中和减弱动态下不播',()=>{
+ const {run}=setup();
+ for(const view of ['river','ice','rainforest','coast','eucalyptus','savanna']){
+  assert.equal(run(view,5,{travel:true}).snow,0);
+  assert.ok(run(view,1).snow>=4,view);
+  assert.equal(run(view,1,{reduced:true}).snow,0);
+ }
 });
 test('转晴停发粒子，保留残留雪边后渐消；低帧率连续两秒才降密度',()=>{
  const {run,weather}=setup();

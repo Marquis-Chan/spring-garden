@@ -26,6 +26,16 @@ const bearing=(x,z)=>Math.atan2(x,z);
 const pulse=t=>t>0&&t<1?Math.sin(Math.PI*t):0;
 const approach=(v,to,dt,rate)=>v+clamp(to-v,-dt*rate,dt*rate);
 
+export function poultrySize(kind,index){
+ return kind==='chick'?.545+.022*(index%3):kind==='rooster'?1.12:.92;
+}
+// 半步覆盖两倍的前后摆幅。支撑期内脚向后的位移刚好抵消身体前进的距离。
+function stepLength(kind,index){
+ if(kind==='cow')return .32;
+ if(kind==='lamb')return .32*.64;
+ return .21*poultrySize(kind,index);
+}
+
 function turn(a,yaw,dt){
  const difference=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw));
  const limit=(a.kind==='dog'?1.85:3.5)*dt;
@@ -46,7 +56,7 @@ function walk(a,x,z,dt,speed,yaw){
  const travel=Math.min(distance,speed*dt*alignment);
  if(travel>0)a.sheltered=false;
  a.x+=(x-a.x)*travel/distance;a.z+=(z-a.z)*travel/distance;
- if(a.kind!=='dog')a.stride+=travel*(a.kind==='chick'?27:a.kind==='cow'?7.4:12);
+ if(a.kind!=='dog')a.stride+=Math.PI*travel/stepLength(a.kind,a.index);
  a.walking=travel/Math.max(.0001,speed*dt);
  return false;
 }

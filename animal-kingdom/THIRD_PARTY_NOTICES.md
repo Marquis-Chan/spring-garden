@@ -6,7 +6,7 @@ Game code and original game art are covered by the repository MIT license. Recor
 
 Three.js 0.180.0 is bundled under the [MIT license](https://github.com/mrdoob/three.js/blob/r180/LICENSE); the full license text is included in the standalone HTML. [esbuild](https://github.com/evanw/esbuild) is used at build time.
 
-## Recordings · v0.6.2
+## Recordings · v0.6.3
 
 Recordings are processed clips, not covered by the game's MIT license. Preserve their individual attribution and license when reusing them. Historical releases retain their original terms; use this current list for the present build.
 

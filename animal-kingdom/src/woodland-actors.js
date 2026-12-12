@@ -241,7 +241,7 @@ export function makeSquirrel(T) {
       s(crouch, 0, 0.66), s(land, 0, 0.47)) * (1 - rest);
     const pawGrip = grip * (1 - handsFree);
     const upright = grip * (1 - handsFree * 0.75);
-    const squash = crouch * 0.121 + land * 0.078 + rest * 0.094;
+    const squash = crouch * 0.121 + land * 0.078 + rest * 0.131;
     const listen = look * (1 - rest);
     body.position.set(0, 0.389 - squash + air * 0.033 + upright * 0.088 + Math.sin(time * 3.65) * 0.005,
       -0.054 + air * 0.048 + scaleUp * 0.120);

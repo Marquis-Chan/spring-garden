@@ -10,6 +10,36 @@ const advance=(r,seconds,night=false,active=true)=>{
 };
 const position=a=>[a.x,a.y,a.z];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+test('牧场行走时抬脚往前送，支撑蹄和鸡爪落地后留在原处',()=>{
+ const ranch=createRanch();
+ ranch.tap('hay');ranch.tap('hen');
+ const walkers=['cow','hen','chick'].map(kind=>{
+  const actor=ranch.animals.find(a=>a.kind===kind),model=makeRanchActor(kind);
+  const feet=model.root.getObjectsByProperty('name',kind==='cow'?'接地的蹄':'抓地的趾爪');
+  return {actor,model,feet,planted:0,swing:0};
+ });
+ for(let i=0;i<360;i++){
+  ranch.step(dt);
+  for(const w of walkers){
+   const {actor:a,model,feet}=w;
+   mouthOf(model,a);
+   const next=feet.map(foot=>foot.getWorldPosition(new Vector3()));
+   if(a.gait>.999&&a.walking>.999&&w.full&&Math.abs(a.yaw-w.yaw)<.001){
+    for(const [j,p] of next.entries()){
+     const prev=w.last[j],floor=a.kind==='cow'?.044:a.kind==='hen'?.014*.92:.014*.545;
+     const advance=(p.x-prev.x)*Math.sin(a.yaw)+(p.z-prev.z)*Math.cos(a.yaw);
+     if(Math.max(prev.y,p.y)<floor+.00001){
+      assert.ok(Math.abs(advance)<.001,a.kind+' 触地打滑 '+advance);w.planted++;
+     }else if(Math.min(prev.y,p.y)>floor+.017){
+      assert.ok(advance>distance(a,w.previous),a.kind+' 抬脚没有超过身体 '+advance);w.swing++;
+     }
+    }
+   }
+   w.last=next;w.previous={x:a.x,z:a.z};w.full=a.gait>.999&&a.walking>.999;w.yaw=a.yaw;
+  }
+ }
+ for(const w of walkers)assert.ok(w.swing>5&&w.planted>5,w.actor.kind);
+});
 function mouthOf(model,a){
  model.root.position.set(a.x,a.y,a.z);model.root.rotation.y=a.yaw;model.pose(a);
  return model.muzzle.getWorldPosition(new Vector3());

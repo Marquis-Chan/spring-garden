@@ -1,4 +1,5 @@
 import {savannaWaterArc} from './savanna-state.js';
+import {forwardStep} from './state.js';
 
 export function group(T, parent, name, position = [0, 0, 0]) {
   const item = new T.Group();
@@ -702,7 +703,7 @@ export function makeZebra(T) {
       const phase = (stride + ((sign < 0) === front ? 0 : Math.PI)) % (Math.PI * 2);
       const lift = Math.max(0, Math.sin(phase)) * moving;
       // 落地半周沿地面反推，和状态机每半周前进的距离相抵。
-      const along = (phase < Math.PI ? -Math.cos(phase) : 3 - 2 * phase / Math.PI) * moving;
+      const along = forwardStep(phase) * moving;
       const x = sign * (front ? 0.175 : 0.188);
       const z = front ? 0.268 : -0.414;
       leg.place([x, 0.730 - rest * 0.033, z - 0.022],

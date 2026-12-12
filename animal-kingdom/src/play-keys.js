@@ -1,6 +1,6 @@
 const toyPoses=[[-.72,.18],[.65,.84],[-.42,.52],[.65,.23],[-.62,.86],[.48,.50]];
 // 连续的玩法由当前场景接管空格。提前按一次只留一个动作，等动物就位再执行。
-export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest}){
+export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest,pond}){
  let round=null,pending=null,ignored=null,fishIndex=0,toyBeat=0;
  function reset(){round=pending=ignored=null;toyBeat=0;}
  function select(kind,index){
@@ -11,6 +11,7 @@ export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest}){
   if(kind==='cat-toy')toyBeat=0;
  }
  function current(mode){
+  if(mode==='pond'&&pond?.bubble.active)return 'bubble';
   if(mode==='rainforest'&&rainforest?.slideRequested)return 'slide';
   if(mode==='bamboo'&&bamboo.seesawRequested)return 'board';
   if(mode==='orchard'){
@@ -24,6 +25,7 @@ export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest}){
  }
  function act(kind){
   switch(kind){
+   case 'bubble':pond.tapBubble();break;
    case 'slide':rainforest.tapSlide();break;
    case 'board':
     if(bamboo.seesaw.phase==='ride')bamboo.tap('panda-seesaw');
@@ -74,6 +76,7 @@ export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest}){
   reset();ignored=kind;
   if(kind==='board')bamboo.leaveSeesaw();
   if(kind==='slide')rainforest.leaveSlide();
+  if(kind==='bubble')pond.leaveBubbles();
   if(kind==='hide')orchard.leaveCatHide();
   if(kind==='toy')orchard.putToyDown();
   if(kind==='brush')river.returnToothbrush();

@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {blink,clay,closedShape,eye,group,mesh,paintSphere,tube} from './savanna-actors.js';
 import {makeCorgi} from './orchard-actors.js';
+import {poultrySize} from './ranch-state.js';
+import {forwardStep} from './state.js';
 
 const ball=new T.SphereGeometry(1,20,16),small=new T.SphereGeometry(1,14,10);
 const ink=clay(T,'#39332f'),horn=clay(T,'#68584c'),glint=clay(T,'#fff4d6'),iris=clay(T,'#875c3e');
@@ -126,7 +128,7 @@ function cattleLimb(root,side,front,lamb,coat){
   const x=side*(front?.217:.231)*size,baseZ=(front?.33:-.44)*size;
   hip.set(x,bodyY-.095*size,baseZ);
   ankle.set(x+side*.078*size*sleep,(.044+.13*lift+.13*tuck)*size,
-   baseZ+size*(.16*Math.cos(phase)*gait+(front?-.19:.14)*(sleep+tuck)));
+   baseZ+size*(.16*forwardStep(phase)*gait+(front?-.19:.14)*(sleep+tuck)));
   // 胸腹卧下时膝与蹄沿地面折起，保持脚底高于地表。
   joint.lerpVectors(hip,ankle,.5);
   joint.z+=(front?1:-1)*size*(.035+.24*sleep+.13*tuck+.045*lift);
@@ -187,7 +189,7 @@ function grazer(kind,index){
  function pose({time=0,bite=0,gait=0,stride=0,sleep=0,hop=0,look=0,call=0,display=0}={}){
   const rest=smooth(sleep,0,1),active=1-rest,eat=smooth(bite,0,1)*active,step=gait*active;
   const phase=time+index*.91,tuck=Math.min(1,Math.max(0,hop)*3)*active;
-  const base=lamb?.448:.814,lower=lamb?.177:.418;
+  const base=lamb?.448:.814,lower=lamb?.196:.433;
   body.position.y=base-lower*rest+Math.abs(Math.sin(stride))*step*.019+.003*Math.sin(phase*1.7);
   body.rotation.x=eat*.095+step*.016*Math.cos(stride*2);
   shoulder.rotation.order='YXZ';shoulder.rotation.set(eat*(lamb?1.31:1.23)+rest*.29-call*.16,.29*look+.26*rest,0);
@@ -230,7 +232,7 @@ function chicken(kind,index){
  const young=kind==='chick',male=kind==='rooster',root=obj(null,young?'绒黄鸡仔':male?'铜颈公鸡':'暖褐母鸡');
  const frame=obj(root,'鸡的骨架'),body=obj(frame,'有龙骨的胸腹');
  // 鸡仔的头大而圆，胸腹、跗部与喙按幼龄比例单独塑形。
- const size=young?.545+.022*(index%3):male?1.12:.92;frame.scale.setScalar(size);
+ const size=poultrySize(kind,index);frame.scale.setScalar(size);
  const warm=new T.Color(young?['#e9bb62','#ebc779','#d9b06f'][index%3]:male?'#ac6339':'#b77b4d');
  const belly=new T.Color(young?'#f7df98':male?'#33483f':'#dcad78'),back=new T.Color(young?'#dbad5a':male?'#8c4834':'#916444');
  const tone=new T.Color();
@@ -301,7 +303,7 @@ function chicken(kind,index){
   const rest=smooth(sleep,0,1),awake=1-rest,feed=awake*smooth(bite,0,1),show=display*awake*(1-feed);
   const walking=gait*awake,phase=time+index*.36,bob=Math.abs(Math.sin(stride))*.018*walking;
   const height=young?.233:.311;
-  body.position.set(0,height+(young?-.056:-.094)*rest+.028*show+bob,0);
+  body.position.set(0,height+(young?-.056:-.108)*rest+.028*show+bob,0);
   body.rotation.x=feed*.39-show*.14+walking*.032*Math.cos(stride);
   neck.rotation.order='YXZ';neck.rotation.set((young?1.15:male?1.29:1.32)*feed-.25*show+rest*.24,look*.55+rest*1.13,-rest*.17);
   head.rotation.x=-.65*feed+.034*Math.sin(phase*4)*awake-.23*call;
@@ -311,7 +313,7 @@ function chicken(kind,index){
    wing.rotation.set(.12*rest-.10*show,s*.19*show,s*(.15*rest+show*(.59+.22*Math.sin(time*10))));
   }
   for(const {s,thigh,shank,foot} of feet){
-   const beat=stride+(s<0?Math.PI:0),push=walking*Math.cos(beat),lift=walking*Math.max(0,Math.sin(beat));
+   const beat=stride+(s<0?Math.PI:0),push=walking*forwardStep(beat),lift=walking*Math.max(0,Math.sin(beat));
    hip.set(s*.085,body.position.y-.062,-.006);heel.set(s*.089,young?.084:.109,-.038+push*.039);
    heel.y-=rest*.046+feed*.026;
    foot.position.set(s*.092,.014+lift*.069,.001+push*.105);

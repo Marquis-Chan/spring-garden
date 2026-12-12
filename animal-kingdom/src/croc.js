@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {groundHeight} from './diorama.js';
 import {riverPoints} from './river-state.js';
-import {clamp, ease, mix} from './state.js';
+import {clamp, ease, forwardStep, mix} from './state.js';
 import {closedShape,group,mesh} from './savanna-actors.js';
 
 const water=riverPoints.waterY;
@@ -219,7 +219,8 @@ export function makeCrocView(scene){
    const phase=s.stride+(sign>0?Math.PI:0)+(fore?0:Math.PI);
    const z=fore?.124:-.274,back=fore?-.06:.057;
    const motion=s.motion,lift=.039*Math.max(0,Math.sin(phase))*motion;
-   const hip=section(z),knee=section(z+back+.04*Math.cos(phase)*motion),ankle=section(z+.058+.083*Math.cos(phase)*motion);
+   const travel=forwardStep(phase)*motion;
+   const hip=section(z),knee=section(z+back+.04*travel),ankle=section(z+.058+.083*travel);
    a.set(hip.x+hip.co*sign*.122,.161+hip.y,hip.z-hip.si*sign*.122);
    const width=sign*(.234-.050*wet+.014*Math.cos(phase)*motion);
    b.set(knee.x+knee.co*width,0,knee.z-knee.si*width);

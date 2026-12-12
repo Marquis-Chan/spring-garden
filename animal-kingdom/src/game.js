@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createPlayKeys} from './play-keys.js';
+import {makePlaySound,playSounds} from './play-sounds.js';
 import {groundHeight,makeDiorama} from './diorama.js';
 import {fillWaterSpray,waterSampleRate} from './water-sound.js';
 import {createWeatherClimate,snowStyle} from './weather-climate.js';
@@ -9,7 +10,8 @@ import {createPondGroveWeather} from './weather-pond-grove.js';
 import {createWeatherStories} from './weather-stories.js';
 import {createWeatherWorld} from './weather-world.js';
 import {makeFrog,makeFish} from './animals.js';
-import {bounds,sites,clamp,ease,mix,createPond} from './state.js';
+import {bounds,sites,clamp,ease,mix,createPond,bubbleSource} from './state.js';
+import {makePondBubbles} from './pond-bubbles.js';
 import {makeRabbit,makeBird} from './grove-actors.js';
 import {makeGroveDiorama} from './grove-diorama.js';
 import {createGrove,grovePoints} from './grove-state.js';
@@ -47,6 +49,7 @@ import {makeDuckling,makeTadpole} from './pond-young-actors.js';
 import {createPondYoung} from './pond-young-state.js';
 import {createSkyFlight} from './sky-flight.js';
 import {makeInteractionOutline} from './interaction-outline.js';
+import {makeRestShadows} from './rest-shadows.js';
 import {sceneCue} from './scene-cues.js';
 import {makeWorldLandscape} from './world-landscape.js';
 import {createCroc,makeCrocView} from './croc.js';
@@ -86,6 +89,8 @@ function bindButton(button,activate){
 function audioPlayer(){
  let context,source,gain,muted=false,started=0;
  let spraySource,rainTrack,sprays=0;
+ const effects=Object.fromEntries(playSounds.map(name=>[name,0])),effectBuffers={},playingEffects=new Set();
+ const lastEffect=new Map();
  const buffers={},starts=Object.fromEntries(Object.keys(window.POND_AUDIO).map(name=>[name,0]));
  const Context=window.AudioContext||window.webkitAudioContext;
  function fade(track){
@@ -105,6 +110,7 @@ function audioPlayer(){
     context=new Context();
     gain=context.createGain();gain.gain.value=muted?0:.57;gain.connect(context.destination);
     rainTrack=createRainAmbience(context,gain,window.POND_RAIN);
+    for(const kind of Object.keys(effects))effectBuffers[kind]=makePlaySound(context,kind);
     for(const [name,encoded] of Object.entries(window.POND_AUDIO)){
      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
      const wave=new DataView(bytes.buffer);
@@ -132,6 +138,17 @@ function audioPlayer(){
    source={name,index,node,volume,since:context.currentTime};started++;starts[name]++;node.start();return true;
   },
   clock(){return context?.currentTime??performance.now()/1000;},
+  effect(kind){
+   if(muted||document.hidden||!effectBuffers[kind])return;
+   // 鼠标高频扫过牙列时，泡泡可以接连冒出，声音只取分隔开的几次。
+   const now=context.currentTime;
+   if(now-(lastEffect.get(kind)??-Infinity)<(kind==='bubble'?.26:.11))return;
+   lastEffect.set(kind,now);
+   const node=context.createBufferSource();
+   node.buffer=effectBuffers[kind];node.connect(gain);playingEffects.add(node);
+   node.onended=()=>{node.disconnect();playingEffects.delete(node);};
+   node.start();effects[kind]++;
+  },
   spray(){
    if(!buffers.waterSpray||muted)return;
    fade(spraySource);
@@ -154,13 +171,17 @@ function audioPlayer(){
   stop(name){if(source?.name===name)fadeSource();},
   weather(amount){rainTrack?.update(amount,!!source||!!spraySource,muted||document.hidden);},
   rainContact(){if(!muted&&!document.hidden)rainTrack?.contact();},
-  clear(){fadeSource();fade(spraySource);spraySource=null;rainTrack?.stopContact();},
+  clear(){
+   fadeSource();fade(spraySource);spraySource=null;rainTrack?.stopContact();
+   for(const node of playingEffects)node.stop();
+   lastEffect.clear();
+  },
   toggle(){
    muted=!muted;
    if(context)gain.gain.setTargetAtTime(muted?0:.57,context.currentTime,.035);
    return muted;
   },
-  inspect(){return {muted,started,starts:{...starts},sprays,spraying:!!spraySource,rain:rainTrack?.inspect(),state:context?.state||'waiting',duration:buffers.frog?.duration||0,
+  inspect(){return {muted,started,starts:{...starts},effects:{...effects},sprays,spraying:!!spraySource,rain:rainTrack?.inspect(),state:context?.state||'waiting',duration:buffers.frog?.duration||0,
    ducklingDuration:buffers.duckling?.duration||0,playing:source?.name??null,index:source?.index??null};}
  };
 }
@@ -203,6 +224,7 @@ function setup(renderer){
  const coastView=makeCoastDiorama(scene);
  const oceanView=makeOceanDiorama(scene);
  const frog=makeFrog(T),fish=makeFish(T);
+ const bubbles=makePondBubbles(scene);
  const pondNeighbors=makePondNeighbors(T,makeFish);
  const ducklings=[makeDuckling(T,{scale:1.01,adult:true,feather:'#aa855c'}),makeDuckling(T,{scale:.86,feather:'#f5d77a'})];
  const tadpoles=['#47483d','#665840','#53503e','#61553f'].map((tint,index)=>makeTadpole(T,{tint,scale:1-index*.045}));
@@ -260,7 +282,7 @@ function setup(renderer){
   'cat-toy':garden.hintNodes.catToy,'cat-toy-rest':garden.hintNodes.catToyNest,
   'cat-hide-bush':garden.hintNodes.catHideBush,'lion-seed-pod':grassland.hintNodes.seedPod,
   ...gumView.hintNodes,...bambooView.hintNodes,croc:crocView.hintNode,macaw:macawView.bird,
-  frog:frog.root,fish:fish.root,rabbit:rabbit.root,bird:bird.root,dog:dog.root,cat:cat.root,
+  frog:frog.root,'frog-bubble':[bubbles.ball,...bubbles.pearls],fish:fish.root,rabbit:rabbit.root,bird:bird.root,dog:dog.root,cat:cat.root,
   'ice-cave':iceView.hintNodes.cave,'polar-bear':iceView.hintNodes.bear,
   elephant:elephant.root,giraffe:giraffe.root,zebra:zebra.root,lion:lion.root,
   hippo:hippo.root,turtle:turtle.root,rhino:rhino.root,fox:fox.root,squirrel:squirrel.root,pecker:pecker.root,
@@ -320,6 +342,9 @@ function setup(renderer){
  let duckVoiceScene=null;
  function playHere(scene,name,index){
   if(onStage(scene)&&(!travel||mode===scene))return audio.play(name,index);
+ }
+ function effectHere(scene,kind){
+  if(!travel&&onStage(scene))audio.effect(kind);
  }
  function quack(scene,index){
   if(playHere(scene,'duckling',index))duckVoiceScene=scene;
@@ -385,6 +410,7 @@ function setup(renderer){
  }
  const pond=createPond(event=>{
   rememberPondEvent(event);
+  if(event.type==='bubble-pop'&&mode==='pond'&&!travel)audio.effect('bubble');
   if(event.type==='call'){
    if(event.audible)playHere('pond','frog');
    notes.textContent='青蛙呱呱叫';
@@ -430,6 +456,8 @@ function setup(renderer){
   orchardEvents.push({...event,time:orchard.time});
   if(orchardEvents.length>55)orchardEvents.shift();
   garden.react(event,orchard.time);
+  if(event.type==='cat-toy-touch'||event.type==='cat-hide-ready')effectHere('orchard','rustle');
+  if(event.type==='apple-basket')effectHere('orchard','fall');
   if(event.type==='dog-call')playHere('orchard','dog');
   if(event.type==='cat-call')playHere('orchard','cat');
   if(event.type==='cat-hide-start')audio.stop('cat');
@@ -456,6 +484,8 @@ function setup(renderer){
   savannaEvents.push({...event,time:savanna.time});
   if(savannaEvents.length>68)savannaEvents.shift();
   grassland.react(event,savanna.time);
+  if(event.type==='seed-pod-send'||event.type==='lion-returns-pod')effectHere('savanna','pod');
+  if(event.type==='seed-pod-send'&&mode==='savanna'&&!travel)playKeys.select('lion-seed-pod');
   if(event.type.endsWith('-call'))playHere('savanna',event.type.slice(0,-5));
   if(event.type==='spray'&&onStage('savanna')&&!travel)audio.spray();
   if(event.type==='rock-touch'||event.type==='lion-grass-touch'||event.type==='seed-pod-send')audio.stop('lion');
@@ -475,6 +505,7 @@ function setup(renderer){
    notes.textContent=event.animal==='river-bird'?'小鸟在枝上睡着了':event.animal==='river-duck'?'小鸭在浅水里睡着了':'乌龟在岸边睡着了';
   }
   if(event.type==='wave')notes.textContent='河马推开一道水波';
+  if(event.type==='wave')effectHere('river','splash');
   if(event.type==='hippo-brush-ready')notes.textContent='河马张开嘴了，移动鼠标帮它刷牙，再点一下放回牙刷';
   if(event.type==='grass-fish-look')bank.splash(event.originX,event.originZ,river.time);
   if(event.type==='river-duck-ripple')bank.splash(event.x,event.z,river.time);
@@ -495,6 +526,7 @@ function setup(renderer){
   asiaEvents.push({...event,time:asia.time});
   if(asiaEvents.length>90)asiaEvents.shift();
   if(event.type.endsWith('-call'))playHere('asia',event.type.slice(0,-5));
+  if(event.type==='peacock-rattle')effectHere('asia','rustle');
   if(event.type==='owl-quiet')audio.stop('owl');
   if(event.type==='sleep'){
    sleepAt=pond.time;sleeper=event.animal;notes.textContent=event.animal==='owl'?'猫头鹰在睡觉':'孔雀在枝上睡觉';
@@ -505,6 +537,7 @@ function setup(renderer){
   if(riverEvents.length>80)riverEvents.shift();
   if(event.type==='croc-call')playHere('river','croc');
   if(event.type==='croc-splash'){
+   effectHere('river','splash');
    bank.splash(event.x,event.z,river.time);
    if(!stories.crocSplash(event.x,event.z))river.tapWater(event.x,event.z);
   }
@@ -526,6 +559,10 @@ function setup(renderer){
   bambooEvents.push({...event,time:pond.time});
   if(bambooEvents.length>75)bambooEvents.shift();
   if(event.type==='panda-call')playHere('bamboo','panda',1);
+  if(!travel&&!nightGoal&&onStage('bamboo')){
+   if(event.type==='seesaw-rise')audio.effect('rise');
+   if(event.type==='seesaw-fall'||event.type==='seesaw-seated')audio.effect('fall');
+  }
   if(event.type==='panda-sleep'){
    sleepAt=pond.time;sleeper=event.animal;notes.textContent='大熊猫正在竹林里休息';
   }
@@ -542,6 +579,7 @@ function setup(renderer){
   rainforestEvents.push({...event,time:rainforest.time});
   if(rainforestEvents.length>90)rainforestEvents.shift();
   if(event.type.endsWith('-call'))playHere('rainforest',event.type.slice(0,-5));
+  if(event.reason==='slide-land')effectHere('rainforest','rustle');
   if(event.type==='berry-pick')notes.textContent=event.animal==='sloth'?'树懒接到了果实':'巨嘴鸟叼到了果实';
   if(event.type==='sleep'){
    sleepAt=pond.time;sleeper=event.animal;
@@ -553,6 +591,7 @@ function setup(renderer){
   if(coastEvents.length>90)coastEvents.shift();
   if(event.type==='penguin-call')playHere('coast','penguin',event.index);
   if(event.type==='water-entry')notes.textContent='企鹅滑进水里了';
+  if(event.type==='water-entry')effectHere('coast','splash');
   if(event.type==='ripple')coastView.ripple(event.x,event.z,coast.time);
   if(event.type==='sleep'){
    sleepAt=pond.time;sleeper='penguin-'+event.index;notes.textContent='企鹅在岸上睡着了';
@@ -563,6 +602,8 @@ function setup(renderer){
   iceEvents.push({...event,time:ice.time});
   if(iceEvents.length>40)iceEvents.shift();
   if(event.type==='polar-bear-call')playHere('ice','polar-bear');
+  if(event.type==='fishing-splash')effectHere('ice','splash');
+  if(event.type==='fish-noticed'&&mode==='ice'&&!travel)playKeys.select('ice-fish',event.index);
   if(event.type==='polar-bear-sleep'){sleepAt=pond.time;sleeper='polar-bear';notes.textContent='北极熊在雪洞里睡着了';}
  });
  const oceanEvents=[];
@@ -576,7 +617,8 @@ function setup(renderer){
  const localWeather=createPondGroveWeather({pond,pondYoung,grove,woodland,diorama,timber,pondNeighbors,onContact:rainContact});
  const stories=createWeatherStories({scene,models:{orchard,family,savanna,river,croc,asia,rainforest,coast,ocean,ice,gum,bamboo,ranch},soloHints,indexedHints,onContact:rainContact});
  const weatherWorld=createWeatherWorld({scene,camera,diorama,landscape,forest,garden,grassland,bank,timber,thicket,canopy,coastView,iceView,gumView,bambooView,ranchView,oceanView,rabbit,orchardRabbits,dog,fox,bear,tiger,peacock});
- const playKeys=createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest});
+ const playKeys=createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest,pond});
+ const restShadows=makeRestShadows(scene,{bamboo,ranch,orchard,family,woodland,coast,ice,rainforest,pondYoung,river});
  const skyUI=bindWeatherSky(root,{allowInput:()=>!cloudHand,select:chooseWeather,onWindow:touchWeatherWindow,dayNight:switchDayNight});
  function chooseWeather(kind){
   audio.wake();
@@ -679,6 +721,7 @@ function setup(renderer){
   if(fromMode==='savanna'&&next!=='savanna')savanna.leaveSeedPod();
   if(fromMode==='bamboo'&&next!=='bamboo')bamboo.leaveSeesaw();
   if(fromMode==='rainforest'&&next!==fromMode)rainforest.leaveSlide();
+  if(fromMode==='pond'&&next!==fromMode)pond.leaveBubbles();
   panX=panY=0;
   mode=next;root.dataset.view=mode;
   const to=pannedView();
@@ -785,6 +828,9 @@ function setup(renderer){
       add(kind,worldScreen(bambooView.pointOnSeesaw(u,fanPosition)),.41,.30,18,20,undefined,false);
      }
      continue;
+    }
+    if(kind==='panda-bamboo'){
+     for(const node of bambooView.shoot.nodes)add(kind,nodeScreen(node),.19,.23,16,16,undefined,false);
     }
     add(kind,screen,kind==='panda-mother'?.56:.38,kind==='panda-mother'?.57:.39,23,23);
    }
@@ -936,6 +982,10 @@ function setup(renderer){
    add('bird',pos(grove.bird,.35),.46,.48,26,26);
   }
   if(name==='pond'){
+   if(mode==='pond'&&pond.bubble.visible){
+    add('frog-bubble',worldScreen(bubbleSource),.49,.46,24,24);
+    if(pond.bubble.phase==='rise')add('frog-bubble',worldScreen(pond.bubble),.42,.42,22,22,undefined,false);
+   }
    const addSites=()=>sites.forEach((p,i)=>add('site',pos(p),i===1?.87:.73,.56,32,28,i));
    if(pond.busy)addSites();
    if(pond.frogTouchable)add('frog',pos(pond.frog,.47),.63,.63,30,33);
@@ -1002,6 +1052,7 @@ function setup(renderer){
    const contact=mode==='orchard'&&orchard.toy.phase==='carry'?nearestTarget(x,y,targets):resolve(x,y,targets);
    if(!contact||contact.kind!==kind||contact.index!==index)continue;
    let nodes=localWeather.hintNodes[kind]??stories.hint(kind)??soloHints[kind]??indexedHints[kind]?.[index];
+   if(kind==='panda-bamboo')nodes=bambooView.shoot.root;
     if(kind==='coast-crab')nodes=coastView.hintNodes.crab;
     if(kind==='tide-pool')nodes=coastView.hintNodes.pool;
     if(kind==='coast-kelp')nodes=coastView.hintNodes.kelp[index];
@@ -1113,6 +1164,7 @@ function setup(renderer){
   if(animal&&waking.has(animal)){wakeTap={animal,intent};return;}
   if(localWeather.tap(mode,intent.kind,intent.index)||stories.tap(intent))return;
   if(intent.kind==='frog')pond.tapFrog();
+  if(intent.kind==='frog-bubble')pond.tapBubble();
   if(gumKinds.includes(intent.kind))gum.tap(intent.kind);
   if(intent.kind.startsWith('ranch-'))ranch.tap(intent.kind.slice(6),intent.index??0);
   if(bambooKinds.includes(intent.kind)){
@@ -1402,6 +1454,7 @@ function setup(renderer){
  cloud.onclick=ev=>{if(ev.detail===0)toggleCloudPin();};
  function switchDayNight(){
   playKeys.reset();
+  pond.leaveBubbles();
   nightGoal=1-nightGoal;collectWaking();
   pondYoung.setNight(Boolean(nightGoal));
   grove.setNight(Boolean(nightGoal));
@@ -1488,7 +1541,7 @@ function setup(renderer){
   shade+=(cover-shade)*Math.min(1,dt*5);
   night+=(nightGoal-night)*Math.min(1,dt*(quiet.matches?12:3.6));
   root.style.setProperty('--night',night.toFixed(3));root.style.setProperty('--shade',shade.toFixed(3));
-  const localSnow=(snowStyle(mode)==='window'?.28:1)*air.snow;
+  const localSnow=air.snow;
   for(const [id,a,b] of pool){
    tint.copy(a).lerp(b,night);
    tint.lerp(atmosphere.copy(rainTint).lerp(wetNight,night),air.rain*(id.startsWith('--sky')?.74:.36));
@@ -1652,7 +1705,7 @@ function setup(renderer){
   river.poseBird(dt,active('river'),birdPerches);
   placeRiver(bankBird,river.bird);
   riverDucks.forEach((actor,index)=>placeRiver(actor,{...river.ducks[index],call:duckVoiceScene==='river'?audio.voiceLevel('duckling',index):0}));
-  if(seeRiver)bank.tick(river,night,shade,hippo);
+  if(seeRiver&&bank.tick(river,night,shade,hippo))effectHere('river','bubble');
   riverFish.forEach((actor,i)=>{
    const state=river.fish[i];
    placeRiver(actor,{...state,present:state.surface>.005,dive:state.dive*.45});
@@ -1722,6 +1775,7 @@ function setup(renderer){
   // 角色游过光标时同样更新提示，悬停和点按共享命中区域。
   const targets=travel?[]:sceneTargets();
   const hover=pointer===null&&hoverPoint?resolve(...hoverPoint,targets):null;
+  bubbles.tick(pond.bubble,pond.time,mode==='pond'&&!travel,quiet.matches,hover?.kind==='frog-bubble');
   if(pointer===null)updateCursor(hover);
   const idleHint=!quiet.matches&&!pond.busy&&f.site!==1 ? .065*Math.sin(Math.PI*clamp((pond.time%5-.65)/1.4)) : 0;
   const glow=cursor==='leaf' ? .28 : idleHint;
@@ -1732,6 +1786,7 @@ function setup(renderer){
   garden.tick(orchard,hover?.kind==='apple'?hover.index:null,family);
   const focalPoint=air.kind==='clear'?null:stories.focus()?.point??localWeather.targets(mode)[0]?.point;
   weatherWorld.update({view:mode,rig,weather:air,dt,frameSeconds:elapsed,night,shade,windowAge,reduced:quiet.matches,travel:!!travel,focus:focalPoint,targets,width,playTop,playHeight});
+  restShadows.tick(onStage);
   renderer.render(scene,camera);frames++;
   paintHints(targets,hover);
   if(!ready){ready=true;root.classList.add('ready');}
@@ -1752,6 +1807,7 @@ function setup(renderer){
    weather:{...air,snowStyle:snowStyle(mode==='overview'?atlasFocus:mode),world:weatherWorld.inspect(),stories:stories.inspect?.(),local:localWeather.inspect?.(),
     focus:focus?describe(focus):null,targets:[...localTargets,...stories.targets()].map(describe)},
    frog:{...f,screen:point(f.x,f.y+.47,f.z)},fish:{...g,screen:point(g.x,g.y+.02,g.z)},
+   bubble:{...pond.bubble,screen:worldScreen(bubbleSource),center:worldScreen(pond.bubble)},
    sites:sites.map(s=>point(s.x,s.y,s.z)),water:[[0,1.2],[1.8,1.6],[-1.6,.3],[.71,1.10]].map(([x,z])=>point(x,.012,z)),
    target:pond.target&&{...pond.target},busy:pond.busy,greetingCount:pond.greetingCount,events:events.map(e=>({...e})),audio:audio.inspect(),
    view:{mode,moving:!!travel,panX,panY,...rig},hintCount,hintCue,

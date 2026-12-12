@@ -22,15 +22,20 @@ export function makeInteractionOutline(renderer,scene){
     vec3 edge=vec3(0.);
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2( 1., 0.)).rgb);
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2(-1., 0.)).rgb);
-    edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2( 0., 1.)).rgb);
-    edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2( 0.,-1.)).rgb);
+    vec3 above=texture2D(silhouette,screenUV+pixel*vec2(0., 1.)).rgb;
+    vec3 below=texture2D(silhouette,screenUV+pixel*vec2(0.,-1.)).rgb;
+    edge=max(edge,max(above,below));
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2( .71, .71)).rgb);
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2(-.71, .71)).rgb);
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2( .71,-.71)).rgb);
     edge=max(edge,texture2D(silhouette,screenUV+pixel*vec2(-.71,-.71)).rgb);
     float rim=max(0.,edge.r-inside);
     vec3 hue=mix(vec3(1.,.945,.744),vec3(.88,.98,1.),night*.45);
-    gl_FragColor=vec4(hue,rim*(.43+night*.14+max(edge.g*.35,edge.b*cue)));
+    // 下缘的亮线淡出，让脚掌、栖枝和水线与影子连在一起。悬停仍保留明确提示。
+    float under=smoothstep(.04,.87,above.r-below.r);
+    float focus=max(edge.g,edge.b*cue);
+    float weight=mix(1.,.06+.35*focus,under);
+    gl_FragColor=vec4(hue,rim*weight*(.43+night*.04+max(edge.g*.35,edge.b*cue)));
    }`
  });
  const pass=new T.Scene();

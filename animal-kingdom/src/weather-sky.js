@@ -1,4 +1,4 @@
-import {snowStyle,weatherReleaseInside} from './weather-climate.js';
+import {hasSnowWindow,weatherReleaseInside} from './weather-climate.js';
 
 export function bindWeatherSky(root,{select,onWindow,dayNight,allowInput}){
  const group=root.querySelector('#weather-choices'),shelf=root.querySelector('#weather-shelf'),light=root.querySelector('#surface-light');
@@ -41,7 +41,7 @@ export function bindWeatherSky(root,{select,onWindow,dayNight,allowInput}){
  function update(scene,focus,night,weather,dt,reduced){
   if(kind!==weather){kind=weather;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));}
   const ocean=scene==='ocean',windowView=scene==='overview'?focus:scene;
-  const windowMode=ocean?'surface':weather==='snow'&&snowStyle(windowView)==='window'?'snow':'';
+  const windowMode=ocean?'surface':weather==='snow'&&hasSnowWindow(windowView)?'snow':'';
   if(windowMode!==lastWindow){
    lastWindow=windowMode;shelf.hidden=!windowMode;light.hidden=!ocean;
    shelf.setAttribute('aria-label',ocean?'轻点海面':'轻拂窗台看雪');

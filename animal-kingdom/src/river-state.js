@@ -349,8 +349,8 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     const to = points.rhinoStops[index];
     const from = position(rhino);
     const gap = distance(from, to);
-    const duration = gap < .04 ? 0 : Math.max(.30,gap / 1.23);
-    rhinoMotion = { from, to, index, smallStep: gap < .13, walkAt: null, duration, landed: false, sniffAt: null, bitten: false };
+    const duration = gap < .002 ? 0 : Math.max(.30,gap / 1.23);
+    rhinoMotion = { from, to, index, walkAt: null, duration, landed: false, sniffAt: null, bitten: false };
     for (const patch of grass) patch.selected = patch.index === index;
   }
 
@@ -376,7 +376,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     if (rhinoMotion) {
       const action = rhinoMotion;
       const tuft = points.grass[action.index];
-      const pathYaw = action.smallStep ? bearing(rhino, tuft) : bearing(action.from, action.to);
+      const pathYaw = action.duration ? bearing(action.from, action.to) : bearing(rhino, tuft);
       if (action.walkAt === null) {
         const delta = turn(rhino.yaw,pathYaw);
         rhino.yaw += clamp(delta,-dt*3.4,dt*3.4);
@@ -390,8 +390,8 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
       rhino.x = mix(action.from.x, action.to.x, travel);
       rhino.z = mix(action.from.z, action.to.z, travel);
       rhino.y = groundAt(rhino.x, rhino.z);
-      rhino.stride += distance(previous, rhino) * 14;
-      if(action.walkAt !== null)rhino.gait = pulse(progress);
+      rhino.stride += distance(previous, rhino) * Math.PI / .314;
+      if(action.walkAt !== null)rhino.gait = pulse(progress)*Math.min(1,distance(action.from,action.to)/.29);
       if (progress === 1) {
         if (!action.landed) {
           action.landed = true;

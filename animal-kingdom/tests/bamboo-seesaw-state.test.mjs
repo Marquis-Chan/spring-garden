@@ -12,6 +12,23 @@ function setup(dt=1/60){
   return {game,events,advance};
 }
 
+test('板端起落才交替出声，按住、连按以及下板时不重复触发',()=>{
+ const {game,events,advance}=setup();
+ const sounds=()=>events.filter(e=>['seesaw-rise','seesaw-fall'].includes(e.type)).map(e=>e.type);
+ game.pressSeesaw();advance(4);
+ assert.deepEqual(sounds(),['seesaw-rise']);
+ for(let i=0;i<15;i++)game.pressSeesaw();
+ advance(1);assert.equal(sounds().length,1);
+ game.releaseSeesaw();advance(1.5);
+ assert.deepEqual(sounds(),['seesaw-rise','seesaw-fall']);
+ game.tap('panda-left');advance(2.6);
+ assert.equal(game.seesaw.partner,'ride');assert.equal(sounds().length,2);
+ advance(5.4);
+ const paired=sounds().slice(2);assert.ok(paired.length>=3);
+ for(let i=1;i<paired.length;i++)assert.notEqual(paired[i-1],paired[i]);
+ advance(9,true);assert.deepEqual(sounds().slice(2),paired);
+});
+
 test('右崽坐稳后点左崽，两只轮流升起；连点不会重复邀请，空格交回昼夜',()=>{
  for(const dt of [1/20,1/60]){
   const {game,events,advance}=setup(dt),s=game.seesaw;

@@ -153,7 +153,7 @@ export function makePenguin(T,{scale=1,speckled=false}={}) {
     );
     rolledBelly.copy(belly.position).applyEuler(trunk.rotation);
     offset.set(-wiggle*.039,
-      mix(belly.position.y-.104*crouch-.044*sleepy-.020*land,0,low) + Math.sin(time*3.1)*.004*rest,
+      mix(belly.position.y-.104*crouch-.075*sleepy-.020*land,0,low) + Math.sin(time*3.1)*.004*rest,
       (1-low)*(belly.position.z+.019*crouch+.023*stand));
     trunk.position.copy(offset).sub(rolledBelly);
     trunk.updateMatrix();

@@ -104,6 +104,7 @@ test('捞鱼时逐帧检查熊掌、冰沿、鱼和嘴唇；扑空后能继续�
   assert.ok(ended);assert.equal(contact,index===0);assert.equal(ate,index===0);assert.equal(missed,index===1);
  }
  assert.deepEqual(events.filter(e=>e.type==='fishing-finished').map(e=>e.caught),[true,false]);
+ assert.deepEqual(events.filter(e=>e.type==='fishing-splash').map(e=>e.index),[0,1]);
  assert.equal(events.filter(e=>e.type==='polar-bear-call').length,2);
  step(ice,3.5);assert.ok(ice.fish.every(f=>ice.canFish(f.index)));
  ice.tapFish(2);step(ice,.75);ice.tapCave();const before=ice.time;step(ice,8,false);

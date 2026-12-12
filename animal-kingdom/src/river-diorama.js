@@ -225,7 +225,8 @@ function hippoToothbrush(root,point){
    strand.scale.y=(.063-tip)/.058;
   });
   brush.updateWorldMatrix(true,true);
-  if(state.phase==='active'&&frame.touching&&state.strokes!==lastStroke&&state.strokes>=2){
+  const bubbling=state.phase==='active'&&frame.touching&&state.strokes!==lastStroke&&state.strokes>=2;
+  if(bubbling){
    for(let i=0;i<3;i++){
     const index=nextBubble++,p=bubbles[index%bubbles.length],angle=index*2.4;
     p.at=model.time+.05*i;p.radius=.042+.027*(index%4)/3;
@@ -242,6 +243,7 @@ function hippoToothbrush(root,point){
    p.bubble.scale.setScalar(p.radius*(.60+.40*ease(t/.25)));
    p.m.opacity=.87*(1-ease((t-.68)/.32));p.light.visible=t<.82;
   }
+  return bubbling;
  },get bubbleCount(){return bubbles.filter(p=>p.bubble.visible).length;}};
 }
 
@@ -310,7 +312,7 @@ export function makeRiverDiorama(scene,points,groundAt){
   toothbrush:dental.brush,toothbrushHead:dental.head,get toothpasteBubbles(){return dental.bubbleCount;},
   splash(x,z,time){water.tap.value.set(x,time,z);},
   tick(model,night,shade,hippo){
-   dental.tick(model,hippo);
+   const bubbling=dental.tick(model,hippo);
    water.t.value=model.time;water.light.value=1-night;water.shade.value=shade;
    const wave=model.waves.at(-1);
    water.radius.value=wave?.radius??-1;
@@ -330,6 +332,7 @@ export function makeRiverDiorama(scene,points,groundAt){
     tuft.rotation.z=-.10*model.grass[i].bend;
     bite.scale.y=1-.58*(model.grass[i].nibbled??0);
    });
+   return bubbling;
   }
  };
 }

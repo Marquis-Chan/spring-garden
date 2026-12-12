@@ -163,10 +163,14 @@ export function createSeesaw(rightHome,leftHome,emit){
       inactive=0;armed=true;emit({type:'seesaw-seated',animal:'panda-right'});
     }
     if(otherBefore==='mount'&&left.phase==='ride'){
+      // 同伴坐稳时右端已在高位，先等它真正落下，避免下一帧重复报一次上升。
+      armed=false;
       inactive=pairBeat=0;emit({type:'seesaw-seated',animal:'panda-left'});
     }
     if(before==='ride'&&right.phase==='ride'&&!leftLoading){
-      if(state.angle<-.09)armed=true;
+      if(!armed&&state.angle<-.12){
+        armed=true;emit({type:'seesaw-fall',animal:'panda-right',cycle:state.cycles});
+      }
       if(armed&&state.angle>.12){
         armed=false;state.cycles++;emit({type:'seesaw-rise',animal:'panda-right',cycle:state.cycles});
         if(state.cycles%3===0){state.cheer=1;emit({type:'seesaw-cheer',cycle:state.cycles});}

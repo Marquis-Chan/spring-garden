@@ -233,7 +233,8 @@ export function createCoast(emit = () => {}) {
       actor.x = move.from.x + Math.sin(progress * Math.PI * 4) * .068 * sway;
       actor.z = move.from.z + .112 * sway;
       actor.y = coastGroundHeight(actor.z);
-      actor.step += distance(before, actor) * 19;
+      // 岸上原地摇步，回到原位时沿同一组脚印收脚。
+      actor.step += (actor.z-before.z)*19;
       actor.gait = .76 * sway;
       if (progress === 1) standOnLand(actor, lane, move.from);
       return;
@@ -270,11 +271,12 @@ export function createCoast(emit = () => {}) {
     }
     const beyond = age - wetGlideTime;
     const settled = ease(beyond / .60);
-    const phase = beyond * .89;
-    actor.x = lane.swim.x + .17 * Math.sin(phase) * settled;
-    actor.z = lane.swim.z + .22 * Math.sin(phase * .65) * settled;
+    // 两只企鹅在各自的水道内相向绕小圈，头跟着水中路线的切线。
+    const phase = beyond * .89 * settled,side=actor.index===0?1:-1;
+    actor.x = lane.swim.x + side*.16 * (1-Math.cos(phase));
+    actor.z = lane.swim.z + .22 * Math.sin(phase);
     actor.y = floatingY + .007 * Math.sin(time * 5 + actor.index) * settled;
-    return .52 * Math.sin(phase);
+    return Math.atan2(side*.16*Math.sin(phase),.22*Math.cos(phase));
   }
 
   function stepReturn(actor, move, lane, progress) {
@@ -282,8 +284,9 @@ export function createCoast(emit = () => {}) {
     actor.stand = 0;
     actor.paddle = .94;
     const to = { x: lane.ramp.x, z: waterEntryZ };
-    moveToward(actor, move.from, to, ease(progress), false);
-    actor.y = mix(move.from.y, coastWaterY, ease(progress));
+    const travel=ease((progress-.14)/.86);
+    moveToward(actor, move.from, to, travel, false);
+    actor.y = mix(move.from.y, coastWaterY, travel);
     if (progress === 1) begin(actor, 'climb', climbTime);
     return bearing(move.from, to);
   }

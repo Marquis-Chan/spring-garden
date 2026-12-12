@@ -254,9 +254,9 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
     lean = 0, nibble = 0, watch = 0, biteX = 0, biteY = 0, biteZ = 0,weatherTrail=false } = {}) {
     root.userData.weatherTrail=weatherTrail;
     peek *= 1 - sleep;
-    const squash = crouch * 0.128 + land * 0.092 + sleep * 0.115;
+    const squash = crouch * 0.128 + land * 0.092 + sleep * 0.158;
     const lift = air * 0.049;
-    const breath = Math.sin(time * (3.2 - sleep * 1.2)) * 0.008;
+    const breath = Math.sin(time * (3.2 - sleep * 1.2)) * (0.008-.005*sleep);
     const twitch = Math.sin(time * 13) * (0.004 + 0.008 * peek) * (1 - sleep);
     const attentive = Math.abs(listen) * (1 - sleep) * (1 - air);
     body.position.set(0, 0.443 - squash + lift + breath * (1 - air) * (1 - crouch), -0.082 - crouch * 0.053);

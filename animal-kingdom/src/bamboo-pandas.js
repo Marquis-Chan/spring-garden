@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {group,mesh,paintSphere,tube} from './savanna-actors.js';
-import {clamp,mix} from './state.js';
+import {clamp,ease,mix} from './state.js';
 import {bambooOrigin,hillHeight} from './bamboo-state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -40,7 +40,7 @@ export function makePanda(parent,index){
  const egg=(g,name,m,pos,size,geo)=>{
   const o=oval(g,name,m,pos,size,geo);parts.push(o);return o;
  };
- egg(body,'奶油色肚皮与绕肩的深色毛带',vert,[0,-.015,0],[index===1?.461:.442,.566,index===1?.403:.374],bodyGeo);
+ const belly=egg(body,'奶油色肚皮与绕肩的深色毛带',vert,[0,-.015,0],[index===1?.461:.442,.566,index===1?.403:.374],bodyGeo);
  egg(body,'短短的白尾巴',ivory,[0,-.30,-.34],[.13,.13,.125]);
  const head=group(T,body,'宽脸和圆耳朵',[0,.48,.075]);
  egg(head,'眼圈长在脸上',vert,[0,0,0],[index===1?.516:.49,.409,.384],faceGeo);
@@ -85,15 +85,11 @@ export function makePanda(parent,index){
   egg(hip,'黑色后腿',black,[side*.029,-.05,.079],[.166,.192,.198]);
   const foot=egg(hip,'后脚掌',black,[side*.033,-.109,.238],[.141,.120,.185]);
   const pad=oval(foot,'肉垫',sole,[0,.006,.945],[.44,.49,.087]);
-  pad.rotation.x=.01;legs.push({hip,side});
+  pad.rotation.x=.01;legs.push({hip,side,foot});
  }
  // 用坡面法线找毛球的接触点，再在该点重算坡度，照顾侧滚时头与脚的前后跨度。
- const clearance=()=>{
-  root.updateWorldMatrix(true,true);
-  let gap=Infinity;
-  for(const part of parts){
+ function partGap(part){
    const e=part.matrixWorld.elements;
-   if(e[13]-Math.hypot(e[1],e[5],e[9])-bambooOrigin.y-.32>=gap)continue;
    const cx=e[12]-bambooOrigin.x,cz=e[14]-bambooOrigin.z;
    let x=cx,z=cz,y=e[13];
    for(let i=0;i<3;i++){
@@ -105,7 +101,15 @@ export function makePanda(parent,index){
     z=cz-(e[2]*a+e[6]*b+e[10]*c)*norm;
     y=e[13]-(e[1]*a+e[5]*b+e[9]*c)*norm;
    }
-   gap=Math.min(gap,y-bambooOrigin.y-hillHeight(x,z));
+   return y-bambooOrigin.y-hillHeight(x,z);
+ }
+ const clearance=()=>{
+  root.updateWorldMatrix(true,true);
+  let gap=Infinity;
+  for(const part of parts){
+   const e=part.matrixWorld.elements;
+   if(e[13]-Math.hypot(e[1],e[5],e[9])-bambooOrigin.y-.32>=gap)continue;
+   gap=Math.min(gap,partGap(part));
   }
   return gap;
  };
@@ -121,23 +125,44 @@ export function makePanda(parent,index){
   }
   return lowest;
  }
- const loc=V();
+ const loc=V(),up=V(0,1,0),normal=V(),bodyUp=V(),rotation=new T.Quaternion();
+ // 睡着时以腹部为支点，独立收折四肢。坡上左右掌落点高差不能靠整个身体侧翻补偿。
+ function settlePaws(b,rest,lounging,still){
+  root.updateWorldMatrix(true,true);
+  const base=partGap(belly);
+  bodyUp.copy(up).applyQuaternion(body.getWorldQuaternion(rotation).invert()).divideScalar(b.size);
+  const adjust=(part,weight)=>(base-partGap(part))*weight;
+  // 坐着也要把后脚落稳。只有趴着的幼崽平时就用前掌撑地，另两只合眼后再放下前掌。
+  for(const {hip,foot} of legs)hip.position.addScaledVector(bodyUp,adjust(foot,still));
+  if(rest>0||lounging>0){
+   const weight=mix(ease((rest-.40)/.60),1,lounging);
+   for(const arm of arms)arm.solve(arm.goal.addScaledVector(bodyUp,adjust(arm.paw,weight)));
+  }
+ }
  function pose(b,play,time){
   const s=b.index===1?-1:1;
   // 小个子平时前趴，把两掌放在脸颊下；较大的幼崽喜欢挺着圆肚子坐。
   const seat=b.boardSupport??0;
-  const lounging=index===2?(1-b.walk)*(1-b.tuck)*(1-b.reach)*(1-b.attention)*(1-seat):0;
-  const restingLow=Math.max(lounging,b.sleep*.97);
+  const still=(1-b.walk)*(1-b.tuck)*(1-seat);
+  const restingLow=index===2?still*(1-b.reach)*(1-b.attention):0;
+  const rest=ease(b.sleep);
   root.position.set(b.x,0,b.z);root.rotation.order='ZXY';
   root.rotation.set(0,b.yaw,b.boardTilt??0);root.scale.setScalar(b.size);
-  tumble.rotation.x=b.roll;
-  tumble.rotation.z=(index===2?-.33:.29)*b.sleep;
+  tumble.rotation.set(b.roll,0,0);
+  if(rest>0){
+   // 睡觉方向与实际坡度一致。妈妈和幼崽分处坡顶两侧，前后倾斜方向相反。
+   normal.set((hillHeight(b.x-.02,b.z)-hillHeight(b.x+.02,b.z))/.04,1,
+    (hillHeight(b.x,b.z-.02)-hillHeight(b.x,b.z+.02))/.04).normalize();
+   normal.applyQuaternion(rotation.copy(root.quaternion).invert());
+   tumble.quaternion.slerp(rotation.setFromUnitVectors(up,normal),rest);
+  }
   const push=b.boardPush??0;
-  body.rotation.x=.055+.69*b.walk+.16*b.tuck+.82*restingLow+.055*b.sleep+.015*Math.sin(time*1.35+index)+.15*push;
+  body.rotation.x=mix(.055+.69*b.walk+.16*b.tuck+.82*restingLow+.015*Math.sin(time*1.35+index)+.15*push,
+   1.445+.006*Math.sin(time*1.35+index),rest);
   body.rotation.z=.036*b.walk*b.stride;
-  head.position.set(0,.48-.098*b.tuck-.05*b.sleep,.075+.075*b.walk+.058*b.tuck);
-  head.rotation.set(.012+.18*b.tuck-.56*b.walk-.73*restingLow+.31*b.sleep-.115*b.attention-.13*b.voice+.044*b.nibble,
-   b.look,.032*Math.sin(time*.72+index)+.069*b.ear*s);
+  head.position.set(0,mix(.48-.098*b.tuck,.51,rest),mix(.075+.075*b.walk+.058*b.tuck,-.055,rest));
+  head.rotation.set(mix(.012+.18*b.tuck-.56*b.walk-.73*restingLow-.115*b.attention-.13*b.voice+.044*b.nibble,-1.26,rest),
+   b.look-.12*s*rest,mix(.032*Math.sin(time*.72+index)+.069*b.ear*s,.075*s,rest));
   head.rotation.z-=.47*(b.boardTilt??0);
   chin.position.y=-.157-.057*b.voice-.030*b.nibble;
   mouth.visible=b.voice>.045;mouth.scale.y=.034*b.voice;
@@ -148,7 +173,9 @@ export function makePanda(parent,index){
    ears[i].rotation.z=(i?1:-1)*(-.18-.175*b.ear+.16*b.sleep+.12*b.attention);
   }
   for(const {hip,side} of legs){
-   hip.rotation.x=-.09-.43*b.tuck+.83*b.walk+.91*restingLow-.54*b.walk*b.stride*side;
+   hip.position.set(side*.267,-.268,-.045);
+   const seated=index===1?.34*still:0;
+   hip.rotation.x=mix(-.09+seated-.43*b.tuck+.83*b.walk+.91*restingLow-.54*b.walk*b.stride*side,.35,rest);
    hip.rotation.z=-side*.09*b.tuck;
   }
   for(const arm of arms){
@@ -173,9 +200,10 @@ export function makePanda(parent,index){
     else goal.lerp(loc.set(side*.27,.08,.39),b.reach*.72);
    }
    // 合眼后前掌收进胸下，腹部和下巴自然降到坡面。
-   goal.lerp(loc.set(side*.29,.055,.348),b.sleep);
+   goal.lerp(loc.set(side*.30,.54,.34),rest);
    arm.solve(goal);
   }
+  if(still>0)settlePaws(b,rest,restingLow,still);
   const ground=.008-clearance();
   root.position.y=(seat?mix(ground,.002-boardClearance(b),seat):ground)+(b.boardLift??0);
  }

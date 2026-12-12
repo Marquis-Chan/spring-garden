@@ -13,10 +13,10 @@ test('雨雪从眼前的混合值掉头，同一选择不会重播或累积成�
  assert.deepEqual([s.snow,s.rain],[0,0]);assert.equal(climate.select('winter'),false);
 });
 
-test('温暖地带窗内观雪，海底只看水面',()=>{
- for(const view of ['savanna','river','rainforest','coast','eucalyptus'])assert.equal(snowStyle(view),'window');
+test('地面场景都能下雪，海底只看水面',()=>{
+ for(const view of ['savanna','river','rainforest'])assert.equal(snowStyle(view),'ground');
  assert.equal(snowStyle('ocean'),'surface');
- for(const view of ['pond','grove','orchard','asia','ice','bamboo','ranch'])assert.equal(snowStyle(view),'ground');
+ for(const view of ['pond','grove','orchard','asia','ice','bamboo','ranch','coast','eucalyptus'])assert.equal(snowStyle(view),'ground');
 });
 
 test('在边缘外八像素的空隙松手可选原键，隔壁的按钮保持独立',()=>{

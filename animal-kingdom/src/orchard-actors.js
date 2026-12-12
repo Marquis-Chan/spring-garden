@@ -443,7 +443,8 @@ export function makeCorgi(T) {
     const voice = bark * (1 - rest);
     const inhale = Math.sin(time * (4.2 - rest * 1.6)) * 0.005;
     const bounce = Math.sin(stride*2) * run * 0.005;
-    body.position.y = 0.376 - rest * 0.112 + inhale + bounce;
+    // 卧下后胸腹落在前掌之间，头和肩一起降低，四个肉垫仍由地面单独定位。
+    body.position.y = 0.376 - rest * 0.166 + inhale * (1-.58*rest) + bounce;
     body.rotation.set(noseDown * 0.04 - voice * 0.052, 0, Math.sin(stride) * run * 0.014);
     head.position.set(rest * 0.039, 0.188 - noseDown * 0.130 - rest * 0.048, 0.377 - rest * 0.027);
     head.rotation.set(noseDown * 0.66 - voice * 0.16 + rest * 0.31 + run * Math.sin(stride * 2) * 0.033,
@@ -837,7 +838,7 @@ export function makeCat(T) {
     const weightShift = Math.sin(stride) * walk;
     const shoulderBob = Math.sin(stride * 2) * walk * 0.012;
     body.position.set(rest * -0.044 + weightShift * 0.012,
-      0.421 - reach * 0.081 - rest * 0.170 + inhale + shoulderBob, -0.072 + reach * 0.059);
+      0.421 - reach * 0.081 - rest * 0.237 + inhale * (1-.58*rest) + shoulderBob, -0.072 + reach * 0.059);
     body.rotation.set(reach * 0.22 + rest * 0.082, rest * -0.09, rest * -0.23 + weightShift * 0.038);
     // 收腹屈膝时脚掌仍踩在地上；探头只侧移肩颈，后腿继续支撑。
     body.position.y-=.16*hideCrouch-.18*hidePeek;
@@ -881,7 +882,8 @@ export function makeCat(T) {
       const lift = front && sign > 0 ? swat : 0;
       const x = sign * (front ? 0.138 : 0.155);
       const z = front ? 0.237 : -0.348;
-      const lower = reach * (front ? 0.115 : 0.034) + rest * 0.151 + .146*hideCrouch-.161*hidePeek;
+      // 后膝的毛比前腕厚，屈腿时留下毛皮厚度，脚掌仍按原位置落地。
+      const lower = reach * (front ? 0.115 : 0.034) + rest * (front ? .198 : .161) + .146*hideCrouch-.161*hidePeek;
       // 同侧后脚先迈，前脚随后。支撑期脚掌平贴地面，换脚时才抬腕。
       const cycle = T.MathUtils.euclideanModulo(stride / (2 * Math.PI) + (sign > 0 ? 0.5 : 0) - (front ? 0.22 : 0), 1);
       const support = 0.66;

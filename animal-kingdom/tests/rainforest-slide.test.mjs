@@ -31,6 +31,7 @@ test('一次轻点能完整滑下来，落地才发声，树上的伙伴接着�
   });
   assert.deepEqual([...new Set(sampler)],['approach','climb','ready','slide','landed']);
   assert.equal(events.filter(e=>e.type==='monkey-call').length,1);
+  assert.equal(events.filter(e=>e.reason==='slide-land').length,1);
   until(()=>rain.slide.leafKick>.5);
   until(()=>events.some(e=>e.type==='monkey-look-down'));
   until(()=>rain.slide.phase==='idle');

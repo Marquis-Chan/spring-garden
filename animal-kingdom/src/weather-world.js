@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {habitats} from './map-view.js';
-import {snowStyle} from './weather-climate.js';
+import {snowStyle,hasSnowWindow} from './weather-climate.js';
 import {weatherAtlas,makeWeatherCover} from './weather-cover.js';
 import {makeWeatherTracks} from './weather-tracks.js';
 import {nearestSite} from './weather-surfaces.js';
@@ -27,19 +27,23 @@ export function createWeatherWorld(refs){
  const {camera,scene}=refs,atlas=weatherAtlas(),cover=makeWeatherCover(refs);
  const root=new T.Group();root.name='天气落点';scene.add(root);
  const rain=batch(root,'远近的短雨线',new T.SphereGeometry(1,6,4),'#b7e1e2',maxFalls,.66);
- const snow=batch(root,'稀疏的六瓣雪片',snowCrystal(),'#f1f2db',maxFalls,.90);
+ const snow=batch(root,'稀疏的六瓣雪片',snowCrystal(),'#faffff',maxFalls,.94);
+ // 和雪芯共享位置矩阵，冰面、浅色天空和沙滩上也能看到细细的蓝灰边缘。
+ const rim=batch(root,'雪片冷色边缘',snow.geometry.clone().scale(1.24,1.24,1),'#76a6bb',maxFalls,.53);
+ rim.instanceMatrix=snow.instanceMatrix;rim.renderOrder=4;
+ snow.material.toneMapped=rim.material.toneMapped=false;
  const rippleGeo=new T.RingGeometry(.88,1,32);rippleGeo.rotateX(-Math.PI/2);
  const rings=batch(root,'水面上的雨雪涟漪',rippleGeo,'#d1f2e4',maxRings,.57);
  const contactSpot=batch(root,'地图上的第一处落点',new T.CircleGeometry(1,22).rotateX(-Math.PI/2),'#aabdb0',1,.7);
  const tracks=makeWeatherTracks(refs,root,atlas),pose=new T.Object3D(),surface={},projected=new T.Vector3();
  root.traverse(n=>{n.userData.weatherEffect=true;});
  const falls=[],contacts=[];
- let clock=0,credit=0,lastView=null,lastKind='clear',wet=0,frost=0;
+ let clock=0,credit=0,lastView=null,lastKind='clear',wet=0,frost=0,seedSnow=false;
  let source=10418,lastImpact=null,revision=-1,selectionTime=0,firstOnMap=false,solid=null;
  let slowTime=0,fastTime=0,lowDetail=false,densityFactor=1;
  const random=()=>{source=(Math.imul(source,1664525)+1013904223)>>>0;return source/4294967296;};
 
- function addFall(kind,view,rig,overview,focus){
+ function addFall(kind,view,rig,overview,focus,inFlight=false){
   const near=overview?nearestSite(rig.x,rig.z):view,p=habitats[near];
   if(!p||near==='ocean'&&!overview)return;
   const x=(overview?rig.x:rig.x*.70+p.x*.30)+(random()-.5)*(overview?15:8.8);
@@ -52,7 +56,8 @@ export function createWeatherWorld(refs){
   if(focus&&Math.hypot(x-focus.x,z-focus.z)<.84)return;
   if(!atlas.sample(x,z,surface))return;
   const top=Math.max(surface.y+.65,rig.y+(overview?2.2:2.75)+random()*1.63);
-  if(falls.length<maxFalls)falls.push({kind,site,x,z,y:top,phase:random()*6.283,
+  const y=inFlight?surface.y+.3+random()*(top-surface.y-.3):top;
+  if(falls.length<maxFalls)falls.push({kind,site,x,z,y,phase:random()*6.283,
    speed:kind==='rain'?4.7+random()*1.3:.77+random()*.45,size:.75+.54*random()});
  }
  function write(mesh){
@@ -90,6 +95,7 @@ export function createWeatherWorld(refs){
   if(slowTime>=2)lowDetail=true;else if(fastTime>=6)lowDetail=false;
   densityFactor=lowDetail?.40:Math.min(1,densityFactor+dt*.25);
   const changed=view!==lastView;
+  if(changed||travel||reduced||kind!==lastKind)seedSnow=kind==='snow'&&!overview;
   if(changed||travel){
    falls.length=contacts.length=0;credit=0;solid=null;
    if(travel||!overview)firstOnMap=false;
@@ -105,7 +111,7 @@ export function createWeatherWorld(refs){
   const windowSite=overview&&rig?nearestSite(rig.x,rig.z):view;
   const destination=overview?habitats[windowSite]:focus;
   const glow=cover.windowLight.value;
-  if(!travel&&kind==='snow'&&snowStyle(windowSite)==='window'&&destination&&windowAge>=0&&windowAge<1){
+  if(!travel&&kind==='snow'&&hasSnowWindow(windowSite)&&destination&&windowAge>=0&&windowAge<1){
    const phase=reduced?1:T.MathUtils.smoothstep(windowAge,.07,.67);
    const intensity=T.MathUtils.smoothstep(windowAge,0,.13)*(1-T.MathUtils.smoothstep(windowAge,.72,1));
    glow.set(destination.x+(1-phase)*1.34,destination.z-(1-phase)*.74,intensity*(1-.72*shade),night);
@@ -116,11 +122,17 @@ export function createWeatherWorld(refs){
   const allow=rig&&!travel&&!reduced&&view!=='ocean';
   const falling=kind==='rain'?weather.rain:weather.snow;
   if(allow&&kind!=='clear'&&(kind==='rain'||overview||snowStyle(view)==='ground')){
-   // 先让主落点完成一次接触，再出现周围的细雨，地图和窄屏的粒子额外减量。
-   const delay=overview?.65:1.65;
-   const density=(overview?.55:1)*(camera.right-camera.left<7?.72:1)*(1-.21*night)*densityFactor;
+   // 带着雪切换场景时，空中已经有高低错落的雪片，不用再等它们从镜头外飘下来。
+   if(seedSnow&&falling>.38){
+    seedSnow=false;
+    for(let i=0;i<18&&falls.length<(lowDetail?10:14);i++)addFall(kind,view,rig,false,focus,true);
+   }
+   const snowy=kind==='snow';
+   const delay=(overview||snowy) ? .65 : 1.65;
+   const density=(overview?.55:1)*(camera.right-camera.left<7?.72:1)*(1-.21*night)*(snowy?Math.max(.65,densityFactor):densityFactor);
    if(clock-selectionTime>delay){
-    credit=Math.min(3,credit+falling*dt*(kind==='rain'?14:5.25)*density);
+    const rate=snowy?8.5:14;
+    credit=Math.min(3,credit+falling*dt*rate*density);
     while(credit>=1){credit--;addFall(kind,view,rig,overview,focus);}
    }
   }
@@ -152,7 +164,7 @@ export function createWeatherWorld(refs){
     const h=Math.min(.12*scale,(f.y-hit.y)*.8);
     pose.position.set(f.x,f.y,f.z);pose.rotation.set(0,0,-.063);pose.scale.set(.0105*scale,h,.0105*scale);write(rain);
    }else{
-    const radius=.056*scale;
+    const radius=(overview?.066:clamp((rig?.height??7)*.011,.072,.105))*scale;
     pose.position.set(f.x,f.y,f.z);pose.quaternion.copy(camera.quaternion);pose.rotateZ(f.phase+clock*.5);
     pose.scale.setScalar(radius);write(snow);
    }
@@ -173,7 +185,8 @@ export function createWeatherWorld(refs){
    contactSpot.material.color.set(solid.kind==='snow'?'#e8efdd':'#587e72');
    contactSpot.material.opacity=.62*(1-t);write(contactSpot);
   }
-  rain.material.opacity=.60+.16*night;snow.material.opacity=.82-.13*night;
+  rain.material.opacity=.60+.16*night;snow.material.opacity=.94-.18*night;
+  rim.count=snow.count;rim.visible=rim.count>0;
   for(const mesh of [rain,snow,rings,contactSpot]){mesh.visible=mesh.count>0;if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;}
   tracks.update(view,clock,frost,!overview&&!travel&&kind==='snow'&&snowStyle(view)==='ground',lowDetail);
   root.visible=wet+frost>0||falls.length>0||contacts.length>0;

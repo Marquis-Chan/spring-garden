@@ -1,4 +1,8 @@
+import {forwardStep} from './state.js';
 import {blink,clay,closedShape,eye,group,legPart,makeLeg,mesh,paintSphere,tube} from './savanna-actors.js';
+
+// 掌心托着食物移到嘴角时，两者之间的本地偏移。
+export const bearBiteOffset={x:.059,y:-.020,z:.045};
 
 export function makeMoonBear(T,groundAt){
  const root=group(T,null,'亚洲黑熊'),trunk=group(T,root,'肩胸'),head=group(T,trunk,'熊头',[0,.42,.16]);
@@ -66,7 +70,7 @@ export function makeMoonBear(T,groundAt){
   const c=Math.cos(yaw),d=Math.sin(yaw);
   for(const {leg,side,front} of legs){
    const phase=stride+((front?side:-side)>0?Math.PI:0),x=side*(front?.219:.252),z=front?.345:-.389;
-   const travel=Math.cos(phase)*gait*(front?.110:.159);
+   const travel=forwardStep(phase)*gait*.110;
    const lift=Math.max(0,Math.sin(phase))*gait*.115;
    const floor=worldX===undefined?0:groundAt(worldX+x*c+(z+travel)*d,worldZ-x*d+(z+travel)*c)-worldY;
    toe.set(x,floor+lift,z+travel);
@@ -76,7 +80,7 @@ export function makeMoonBear(T,groundAt){
     toe.lerp(standPaw.set(x,.756,.266),raised);
     if(side>0){
      reachPoint.set(reachX,Math.max(floor,reachY-.056),reachZ);
-     snackPoint.copy(toMouth);snackPoint.x+=.059;snackPoint.y-=.076;snackPoint.z+=.045;
+     snackPoint.copy(toMouth).add(bearBiteOffset);snackPoint.y-=.056;
      if(hold)toe.copy(reachPoint).lerp(snackPoint,bring);
      else toe.lerp(snackPoint,bring).lerp(reachPoint,reach);
      paw.position.copy(toe);paw.position.y+=.056;

@@ -64,7 +64,7 @@ export function weatherMeshes(refs){
   thicket?.hintNodes.leaf,canopy?.hintNodes.dropBanana,canopy?.hintNodes.bananas,canopy?.hintNodes.berry,
   coastView?.hintNodes.crab,coastView?.hintNodes.fry,coastView?.hintNodes.pool,iceView?.hintNodes.bear,iceView?.hintNodes.fish);
  for(const key of ['koala','silvereye','wallaby','hedgehog'])omit(gumView?.hintNodes[key]);
- omit(bambooView?.bears.map(b=>b.root),bambooView?.seesaw.base,bambooView?.seesaw.beam);
+ omit(bambooView?.bears.map(b=>b.root),bambooView?.shoot.root,bambooView?.seesaw.base,bambooView?.seesaw.beam);
  if(ranchView)omit(...Object.values(ranchView.indexedHints));
  const nodes=[];
  function visit(node){

@@ -1,8 +1,9 @@
-const warmHomes=new Set(['savanna','river','rainforest','coast','eucalyptus']);
+// 暖地保留观雪窗的寻光互动，窗子不再决定场景内是否下雪。
+const windowSites=new Set(['savanna','river','rainforest']);
+export function hasSnowWindow(view){return windowSites.has(view);}
 
 export function snowStyle(view){
- if(view==='ocean')return 'surface';
- return warmHomes.has(view)?'window':'ground';
+ return view==='ocean'?'surface':'ground';
 }
 
 // 天气只表示此刻的天空；昼夜和动物自己的动作继续由各自状态管理。

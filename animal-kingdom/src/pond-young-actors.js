@@ -119,7 +119,8 @@ export function makeDuckling(T, { scale = 1, adult = false, feather = '#eec665' 
     const downLook = dip * (1 - rest), voice = call * (1 - rest);
     const clock = paddle * circle;
     const roll = Math.sin(clock) * rowing;
-    torso.position.y = .119 + Math.sin(time*3.1)*.005 + Math.sin(clock*2)*rowing*.012 - rest*.011;
+    // 小鸭也要有吃水深度，划水或打盹时不能只剩脚蹼碰水。
+    torso.position.y = .094 + Math.sin(time*3.1)*.005 + Math.sin(clock*2)*rowing*.009 - rest*.013;
     torso.rotation.set(downLook*.097-rowing*.036+.033*headUp, 0, roll*.052);
     head.position.set(.016*rest, .195 + .062*headUp*(1-rest) - downLook*.215 - rest*.026,
       .151 + .046*downLook - .104*rest);

@@ -1,4 +1,4 @@
-import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
+import {sleepStep, clamp, idleClockRate, ease, forwardStep, idleDelay, mix } from './state.js';
 import {createMonkeySlide,slideSurface} from './rainforest-slide.js';
 
 export const rainPoints = {
@@ -35,7 +35,7 @@ const valid = (index, list) => Number.isInteger(index) && index >= 0 && index < 
 export function groundMonkeyFoot(gait, stride, side, fore = false, sit = 0) {
   const phase = stride + (side < 0 ? 0 : Math.PI) + (fore ? Math.PI + .24 : 0);
   return { x: side * (fore ? .159+.16*sit : .122+.038*sit),
-    z: (fore ? .25-.16*sit : -.054+.28*sit) + .143 * gait * Math.cos(phase),
+    z: (fore ? .25-.16*sit : -.054+.28*sit) + .143 * gait * forwardStep(phase),
     lift: .086 * gait * Math.max(0, Math.sin(phase)) };
 }
 
@@ -350,6 +350,8 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
         dropBanana.rotation = 0;
         dropBanana.phase = 'ground';
         bananaLandedAt = time;
+        // 走到一半听见落果就先停步，不能头已转向香蕉，双脚还在沿旧路线走。
+        if(groundMove?.action==='routine')groundMove=null;
         emit({ type: 'drop-banana-land', id: dropBanana.id, ...position(dropBanana) });
       }
     } else if (dropBanana.phase === 'ground') {
@@ -365,7 +367,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   function moveGroundMonkey(to, action) {
     const from = position(groundMonkey);
     const length=distance(from,to),quiet=action==='routine';
-    const turnIn=quiet ? Math.max(.12,Math.abs(angleDelta(groundMonkey.yaw,bearing(from,to)))/6.5) : 0;
+    const turnIn=Math.max(quiet?.12:0,Math.abs(angleDelta(groundMonkey.yaw,bearing(from,to)))/6.5);
     groundMove = { at:time, from,to, action,turnIn,
       duration:quiet ? Math.max(.55,length*1.45+.18) : Math.max(.29,length*.78+.21) };
   }
@@ -416,7 +418,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
       actor.followSurface=slide.state.phase!=='idle';
       if(landed&&active&&!night&&!slide.state.closing){
         groundNotice={at:time,point:position(actor)};monkeyNext=routineTime+2;
-        groundCallAt=time;emit({type:'monkey-call',animal:'groundMonkey',...position(actor)});
+        groundCallAt=time;emit({type:'monkey-call',animal:'groundMonkey',reason:'slide-land',...position(actor)});
       }
       actor.sleep=sleepStep(actor.sleep,false,dt);
       if(slide.state.phase==='idle'){groundSide=0;groundNext=routineTime+idleDelay(2.75);}
@@ -441,13 +443,13 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
       actor.x = mix(from.x, to.x, travel);
       actor.z = mix(from.z, to.z, travel);
       actor.gait = (action==='routine' ? .70 : .93) * pulse(progress);
-      if (action==='routine') actor.stride += distance(prev,actor)*15.5;
-      else actor.stride = 6.28 * age * 3.65;
+      actor.stride += distance(prev,actor)*(action==='routine' ? 15.5 : 13.5);
       heading = bearing(from, to);
       if (progress === 1) {
         groundMove = null;
         if (action === 'pickup') { groundFoodAt = time + .075; groundRevealYaw = null; }
         if (action === 'routine') groundSide = 1-groundSide;
+        if (action === 'return') groundSide = 0;
         groundNext = routineTime + idleDelay(2.75);
       }
     }

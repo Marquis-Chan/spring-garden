@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {group,mesh,clay,closedShape,paintSphere} from './savanna-actors.js';
 import {grazingTuft,hedgehogDoor} from './gum-ground-state.js';
+import {forwardStep} from './state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const tau=Math.PI*2;
@@ -170,19 +171,28 @@ function hedgehogModel(parent){
  const legs=[];
  for(const side of [-1,1])for(const z of [-.245,.116]){
   const leg=group(T,trunk,'腹下的小短腿',[side*.133,.120,z]);
-  oval(leg,'覆着绒毛的小腿',darkFur,0,-.042,0,.034,.061,.034);
-  oval(leg,'踩着落叶的小脚',darkFur,0,-.099,.016,.033,.019,.050);legs.push(leg);
+  const shin=oval(leg,'覆着绒毛的小腿',darkFur,0,-.042,0,.034,.061,.034);
+  const paw=oval(leg,'踩着落叶的小脚',darkFur,0,-.099,.016,.033,.019,.050);
+  legs.push({shin,paw,side});
  }
  const focus=marker(head,'鼻梁上的点按中心',0,.04,.161);
  return {root,focus,pose(s,t){
   root.visible=s.visible;root.position.set(Math.sin(hedgehogDoor.yaw)*s.dist,0,Math.cos(hedgehogDoor.yaw)*s.dist);
   root.rotation.y=hedgehogDoor.yaw+Math.PI*s.turn;
-  const walk=['out','home','hide','home-turn'].includes(s.action)?1:0;
+  const walk=s.gait;
   trunk.position.y=.006*walk*Math.abs(Math.sin(s.feet))+.003*(1-walk)*Math.sin(t*1.2);
   head.rotation.x=s.bite*(.45+.025*Math.sin(t*8))-(s.action==='peek'?.12:0);
   head.rotation.y=(s.action==='peek'?.25:.24*s.bite)*Math.sin(t*2.2);
   snout.position.y=-.022+.006*Math.sin(t*12);
-  legs.forEach((leg,i)=>{leg.rotation.x=.45*walk*Math.sin(s.feet+(i===0||i===3?0:Math.PI));});
+  legs.forEach(({shin,paw,side},i)=>{
+   const phase=s.feet+(i===0||i===3?0:Math.PI);
+   const reach=.048*walk*forwardStep(phase)*(s.action==='home-turn'?-side:1);
+   const height=.101+trunk.position.y-.033*walk*Math.max(0,Math.sin(phase));
+   paw.position.set(0,-height,.016+reach);
+   shin.position.set(0,-height*.5,reach*.5);
+   shin.rotation.x=-Math.atan2(reach,height);
+   shin.scale.y=Math.hypot(height,reach)*.5+.012;
+  });
  }};
 }
 
