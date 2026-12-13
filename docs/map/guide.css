@@ -82,6 +82,12 @@ kbd {
 details { border-block: 1px dashed #9fab8a; margin-top: 32px }
 summary { padding: 16px 0; font-weight: 700; cursor: pointer }
 details p { margin-top: 0 }
+#dad-note { margin-top: 0; border-top: 0; scroll-margin-top: 1rem }
+#dad-note summary { text-wrap: balance }
+#dad-note p:last-child {
+  margin: 22px 0 26px; padding-left: 16px; border-left: 4px solid #edb544;
+  color: var(--ink); font-weight: 700;
+}
 footer { gap: 14px; margin: 50px auto 30px; font-size: 14px; color: var(--soft) }
 @media (max-width: 915px) {
   .swipe { display: inline; font-weight: 400 }

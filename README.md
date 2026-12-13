@@ -56,3 +56,20 @@ npm run build
 The output is `animal-kingdom/动物王国.html`. The classic source lives at the repository root. The [site builder](tools/build-site.mjs) packages both games and the [interactive map in three languages](tools/family-guide.mjs) for GitHub Pages.
 
 Original code and art are [MIT licensed](LICENSE). Recordings have separate licenses. Check the credits for the edition you’re using before reusing audio from [Animal Kingdom](animal-kingdom/THIRD_PARTY_NOTICES.md) or the [classic game](THIRD_PARTY_NOTICES.md).
+
+<details>
+<summary><strong>A dad’s note · How the hippo got a toothbrush</strong></summary>
+
+Tap & Play Animal Kingdom started out as a little toy I made for my daughter.
+
+One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. The hippo opened its mouth wide, and my daughter stood there watching. She couldn’t get enough of it.
+
+Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?” She’d grin and open wide.
+
+And that’s how the hippo in this game got a toothbrush.
+
+The seesaw and the slide came from her everyday life, too. Whenever she gets to know a new animal, I find it a home on the map. That way, even after we get home, she can go and play with her new friend.
+
+**Little by little, she discovers the world. Little by little, I turn it into a place she can play.**
+
+</details>

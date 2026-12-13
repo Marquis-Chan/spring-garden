@@ -162,6 +162,36 @@ ${alternates}
     <a href="${play}">${t('一起去逛逛','Start exploring', 'いっしょに遊ぶ')} →</a>
     <details><summary>${t('没网也能玩吗？','Can we play offline?', 'オフラインでも遊べますか？')}</summary>
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}<a href="${download}">${t('下载离线版','Download the game', 'ゲームをダウンロード')}</a>${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
+    <details id="dad-note">
+      <summary>${t(
+        '爸爸的小记 · 河马的牙刷是怎么来的？',
+        'A dad’s note · How the hippo got a toothbrush',
+        'パパのこぼれ話 · カバに歯ブラシがあるわけ')}</summary>
+      <p>${t(
+        '《点点动物王国》起初是我给女儿做的一件小玩具。',
+        'Tap &amp; Play Animal Kingdom started out as a little toy I made for my daughter.',
+        '『タッチであそぼ！どうぶつ王国』は、もともと僕が娘のために作った小さなおもちゃでした。')}</p>
+      <p>${t(
+        '有一回，我带女儿去动物园，正赶上饲养员给河马刷牙。河马把嘴张得老大，她就在一旁看呀看，怎么也看不够。',
+        'One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. The hippo opened its mouth wide, and my daughter stood there watching. She couldn’t get enough of it.',
+        'ある日、娘と動物園に行くと、ちょうど飼育員さんがカバの歯を磨いていました。大きな口をあーんと開けるカバに、娘はすっかり夢中。いつまでもじっと見ていました。')}</p>
+      <p>${t(
+        '后来在家，碰上她不肯刷牙，我们就问她：“咱们学学那只河马，好不好？”她一听就乐了，嘴巴张得大大的。',
+        'Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?” She’d grin and open wide.',
+        'それから、家で娘が歯みがきを嫌がると、「カバさんのまね、してみようか？」と声をかけるようになりました。すると、にこっと笑って、大きくあーん。')}</p>
+      <p>${t(
+        '于是，游戏里的河马也有了一把牙刷。',
+        'And that’s how the hippo in this game got a toothbrush.',
+        'そんなわけで、ゲームのカバにも歯ブラシを一本。')}</p>
+      <p>${t(
+        '跷跷板、滑滑梯，也都是从她的日常里搬来的。每当她认识一种新动物，我就在地图上给它找个家。这样，回家以后，她还能去找这个新朋友玩。',
+        'The seesaw and the slide came from her everyday life, too. Whenever she gets to know a new animal, I find it a home on the map. That way, even after we get home, she can go and play with her new friend.',
+        'シーソーもすべり台も、娘の毎日の遊びから生まれました。娘が新しい動物を覚えるたびに、地図の中にその子の居場所を作ります。家に帰ってからも、新しいお友だちに会いに行けるように。')}</p>
+      <p>${t(
+        '她一点点认识这个世界，我就一点点把这个世界做给她玩。',
+        'Little by little, she discovers the world. Little by little, I turn it into a place she can play.',
+        '娘が少しずつ世界を知っていく。その世界を、僕も少しずつ、娘の遊び場にしています。')}</p>
+    </details>
   </section>
 </main>
 <footer><span>${name}</span><a href="${repo}${language.readme}">${t('在 GitHub 查看源码','Source on GitHub', 'GitHub で見る')} ↗</a></footer>
