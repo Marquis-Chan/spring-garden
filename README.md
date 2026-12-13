@@ -58,18 +58,34 @@ The output is `animal-kingdom/动物王国.html`. The classic source lives at th
 Original code and art are [MIT licensed](LICENSE). Recordings have separate licenses. Check the credits for the edition you’re using before reusing audio from [Animal Kingdom](animal-kingdom/THIRD_PARTY_NOTICES.md) or the [classic game](THIRD_PARTY_NOTICES.md).
 
 <details>
-<summary><strong>A dad’s note · How the hippo got a toothbrush</strong></summary>
+<summary><strong>A dad’s note · I built my daughter an animal playground with code</strong></summary>
 
-Tap & Play Animal Kingdom started out as a little toy I made for my daughter.
+All I wanted to do at first was plant a few flowers for my daughter.
 
-One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. The hippo opened its mouth wide, and my daughter stood there watching. She couldn’t get enough of it.
+Who knew an elephant would move in?
 
-Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?” She’d grin and open wide.
+Back then, she loved flowers and plants. So I made her a little garden she could explore with a tap of her finger. That’s where the game got its first name, Spring Garden.
+
+Then she learned about elephants, and soon she was getting to know all sorts of animals. With each new friend, I found myself wondering, “Could we invite this one into the garden, too?”
+
+As more animals moved in, the garden grew. Soon there were forests, grasslands and even an ocean.
+
+Some of the things you can do here have little stories of their own.
+
+One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. My daughter was fascinated. She stood there watching for the longest time.
+
+Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?”
+
+She’d grin and open wide.
 
 And that’s how the hippo in this game got a toothbrush.
 
-The seesaw and the slide came from her everyday life, too. Whenever she gets to know a new animal, I find it a home on the map. That way, even after we get home, she can go and play with her new friend.
+The seesaw, the slide… so much of what you can play with here comes from the little things that make her happy every day.
 
-**Little by little, she discovers the world. Little by little, I turn it into a place she can play.**
+I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.
+
+**Little by little, she discovers the world. And little by little, I turn it into a place she can play.**
+
+— A first-time dad
 
 </details>

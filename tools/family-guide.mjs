@@ -164,33 +164,65 @@ ${alternates}
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}<a href="${download}">${t('下载离线版','Download the game', 'ゲームをダウンロード')}</a>${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
     <details id="dad-note">
       <summary>${t(
-        '爸爸的小记 · 河马的牙刷是怎么来的？',
-        'A dad’s note · How the hippo got a toothbrush',
-        'パパのこぼれ話 · カバに歯ブラシがあるわけ')}</summary>
+        '写在最后 · 我用代码，给女儿建了一座动物游乐园',
+        'A dad’s note · I built my daughter an animal playground with code',
+        'おわりに · 娘のために、コードで動物たちの遊園地を作りました')}</summary>
       <p>${t(
-        '《点点动物王国》起初是我给女儿做的一件小玩具。',
-        'Tap &amp; Play Animal Kingdom started out as a little toy I made for my daughter.',
-        '『タッチであそぼ！どうぶつ王国』は、もともと僕が娘のために作った小さなおもちゃでした。')}</p>
+        '最开始，我只想给女儿种点花花草草。',
+        'All I wanted to do at first was plant a few flowers for my daughter.',
+        '最初は、娘のためにちょっと草花を植えてあげたかっただけなんです。')}</p>
       <p>${t(
-        '有一回，我带女儿去动物园，正赶上饲养员给河马刷牙。河马把嘴张得老大，她就在一旁看呀看，怎么也看不够。',
-        'One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. The hippo opened its mouth wide, and my daughter stood there watching. She couldn’t get enough of it.',
-        'ある日、娘と動物園に行くと、ちょうど飼育員さんがカバの歯を磨いていました。大きな口をあーんと開けるカバに、娘はすっかり夢中。いつまでもじっと見ていました。')}</p>
+        '谁能想到，后来连大象都住进来了。',
+        'Who knew an elephant would move in?',
+        'まさか、あとからゾウまで引っ越してくるとは。')}</p>
       <p>${t(
-        '后来在家，碰上她不肯刷牙，我们就问她：“咱们学学那只河马，好不好？”她一听就乐了，嘴巴张得大大的。',
-        'Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?” She’d grin and open wide.',
-        'それから、家で娘が歯みがきを嫌がると、「カバさんのまね、してみようか？」と声をかけるようになりました。すると、にこっと笑って、大きくあーん。')}</p>
+        '那时候，女儿很喜欢花花草草。于是，我给她做了一个可以用小手点一点、玩一玩的小花园。那也是这个游戏最初的名字——《春日小花园》。',
+        'Back then, she loved flowers and plants. So I made her a little garden she could explore with a tap of her finger. That’s where the game got its first name, Spring Garden.',
+        '当時、娘は草花が大好きでした。そこで、小さな指でちょんちょんと触って遊べる庭を作りました。このゲームの最初の名前は『はるのにわ』でした。')}</p>
+      <p>${t(
+        '后来，她开始认识大象，认识越来越多的小动物。每当她认识一个新朋友，我就想着，能不能也把它请到小花园里来？',
+        'Then she learned about elephants, and soon she was getting to know all sorts of animals. With each new friend, I found myself wondering, “Could we invite this one into the garden, too?”',
+        'やがて娘はゾウを覚え、いろんな動物を知っていきました。娘に新しい友だちができるたびに、僕は「この子も庭に呼べないかな？」と考えるようになりました。')}</p>
+      <p>${t(
+        '就这样，小花园慢慢住进了越来越多的动物，也渐渐有了森林、草原和海洋。',
+        'As more animals moved in, the garden grew. Soon there were forests, grasslands and even an ocean.',
+        'そうやって庭の仲間が増えるうちに、森ができ、草原が広がり、とうとう海までできました。')}</p>
+      <p>${t(
+        '游戏里还有一些小小的互动，藏着我们生活里的故事。',
+        'Some of the things you can do here have little stories of their own.',
+        '遊びのきっかけになった、娘とのちょっとした思い出もあります。')}</p>
+      <p>${t(
+        '有一次带女儿去动物园，恰好看到饲养员在给河马刷牙。她觉得特别有趣，站在那里看了好久好久。',
+        'One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. My daughter was fascinated. She stood there watching for the longest time.',
+        'ある日、娘と動物園に行くと、ちょうど飼育員さんがカバの歯を磨いていました。娘はすっかり夢中で、いつまでもじっと見ていました。')}</p>
+      <p>${t(
+        '后来，每当她不愿意刷牙时，我们就会问她：“咱们学学河马，好不好？”',
+        'Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?”',
+        'それから、家で娘が歯みがきを嫌がると、「カバさんのまね、してみようか？」と声をかけるようになりました。')}</p>
+      <p>${t(
+        '她便开心地把嘴巴张得大大的。',
+        'She’d grin and open wide.',
+        'すると、にっこり笑って、大きくあーん。')}</p>
       <p>${t(
         '于是，游戏里的河马也有了一把牙刷。',
         'And that’s how the hippo in this game got a toothbrush.',
         'そんなわけで、ゲームのカバにも歯ブラシを一本。')}</p>
       <p>${t(
-        '跷跷板、滑滑梯，也都是从她的日常里搬来的。每当她认识一种新动物，我就在地图上给它找个家。这样，回家以后，她还能去找这个新朋友玩。',
-        'The seesaw and the slide came from her everyday life, too. Whenever she gets to know a new animal, I find it a home on the map. That way, even after we get home, she can go and play with her new friend.',
-        'シーソーもすべり台も、娘の毎日の遊びから生まれました。娘が新しい動物を覚えるたびに、地図の中にその子の居場所を作ります。家に帰ってからも、新しいお友だちに会いに行けるように。')}</p>
+        '还有跷跷板、滑滑梯……许多这样的玩法，都来自她平日里的小小快乐。',
+        'The seesaw, the slide… so much of what you can play with here comes from the little things that make her happy every day.',
+        'シーソーも、すべり台も。娘が毎日の暮らしの中で見つけた小さな楽しみが、こうしてゲームの中の遊びになっています。')}</p>
       <p>${t(
-        '她一点点认识这个世界，我就一点点把这个世界做给她玩。',
-        'Little by little, she discovers the world. Little by little, I turn it into a place she can play.',
+        '说起来，我也不知道这座动物王国最后会有多大。大概还得看她接下来，又会喜欢上什么。',
+        'I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.',
+        'このどうぶつ王国がどこまで大きくなるのか、僕にもわかりません。きっと、娘が次に何を好きになるか次第です。')}</p>
+      <p class="closing">${t(
+        '她在一点点认识这个世界，而我，在一点点把这个世界做给她玩。',
+        'Little by little, she discovers the world. And little by little, I turn it into a place she can play.',
         '娘が少しずつ世界を知っていく。その世界を、僕も少しずつ、娘の遊び場にしています。')}</p>
+      <p>${t(
+        '—— 一个初为人父的爸爸',
+        '— A first-time dad',
+        '新米パパより')}</p>
     </details>
   </section>
 </main>
