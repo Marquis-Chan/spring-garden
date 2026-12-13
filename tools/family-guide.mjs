@@ -133,6 +133,24 @@ ${alternates}
       </div>
     </div>
   </section>
+  <section class="note little-hands">
+    <h2>${t(
+      '“是我把天变黑的！”',
+      '“I made it nighttime!”',
+      '「ほら、夜にできたよ！」')}</h2>
+    <p>${t(
+      '“我自己来！”两岁左右的孩子，有时就想亲手试一试。于是，我把键盘上最长的那颗键留给了小手。',
+      'At two, “By myself!” can be half the fun. That’s why I saved the longest key on the keyboard for little hands.',
+      '2歳ごろの「じぶんでやる！」という気持ちを大切にしたくて、キーボードでいちばん長いキーを、小さな手のために選びました。')}</p>
+    <p>${t(
+      '在地图上，让孩子按一下<kbd>空格键</kbd>，天就黑了。再按一下，太阳又出来了。',
+      'On the map, let your child press <kbd>Space</kbd>. The sun sets. One more press brings it back.',
+      '地図を開いたら、お子さんに<kbd>スペースキー</kbd>を押してもらってください。空が暗くなります。もう一度押すと、またお日さまが顔を出します。')}</p>
+    <p>${t(
+      '到了池塘，你先点一下泡泡，接下来就交给孩子。按一下<kbd>空格键</kbd>，青蛙就再跳一次。等熊猫宝宝坐上跷跷板，再按同一颗键，跷跷板就动了。哪怕还握不稳鼠标，孩子也能感受到那份得意——“看，是我让它动的！”',
+      'Now tap a bubble at the pond, then let your child press <kbd>Space</kbd> to make the frog jump again. Start the panda seesaw and the same key tips the board. You can put the mouse down and let them take the lead.',
+      '池のシャボン玉をひとつタップしたら、あとはお子さんの番。<kbd>スペースキー</kbd>を押すと、カエルがもう一度ぴょん！ 子パンダがシーソーに乗ったら、同じキーでぎっこん、ばったん。まだマウスが使えなくても、自分の手で遊べます。')}</p>
+  </section>
   <section class="ideas">
     <h2>${t('第一站，不妨这样问','Three questions to start with', 'こんなふうに話しかけてみよう')}</h2>
     <div class="photos">${photos}</div>

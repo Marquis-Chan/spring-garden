@@ -12,6 +12,14 @@ I made this free animal game for **children around age two** and their grown-ups
 
 [![Tap to play. A panoramic view of Animal Kingdom from the pond and farm to the ice and ocean.](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
+## “I made it nighttime!”
+
+At two, “By myself!” can be half the fun. That’s why I saved the longest key on the keyboard for little hands.
+
+On the map, let your child press **Space**. The sun sets. One more press brings it back.
+
+Now tap a bubble at the pond, then let your child press **Space** to make the frog jump again. Start the panda seesaw and the same key tips the board. You can put the mouse down and let them take the lead.
+
 ## Who shall we visit first?
 
 Let your child point to a picture. **Tap it to go straight there.**

@@ -70,6 +70,12 @@ h3 { font-size: clamp(18px,2vw,21px); margin: 23px 0 6px }
 .story p, .note p { color: var(--soft); line-height: 1.85 }
 .note { max-width: 620px; margin: auto }
 .note p { margin: 14px 0; text-wrap: pretty }
+.little-hands { margin-top: clamp(44px,6vw,72px) }
+kbd {
+  display: inline-block; font: inherit; font-weight: 700; font-size: .92em;
+  line-height: 1.5; padding: 0 .9em; margin: 0 .1em; border-radius: .42em;
+  color: var(--ink); background: #fffef8; border: 1px solid #b8c6ae; box-shadow: 0 2px #b8c6ae;
+}
 .note a { color: var(--forest); text-decoration: underline; text-underline-offset: 4px; font-weight: 700 }
 details { border-block: 1px dashed #9fab8a; margin-top: 32px }
 summary { padding: 16px 0; font-weight: 700; cursor: pointer }
