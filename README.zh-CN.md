@@ -1,4 +1,4 @@
-# 春日小花园 · 动物王国
+# 点点动物王国
 
 [English](README.md) · **中文** · [日本語](README.ja.md)
 

@@ -16,8 +16,10 @@ a:focus-visible, .scroll:focus-visible, summary:focus-visible { outline: 4px sol
 a:hover, summary:hover { color: #9e411c }
 img { display: block; width: 100%; height: auto }
 header, footer, nav, .brand, .instructions { display: flex; align-items: center; justify-content: space-between }
-header { padding: 22px 0; gap: 32px }
-.brand { gap: 9px; font-size: 22px; font-weight: 900; letter-spacing: .03em }
+header { padding: 22px 0; gap: 20px }
+.brand { justify-content: flex-start; text-wrap: balance; line-height: 1.25; gap: 9px; font-size: 22px; font-weight: 900; letter-spacing: .03em }
+.name-part { display: inline-block; white-space: nowrap }
+.brand svg, nav, .download, footer a { flex-shrink: 0 }
 nav { margin-left: auto; gap: 20px; font-weight: 700 }
 nav a, .download { padding: 11px 0 }
 nav [aria-current] { border-bottom: 3px solid #edb544; padding-top: 3px }
@@ -80,16 +82,16 @@ kbd {
 details { border-block: 1px dashed #9fab8a; margin-top: 32px }
 summary { padding: 16px 0; font-weight: 700; cursor: pointer }
 details p { margin-top: 0 }
-footer { margin: 50px auto 30px; font-size: 14px; color: var(--soft) }
+footer { gap: 14px; margin: 50px auto 30px; font-size: 14px; color: var(--soft) }
 @media (max-width: 915px) {
   .swipe { display: inline; font-weight: 400 }
   .scroll { border-radius: 18px }
 }
 @media (max-width: 700px) {
   body { width: 92% }
-  header { padding: 10px 0; flex-wrap: wrap; gap: 0 12px }
+  header { padding: 10px 0; display: grid; grid-template-columns: 1fr auto; gap: 0 10px }
   .download { order: 1; font-size: 14px }
-  nav { order: 2; width: 100%; justify-content: center }
+  nav { grid-column: 1 / -1; order: 2; width: 100%; justify-content: center }
   .brand { font-size: 17px; gap: 4px }
   .brand svg { width: 36px }
   nav { font-size: 14px; gap: 14px }
@@ -108,6 +110,8 @@ footer { margin: 50px auto 30px; font-size: 14px; color: var(--soft) }
 }
 .pin:is([href$="-orchard"],[href$="-savanna"],[href$="-river"])::after { top: -4px; bottom: auto }
 @media (max-width: 380px) {
+  .brand:lang(ja) { font-size: 15px }
+  .brand:lang(ja) svg { width: 29px }
   .instructions { font-size: 12px; margin-inline: 0; gap: 4px; flex-wrap: wrap }
   .pin[href$="-bamboo"] { margin-left: -12px }
 }

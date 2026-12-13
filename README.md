@@ -1,4 +1,4 @@
-# Spring Garden · Animal Kingdom
+# Tap & Play Animal Kingdom
 
 **English** · [中文](README.zh-CN.md) · [日本語](README.ja.md)
 

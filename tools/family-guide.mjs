@@ -39,15 +39,15 @@ const stories = [
 
 const languages = [
   {lang:'en', label:'English', locale:'en_US', dir:'', readme:'', index:1,
-    title:'Spring Garden · A free animal game for toddlers around age 2',
+    title:'Tap &amp; Play Animal Kingdom | Free animal game for toddlers around age 2',
     description:'Pop bubbles with a frog or join a panda cub on the seesaw. Pick an animal on the map to play together. No ads, sign-up or installation.',
     alt:'Animal Kingdom from the frog pond to the ocean'},
   {lang:'zh-CN', label:'中文', locale:'zh_CN', dir:'zh/', readme:'/blob/main/README.zh-CN.md', index:0,
-    title:'动物王国全景地图｜陪 2 岁宝宝玩的免费动物小游戏',
+    title:'点点动物王国｜陪 2 岁宝宝玩的免费动物小游戏',
     description:'点一下彩色泡泡，看青蛙跳起来把它顶破。再去竹林，陪熊猫宝宝玩跷跷板。和孩子一起逛 13 个动物家园，听动物叫，看雨雪和昼夜变化。免费在线玩，无广告，不用注册，也能下载离线玩。',
     alt:'从青蛙池塘到蓝鲸出没的海底，动物王国全景图'},
   {lang:'ja', label:'日本語', locale:'ja_JP', dir:'ja/', readme:'/blob/main/README.ja.md', index:2,
-    title:'はるのにわ・どうぶつ王国｜2歳ごろから親子で遊べる無料の動物ゲーム',
+    title:'タッチであそぼ！どうぶつ王国｜2歳ごろから親子で遊べる無料の動物ゲーム',
     description:'カエルとシャボン玉をわったり、子パンダとシーソーに乗ったり。地図から好きな動物を選んで、親子で13の場所を探検しよう。広告なし、登録不要。オフラインでも遊べます。',
     alt:'カエルの池からクジラの海まで、どうぶつ王国の全体地図'}
 ];
@@ -79,7 +79,8 @@ function guide(language, directory = language.dir) {
   };
   const local = directory ? '../' : './';
   const play = local + '../';
-  const name = t('春日小花园', 'Spring Garden', 'はるのにわ');
+  const name = t('点点动物王国', 'Tap &amp; Play Animal Kingdom',
+    '<span class="name-part">タッチであそぼ！</span><span class="name-part">どうぶつ王国</span>');
   const url = base + 'map/' + language.dir;
   const links = languages.map(({lang, dir, label}) =>
     lang === language.lang ? `<span aria-current="page">${label}</span>` :
@@ -111,7 +112,7 @@ ${alternates}
       <g fill="#203f32"><circle cx="18" cy="19" r="4"/><circle cx="46" cy="19" r="4"/></g>
       <path d="M24 29q8 9 16 0" fill="none" stroke="#203f32" stroke-width="3" stroke-linecap="round"/>
       <path d="M12 31h4m32 0h4" stroke="#ffc594" stroke-width="5" stroke-linecap="round"/>
-    </svg>${name}
+    </svg><span>${name}</span>
   </a>
   <nav aria-label="${t('语言', 'Language', '言語')}">${links}</nav>
   <a class="download" href="${download}">${t('离线下载', 'Download', 'ダウンロード')}</a>
@@ -163,7 +164,7 @@ ${alternates}
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}<a href="${download}">${t('下载离线版','Download the game', 'ゲームをダウンロード')}</a>${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
   </section>
 </main>
-<footer><span>${name} · ${t('动物王国','Animal Kingdom', 'どうぶつ王国')}</span><a href="${repo}${language.readme}">${t('在 GitHub 查看源码','Source on GitHub', 'GitHub で見る')} ↗</a></footer>
+<footer><span>${name}</span><a href="${repo}${language.readme}">${t('在 GitHub 查看源码','Source on GitHub', 'GitHub で見る')} ↗</a></footer>
 </body>
 </html>
 `;
@@ -205,7 +206,7 @@ export function publishGuide(root, output, game) {
   if (!head.test(game) || !game.includes('</body>')) throw Error('Check game template before publishing');
   const online = game.replace(head, () => metadata({
     ...english,
-    title:'Spring Garden · Animal Kingdom | Free animal game for toddlers',
+    title:'Tap &amp; Play Animal Kingdom | Free animal game for toddlers',
     description:'Play with a frog, pandas and penguins across 13 habitats. Tap animals to hear their sounds and explore with your two-year-old. Free, no ads or sign-up.'
   }, base).replace('<title>', '<title lang="en">'))
     .replace('</body>', () => `<script>(${visitHabitat.toString()})();</script></body>`);
