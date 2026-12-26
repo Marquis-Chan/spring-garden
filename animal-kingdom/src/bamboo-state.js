@@ -3,7 +3,7 @@ import {createSeesaw} from './bamboo-seesaw.js';
 
 export const bambooOrigin={x:19,y:.38,z:-12};
 export const bambooKinds=['panda-mother','panda-left','panda-right','panda-bamboo','panda-slope','panda-seesaw'];
-const homes=[[0,-.96,.05,1.12],[-1.53,.36,.32,.79],[1.52,.53,-.34,.72]];
+const homes=[[0,-.96,.05,1.12],[-2.20,-.10,.32,.79],[2.20,.09,-.34,.72]];
 const beat=(a,b,t)=>ease((t-a)/(b-a));
 const hold=(a,b,c,d,t)=>beat(a,b,t)*(1-beat(c,d,t));
 // 三声实录相隔约半秒。口型按录音中的起音、峰值、收声走，停顿时嘴唇合拢。
@@ -11,7 +11,7 @@ const calls=[[.10,.35,.59],[1.10,1.50,1.65],[2.30,2.75,2.94]];
 const spin=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export function hillHeight(x,z){
  // 两条柔和的草坡都与原有世界地面平顺相接。
- return .32*Math.exp(-((z+.16)**2)/1.75)*(1-ease((Math.abs(x)-2.12)/1.24));
+ return .32*Math.exp(-((z+.16)**2)/1.75)*(1-ease((Math.abs(x)-2.42)/1.36));
 }
 
 export function createBamboo(emit=()=>{}){
@@ -146,15 +146,18 @@ export function createBamboo(emit=()=>{}){
    for(const b of bears.slice(1)){
     const delay=b.index===play.lead?0:1.42,u=t-delay,home=homes[b.index],s=b.index===1?-1:1;
     const downhill=beat(.33,1.83,u),uphill=beat(2.78,4.87,u);
-    b.z+=1.97*(downhill-uphill);
-    b.x+=s*.17*Math.sin(Math.PI*downhill)+s*.23*Math.sin(Math.PI*uphill);
+    // 从坡两翼向外滚，回程沿原来的斜坡走回来，避开中间的叶堆和前面的板沿。
+    const trail=downhill-uphill,dx=s<0?-.22:.32,dz=2.44;
+    b.z+=dz*trail;
+    b.x+=dx*trail;
     b.roll=Math.PI*2*downhill;
     b.tuck=hold(0,.31,1.67,2.03,u);
-    b.yaw=spin(home[2],.04*s,hold(0,.31,1.90,2.36,u));
-    const faceBack=s*Math.PI*.98;
+    const heading=Math.atan2(dx,dz);
+    b.yaw=spin(home[2],heading,hold(0,.31,1.90,2.36,u));
+    const faceBack=heading-s*Math.PI;
     b.yaw=spin(b.yaw,faceBack,hold(2.20,2.78,4.80,5.35,u));
     b.walk=hold(2.22,2.72,4.78,5.24,u);
-    b.stride=Math.sin(uphill*Math.PI*8);
+    b.stride=Math.sin(uphill*Math.PI*10);
     if(u<0){b.look=-s*.52*hold(0,.34,.98,1.43,t);b.attention=hold(0,.28,1,1.43,t);}
     if(prev<delay+.32&&t>=delay+.32)emit({type:'panda-roll',animal:bambooKinds[b.index]});
    }

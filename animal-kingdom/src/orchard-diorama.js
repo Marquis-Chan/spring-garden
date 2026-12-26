@@ -132,8 +132,8 @@ function makeBasket(root,p){
  return basket;
 }
 function gardenDetails(root){
- for(const [i,[x,z,s]] of [[1.89,6.66,.8],[3.38,3.97,.64],[7.23,6.85,.65],
-  [6.69,5.95,.62],[5.1,4.09,.55]].entries()){
+ for(const [i,[x,z,s]] of [[1.73,6.55,.8],[3.38,3.97,.64],[8.24,6.89,.65],
+  [7.68,5.64,.62],[5.1,4.09,.55]].entries()){
   const y=groundHeight(x,z);
   mesh(root,round,grass,x,y-.042,z,[s*.37,.063,s*.22],false);
   for(let j=0;j<4;j++){
@@ -144,7 +144,7 @@ function gardenDetails(root){
   if(i%3===0)petals(root,{x:x+.11,y:y+.20,z:z-.13},i);
  }
  mesh(root,round,clay('#b2a48a'),1.47,.31,6.12,[.40,.16,.29]);
- mesh(root,round,clay('#c8b69a'),7.12,.36,7.23,[.38,.14,.27]);
+ mesh(root,round,clay('#c8b69a'),8.54,.36,7.49,[.38,.14,.27]);
 }
 function makeFoxtail(root,home){
  const toy=group(root),tail=group(toy),nest=group(root,home.x+.35,home.y-.44,home.z+.06);

@@ -6,7 +6,7 @@ const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 // 两个活落点由本帧已经摆好姿势的动物提供。飞行的最后一段瞄准移动中的背部。
 export function createRiverBird(emit) {
   const bird={x:0,y:0,z:0,yaw:0,site:'rhino',to:null,time:0,flight:0,flap:0,look:0,sleep:0};
-  let from=null, elapsed=0, duration=1, rest=16, ready=false, night=false, hippoFree=true;
+  let from=null, elapsed=0, duration=1, rest=13.5, ready=false, night=false, hippoFree=true;
   let anchors=null,sleepTap=false;
   function launch(to,reason) {
     from={x:bird.x,y:bird.y,z:bird.z,yaw:bird.yaw};
@@ -58,7 +58,7 @@ export function createRiverBird(emit) {
     const approachYaw=from.yaw+turn(from.yaw,aim)*ease(t/.25);
     bird.yaw=approachYaw+turn(approachYaw,dest.yaw)*ease((t-.66)/.34);
     if(t>=1){
-      bird.site=bird.to;bird.to=null;bird.flight=bird.flap=0;rest=18;
+      bird.site=bird.to;bird.to=null;bird.flight=bird.flap=0;rest=15;
       emit({type:'river-bird-land',site:bird.site});
     }
   }

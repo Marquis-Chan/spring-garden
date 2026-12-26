@@ -106,7 +106,7 @@ test('松果碰地才有雨天邻居回应，进站和入夜不会补发旧接�
 });
 
 test('狐狸原先在右侧停点，两条雪路也能依次预留并重玩',()=>{
- const w=world();w.settings.mode='grove';w.woodland.tapFox();w.advance(1.3);
+ const w=world();w.settings.mode='grove';w.woodland.tapFox();w.advance(1.8);
  assert.equal(w.woodland.fox.site,1);
  w.settings.weather='snow';w.advance(.1);
  for(let i=0;i<3;i++){

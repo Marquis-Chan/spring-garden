@@ -92,9 +92,13 @@ test('鹿走动时点叶，先稳住四脚并按当前位置准确咬叶', () =>
 
 test('长颈鹿走完一趟会多停一会，停着也可以马上点叶', () => {
   const { savanna, events, advance } = setup();
-  advance(5.65, true);
+  // 等走到右端再回到树下，不能在第一个弯道就进入休息。
+  while (savanna.time<23 && savanna.giraffe.x<21.2) advance(1/60,true);
+  assert.ok(savanna.giraffe.x>21.19);
+  while (savanna.time<26 && savanna.giraffe.gait>.01) advance(1/60,true);
+  assert.ok(savanna.giraffe.gait<=.01);
   const resting = position(savanna.giraffe);
-  advance(6.70, true);
+  advance(4.70, true);
   assert.deepEqual(position(savanna.giraffe), resting);
   savanna.tapBranch(0);
   assert.ok(events.some(({ type }) => type === 'leaf-select'));
@@ -225,7 +229,12 @@ test('斑马在实际小跑期间逐步留下蹄纹，从新位置能跑回来',
   assert.equal(savanna.zebra.gait, 0);
   const stride = savanna.zebra.stride;
   savanna.tapZebra();
-  checkRoute(74);
+  const beforeTurn = position(savanna.zebra), prints = events.filter(e => e.type === 'hoof').length;
+  checkRoute(19);
+  assert.deepEqual(position(savanna.zebra), beforeTurn, '回程先交替换脚转身，不倒滑');
+  assert.equal(events.filter(e => e.type === 'hoof').length, prints);
+  assert.ok(savanna.zebra.gait > .1 && savanna.zebra.stride > stride);
+  checkRoute(91);
   assert.deepEqual(position(savanna.zebra), savannaPoints.zebra);
   assert.ok(savanna.zebra.stride > stride);
   assert.ok(closest > .70, '往返路线应绕开右侧的花');
@@ -317,8 +326,12 @@ test('长颈鹿走路转身时的支撑蹄不滑，实际模型就地碰到两�
       assert.ok(muzzle.distanceTo(new T.Vector3(event.x, event.y, event.z)) < 1e-5);
       mouthContacts++;
     });
-    for (let frame = 0; frame < 310; frame++) {
-      if (frame === 187) plain.tapBranch(index);
+    // 在新长路线的两个弯道转身时点对侧叶片。
+    let tapped = false;
+    for (let frame = 0; frame < 60*26; frame++) {
+      if (!tapped && (index===0 ? plain.giraffe.x>21.28 : plain.giraffe.x<16.45)) {
+        tapped = true; plain.tapBranch(index);
+      }
       const before = plain.giraffe.feet.map(position);
       plain.step(1 / 60, true);
       for (const [i, foot] of plain.giraffe.feet.entries()) {
@@ -328,7 +341,7 @@ test('长颈鹿走路转身时的支撑蹄不滑，实际模型就地碰到两�
       }
       assert.ok(plain.giraffe.feet.filter(foot => foot.y === savannaPoints.floor).length >= 3);
     }
-    assert.ok(heldFeet > 780);
+    assert.ok(heldFeet > 60*26*2.5);
     assert.equal(mouthContacts, 1);
   }
 });
@@ -361,14 +374,14 @@ test('点芒草先给提示，狮前爪确实到位才压弯，并保留直接�
   assert.equal(events.at(-1).type, 'lion-call');
 });
 
-test('右枝黄叶落在石沿，狮爪够到实体叶面才拨走，夜里不补玩', () => {
+test('右枝连点要等狮爪拨完上一片黄叶再吃，夜里不补玩', () => {
   const lion=makeLion(T);
   const stage=makeSavannaDiorama(new T.Scene(),savannaPoints);
   const events=[];
   const plain=createSavanna(event=>{events.push(event);stage.react(event,plain.time);});
   const fallen=stage.root.getObjectByName('随枝飘落的叶1');
   let contact=false,lofted=false;
-  for(let i=0;i<280;i++){
+  for(let i=0;i<350;i++){
     if(i===1||i===90)plain.tapBranch(1);
     const cursor=events.length;
     plain.step(1/60,true);
@@ -384,11 +397,12 @@ test('右枝黄叶落在石沿，狮爪够到实体叶面才拨走，夜里不�
   }
   assert.ok(contact&&lofted);
   assert.equal(fallen.visible,false);
-  assert.deepEqual(events.filter(e=>['leaf-land','lion-bats-leaf'].includes(e.type)).map(e=>e.type),['leaf-land','lion-bats-leaf']);
+  assert.deepEqual(events.filter(e=>['leaf-bite','leaf-land','lion-bats-leaf'].includes(e.type)).map(e=>e.type),
+    ['leaf-bite','leaf-land','lion-bats-leaf','leaf-bite','leaf-land','lion-bats-leaf']);
   plain.tapBranch(1);
   plain.setNight(true);
   for(let i=0;i<210;i++)plain.step(1/60,true);
-  assert.equal(events.filter(e=>e.type==='lion-bats-leaf').length,1);
+  assert.equal(events.filter(e=>e.type==='lion-bats-leaf').length,2);
 });
 
 test('蹄声带起象耳与卷鼻，点花立即取水，只有近花能让斑马抖鬃',()=>{
@@ -427,4 +441,71 @@ test('水花刚落就连点另一丛花，象鼻收回后再浇一次，反复�
   savanna.tapFlower(1);
   advance(4,true);
   assert.deepEqual(events.filter(e=>e.type==='water-hit').map(e=>e.index),[0,1]);
+});
+
+test('四位伙伴同时被连点，各自多玩一轮，叫声、接触和动作仍逐次对应', () => {
+  for (const hz of [20, 60, 120]) {
+    const {savanna:s, events} = setup();
+    for (let frame=0;frame<hz*10;frame++) {
+      if (frame<hz*.34) {
+        s.tapElephant(); s.tapZebra(); s.tapGiraffe(); s.tapLion();
+      }
+      s.step(1/hz,true);
+    }
+    const count = type => events.filter(e=>e.type===type).length;
+    for (const type of ['scoop','spray','elephant-call','water-hit','zebra-call','leaf-bite','leaf-land','lion-call']) {
+      assert.equal(count(type), 2, type+' @ '+hz);
+    }
+    assert.deepEqual(events.filter(e=>e.type==='spray').map(e=>e.time),
+      events.filter(e=>e.type==='elephant-call').map(e=>e.time));
+    const calls = events.filter(e=>e.type==='lion-call');
+    assert.ok(calls[1].time-calls[0].time>=.84);
+  }
+});
+
+test('鹿还在走向远枝时改点另一边，先吃到原目标，再吃最后指中的嫩叶', () => {
+  const {savanna:s, events, advance} = setup();
+  advance(39,true);
+  s.tapBranch(1);
+  advance(.32,true);
+  s.tapBranch(0); s.tapBranch(1); s.tapBranch(0);
+  advance(11,true);
+  assert.deepEqual(events.filter(e=>e.type==='leaf-bite').map(e=>e.index),[1,0]);
+});
+
+test('切走不补播，入夜后斑马跑完当前一程就休息', () => {
+  for(const leave of [true,false]){
+    const {savanna:s, events, advance}=setup();
+    for(let i=0;i<3;i++){s.tapZebra();s.tapElephant();s.tapGiraffe();s.tapLion();}
+    advance(.45,true);
+    if(leave) advance(.35,false);
+    else s.setNight(true);
+    advance(6,true);
+    for(const type of ['zebra-call','leaf-bite',...(leave?['water-hit','lion-call']:[])]){
+      assert.equal(events.filter(e=>e.type===type).length,1,type);
+    }
+    if(!leave) {
+      assert.equal(s.zebra.sleep,1);
+      assert.deepEqual(position(s.zebra),savannaPoints.zebraRun);
+    }
+  }
+});
+
+test('草原两侧展开，斑马往返始终朝向前进方向，和水边、滚动种荚分开', () => {
+  const {savanna:s} = setup();
+  const gap = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  assert.ok(s.lion.x-s.elephant.x>7.4);
+  assert.ok(gap(savannaPoints.zebra,savannaPoints.zebraRun)>1.8);
+  for(let f=0;f<60*30;f++){
+    if(f%250===0)s.tapSeedPod();
+    if(f%403===0){s.tapZebra();s.tapZebra();}
+    if(f%202===0)s.tapFlower(1);
+    const before = position(s.zebra);
+    s.step(1/60,true);
+    const {zebra:z} = s;
+    const moved = gap(before,z);
+    if(moved>.0001)assert.ok(((z.x-before.x)*Math.sin(z.yaw)+(z.z-before.z)*Math.cos(z.yaw))/moved>.99);
+    assert.ok(gap(z,s.seedPod)>1.28 && gap(z,s.flowers[1])>1.05 && gap(z,s.giraffe)>2);
+    assert.ok(gap(z,s.elephant)>3.25);
+  }
 });

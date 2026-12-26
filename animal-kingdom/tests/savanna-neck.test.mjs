@@ -24,6 +24,20 @@ test('草原长路胸口朝着迈步方向，远枝先走近再吃。活动圈�
  });
  const landmarks=['Giraffe head','Giraffe muzzle contact','Left giraffe ear','Right giraffe ear'].map(n=>model.root.getObjectByName(n)).filter(Boolean);
  assert.ok(wood.length>250&&canopies.length>=8&&landmarks.length>=2);
+ // 耳根和头部中心之外，角尖在后排回转时也会扫过高枝。
+ const tips=[],radii=new Map([['Brown horn tuft',.04],['Curved giraffe ear',.07],['Giraffe eye ridge and brow',.21],
+  ['Long giraffe muzzle',.14],['Soft giraffe nose',.086]]);
+ model.root.traverse(node=>{if(radii.has(node.name))tips.push(node);});
+ assert.equal(tips.length,7);
+ function checkBranches(){
+  model.root.updateMatrixWorld(true);
+  for(const node of tips){
+   point.setFromMatrixPosition(node.matrixWorld);
+   for(const {center,radius} of wood)if(center.y>2.8&&center.z>2){
+    assert.ok(point.distanceTo(center)>radius+radii.get(node.name),node.name);
+   }
+  }
+ }
  const ray=new T.Raycaster(),forward=new T.Vector3(.85,.12,.51).normalize();
  for(let frame=0;frame<60*72;frame++){
   const previous={x:g.x,z:g.z};s.step(1/60,true);
@@ -34,6 +48,7 @@ test('草原长路胸口朝着迈步方向，远枝先走近再吃。活动圈�
   assert.ok(Math.hypot(g.x-s.lion.x,g.z-s.lion.z)>1.43);
   if(frame%8===0){
    model.root.position.set(g.x,g.y,g.z);model.root.rotation.y=g.yaw;model.pose(g);
+   checkBranches();
    for(const node of landmarks){
     node.getWorldPosition(point);
     for(const {center,radius} of wood)assert.ok(point.distanceTo(center)>radius+.028,'木质枝杈与头部 '+JSON.stringify({x:g.x,z:g.z,t:s.time}));
@@ -51,18 +66,88 @@ test('草原长路胸口朝着迈步方向，远枝先走近再吃。活动圈�
   ranges.minX=Math.min(ranges.minX,g.x);ranges.maxX=Math.max(ranges.maxX,g.x);
   ranges.minZ=Math.min(ranges.minZ,g.z);ranges.maxZ=Math.max(ranges.maxZ,g.z);
  }
- assert.ok(ranges.maxX-ranges.minX>1.98&&ranges.maxZ-ranges.minZ>.84);
- for(const [start,choice] of [[17,0],[48,1]]){
+ assert.ok(ranges.maxX-ranges.minX>4.85&&ranges.maxZ-ranges.minZ>1.55);
+ for(const start of [5.5,10.5,16,17.5,21.5])for(const side of [0,1]){
+  const feeding=createSavanna(),deer=feeding.giraffe;
+  for(let frame=0;frame<30*start;frame++)feeding.step(1/30,true);
+  feeding.tapBranch(side);
+  for(let frame=0;frame<300;frame++){
+   feeding.step(1/30,true);
+   if(frame%4)continue;
+   model.root.position.copy(deer);model.root.rotation.y=deer.yaw;model.pose(deer);
+   checkBranches();
+  }
+ }
+ for(const choice of [0,1]){
   let bite=null;const visit=createSavanna(e=>{if(e.type==='leaf-bite')bite=e;});
-  for(let i=0;i<60*start;i++)visit.step(1/60,true);
+  for(let i=0;i<60*24;i++){
+   visit.step(1/60,true);
+   if(choice===0?visit.giraffe.x>21.3:visit.giraffe.x<16.43)break;
+  }
   const deer=visit.giraffe,from={x:deer.x,z:deer.z};
   visit.tapBranch(choice);
-  for(let i=0;!bite&&i<60*5;i++){
+  for(let i=0;!bite&&i<60*6;i++){
    const x=deer.x,z=deer.z;visit.step(1/60,true);
    if(deer.browse>0)assert.ok(Math.hypot(deer.x-x,deer.z-z)<.0001);
   }
-  assert.equal(bite?.index,choice);assert.ok(Math.hypot(deer.x-from.x,deer.z-from.z)>.31);
+  assert.equal(bite?.index,choice);assert.ok(Math.hypot(deer.x-from.x,deer.z-from.z)>1.95);
   assert.ok(Math.hypot(deer.reachX,deer.reachZ)<1.23);
+ }
+});
+
+test('不同帧率下，巡游一整圈只停一次，弯中不断步，内侧蹄不越过身体中线',()=>{
+ for(const hz of [20,60,120]){
+  const s=createSavanna(),g=s.giraffe;
+  let runs=0,walking=false,travelTime=0,bendingTime=0;
+  for(let i=0;i<hz*72;i++){
+   const {x,z,yaw}=g;
+   s.step(1/hz,true);
+   const speed=hz*Math.hypot(g.x-x,g.z-z),turn=hz*Math.abs(g.yaw-yaw);
+   assert.ok(turn<1.21&&speed<.65);
+   if(speed>.005){
+    if(!walking)runs++;
+    travelTime+=1/hz;
+    if(turn>.24){
+     bendingTime+=1/hz;
+     assert.ok(speed>.60,'两端转弯仍应沿弧线走');
+    }
+   }
+   walking=speed>.005;
+   for(const [j,f] of g.feet.entries()){
+    const lateral=(f.x-g.x)*Math.cos(g.yaw)-(f.z-g.z)*Math.sin(g.yaw);
+    assert.ok((j<2?-1:1)*lateral>.07);
+    for(const other of g.feet)if(f!==other)assert.ok(Math.hypot(f.x-other.x,f.z-other.z)>.23);
+   }
+  }
+  assert.equal(runs,3);
+  assert.ok(travelTime>54&&bendingTime>22);
+ }
+});
+
+test('半步中点两侧树叶，不挪动支撑蹄，吃完能重新接回长路',()=>{
+ for(const hz of [20,60])for(const at of [3.5,7.25,9,12.5,17,18.5,22])for(const choice of [0,1]){
+  let bite=null;
+  const s=createSavanna(e=>{if(e.type==='leaf-bite')bite=e;});
+  const g=s.giraffe;
+  for(let i=0;i<at*hz;i++)s.step(1/hz,true);
+  s.tapBranch(choice);
+  const from=s.time;
+  let start=null;
+  for(let i=0;i<18*hz;i++){
+   const before=g.feet.map(f=>({...f}));
+   s.step(1/hz,true);
+   if(bite&&!start){
+    assert.ok(s.time-from<6.25);
+    assert.equal(bite.index,choice);
+    start={x:g.x,z:g.z};
+   }
+   for(const [j,f] of g.feet.entries()){
+    const lateral=(f.x-g.x)*Math.cos(g.yaw)-(f.z-g.z)*Math.sin(g.yaw);
+    assert.ok((j<2?-1:1)*lateral>0);
+    if(f.y===g.y&&before[j].y===g.y)assert.deepEqual(f,before[j]);
+   }
+  }
+  assert.ok(start&&Math.hypot(g.x-start.x,g.z-start.z)>.65);
  }
 });
 

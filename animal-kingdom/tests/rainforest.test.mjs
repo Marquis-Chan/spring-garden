@@ -6,6 +6,30 @@ import { makeToucan } from '../src/rainforest-toucan.js';
 import { createRainforest, rainPoints } from '../src/rainforest-state.js';
 import { makeRainforestDiorama } from '../src/rainforest-diorama.js';
 import { groundHeight } from '../src/diorama.js';
+import { placeCamera, viewFor } from '../src/map-view.js';
+
+test('巨嘴鸟飞到远枝后，胸口、头和喙尖不被前方树冠遮挡', () => {
+  const canopy = makeRainforestDiorama(new T.Scene(), rainPoints, groundHeight);
+  canopy.root.updateMatrixWorld(true);
+  const {rain, advance} = setup();
+  const bird = makeToucan(T), camera = new T.OrthographicCamera(), ray = new T.Raycaster();
+  rain.tapToucan();
+  advance(1.3);
+  assert.equal(rain.toucan.site, 1);
+  for (const ratio of [1.33, 1.6, 1.78, 2.4]) {
+    placeCamera(camera, viewFor('rainforest', ratio), ratio);
+    bird.root.position.copy(rain.toucan);
+    bird.root.rotation.y = rain.toucan.yaw;
+    bird.pose(rain.toucan);
+    for (const p of [bird.beak, bird.beak.parent, bird.root.getObjectByName('短而宽的胸腹')]) {
+      const contact = p.getWorldPosition(new T.Vector3());
+      ray.setFromCamera(contact.clone().project(camera), camera);
+      ray.far = ray.ray.origin.distanceTo(contact);
+      assert.equal(ray.intersectObject(canopy.root, true).length, 0, p.name);
+    }
+    advance(.40);
+  }
+});
 
 function setup(options) {
   const events = [];
@@ -62,7 +86,7 @@ test('独立熟香蕉先被树猴拨落，落地后地猴才跑去捡同一枚',
   assert.equal(rain.groundMonkey.x, groundStart);
   const release = events.find(event => event.type === 'drop-banana-drop');
   assert.equal(release.monkeyReach, 1);
-  advance(3.05);
+  advance(4.05);
   const land = events.find(event => event.type === 'drop-banana-land');
   const pickup = events.find(event => event.type === 'ground-monkey-pick');
   const mouth = events.find(event => event.type === 'ground-monkey-mouth');
@@ -73,7 +97,7 @@ test('独立熟香蕉先被树猴拨落，落地后地猴才跑去捡同一枚',
   assert.equal(release.id, pickup.id);
   assert.equal(pickup.id, mouth.id);
   assert.ok(rain.bananas.every(apple => apple.phase === 'branch'));
-  advance(3.1);
+  advance(3.4);
   assert.equal(rain.dropBanana, fruit);
   assert.equal(fruit.phase, 'branch');
   assert.equal(rain.groundMonkey.x, groundStart);
@@ -97,7 +121,7 @@ test('地猴先能独立玩，入夜已落地果保留、地猴歇息，醒后�
   assert.ok(!events.some(event => event.type === 'ground-monkey-pick'));
   rain.setNight(false);
   rain.tapDropBanana();
-  advance(2.15);
+  advance(3.55);
   assert.ok(events.some(event => event.type === 'ground-monkey-mouth'));
 });
 
@@ -144,7 +168,10 @@ test('猴手先碰到香蕉，同一根离梗到嘴，吃完后在原梗长回',
   const pick = events.find(event => event.type === 'banana-pick');
   assert.equal(pick.monkeyReach, 1);
   assert.deepEqual(position(pick), rainPoints.bananas[0]);
-  advance(.46);
+  advance(.86);
+  assert.equal(banana.phase, 'held');
+  assert.ok(rain.monkey.snack.peel > 0 && rain.monkey.snack.peel < 1);
+  advance(.84);
   assert.equal(banana.phase, 'mouth');
   assert.ok(rain.monkey.chew > 0);
   assert.ok(events.find(event => event.type === 'banana-mouth').time > pick.time);
@@ -168,7 +195,7 @@ test('点远香蕉先走短弧，落到邻枝以后才伸手，换枝本身不�
   assert.equal(pick.id, 1);
   assert.deepEqual(position(rain.monkey), rainPoints.monkeyBranches[1]);
   assert.equal(rain.monkey.tailGrip, 1);
-  advance(1.18);
+  advance(2.63);
   rain.tapMonkeyBough(0);
   advance(1.18);
   assert.deepEqual(position(rain.monkey), rainPoints.monkeyBranches[0]);

@@ -15,7 +15,7 @@ function add(root,geometry,material,x,y,z,scale){
 }
 
 function timber(root){
- const base={x:8.60,y:2.01},top={x:8.64,y:2.58},span=top.y-base.y,bottom=.37,cap=top.y+.27;
+ const base={x:8.60,y:2.01},top={x:8.64,y:2.58},span=top.y-base.y,bottom=.37,cap=top.y+.28;
  const geometry=new T.CylinderGeometry(.208,.469,cap-bottom,32,26),p=geometry.attributes.position,colors=[];
  const shade=new T.Color('#91715a'),deep=new T.Color('#604539');
  for(let i=0;i<p.count;i++){
@@ -130,7 +130,7 @@ export function makeWoodlandDiorama(scene,points,groundAt){
   group.visible=false;return group;
  });
  let printCount=0,hasSnow=false;
- for(const [i,[x,z]] of [[9.02,4.05],[11.42,3.91],[10.31,4.57]].entries())brush(root,x,groundAt(x,z)-.08,z,i+3);
+ for(const [i,[x,z]] of [[8.80,4.05],[12.19,4.08],[10.31,4.57]].entries())brush(root,x,groundAt(x,z)-.08,z,i+3);
  const litter=points.litter.map((p,i)=>Array.from({length:12},(_,j)=>{
   const a=j*2.39,spread=.058*Math.sqrt(j)+.014*j;
   const lx=p.x+Math.cos(a)*spread,lz=p.z+Math.sin(a)*spread;

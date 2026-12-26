@@ -1,7 +1,8 @@
-import {clamp,ease,idleClockRate,waterPoint} from './state.js';
+import {aroundRock,clamp,ease,idleClockRate,waterPoint} from './state.js';
 
 export function makePondNeighbors(T,makeFish){
- const coves=[{x:-2.15,z:1.70,y:-.13},{x:2.23,z:.12,y:-.14}];
+ // 在主鱼前排环线的外侧游动，留出一条水带给转弯时摆开的鱼尾。
+ const coves=[{x:-3.71,z:.90,y:-.13},{x:3.43,z:-.22,y:-.14}];
  return coves.map((home,i)=>{
   const actor=makeFish(T),resident={...home};
   actor.root.scale.setScalar(i===0?.55:.61);
@@ -19,10 +20,10 @@ export function makePondNeighbors(T,makeFish){
    touched=time;
    return true;
   },place(time){
-   const phase=time*idleClockRate*(.84+i*.13)+i,age=time-touched;
+   const phase=time*idleClockRate*(.62+i*.10)+i,age=time-touched;
    const dart=ease(age/.25)*(1-ease((age-.28)/.78));
-   const next=waterPoint({x:home.x+(.27+i*.06)*Math.cos(phase)+escapeX*dart,
-    z:home.z+.21*Math.sin(phase)+escapeZ*dart},.80);
+   const next=aroundRock(waterPoint({x:home.x+(.755+i*.095)*Math.cos(phase)+escapeX*dart,
+    z:home.z+.42*Math.sin(phase)+escapeZ*dart},.81),resident,1.12);
    const dx=next.x-resident.x,dz=next.z-resident.z,dt=clamp(time-lastTime,0,.05);
    if(Math.hypot(dx,dz)>.001){
     const heading=Math.atan2(dx,dz)-yaw;

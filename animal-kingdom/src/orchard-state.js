@@ -11,12 +11,12 @@ export const orchardPoints = {
   catHideBush,
   shelterLeaf: {x:2.72,y:.83,z:6.58},
   butterflyShelter: {x:1.58,y:.92,z:7.30},
-  dog: { x: 4.54, y: .38, z: 7.22 },
+  dog: { x: 5.07, y: .38, z: 7.85 },
   cat: { x: 2.57, y: .38, z: 6.56 },
-  butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 1.65, y: .76, z: 7.98 }, { x: 4.10, y: .75, z: 8.35 }],
+  butterfly: [{ x: 1.34, y: .76, z: 7.23 }, { x: 1.52, y: .76, z: 8.15 }, { x: 4.08, y: .75, z: 8.74 }],
   hive: { x: 5.82, y: 1.38, z: 5.22 },
   hiveIdle: { x: 6.11, y: 1.40, z: 5.43 },
-  beeFlowers: [{ x: 6.32, y: .72, z: 6.29 }, { x: 6.75, y: .78, z: 6.67 }]
+  beeFlowers: [{ x: 6.74, y: .72, z: 6.06 }, { x: 7.31, y: .78, z: 6.54 }]
 };
 
 const appleGround = .55;
@@ -28,12 +28,17 @@ const basketSlots = [[-.172, -.10], [0, .195], [.172, -.10]].map(([x, z]) => ({
 }));
 // 三条低枝伸向空地。柯基从前景斜推，让树根、猫的站区和篮口各有净空。
 const fallenFruit = [
-  {x:3.99, y:appleGround, z:6.17}, {x:4.55, y:appleGround, z:6.01}, {x:5.11, y:appleGround, z:6.22}
+  {x:3.99, y:appleGround, z:6.17}, {x:4.62, y:appleGround, z:6.11}, {x:5.11, y:appleGround, z:6.22}
 ];
 const pushYaw = Math.PI * .87;
 const sniffSpot = { x: orchardPoints.basket.x - .12, z: orchardPoints.basket.z + 1.42 };
-const dogStroll = [{ x: 4.95, z: 7.55 }, { x: 4.23, z: 7.34 }, { x: 4.34, z: 6.93 }];
-const catStroll = [{ x: 2.76, z: 6.20 }, { x: 2.83, z: 6.34 }, { x: 2.56, z: 6.78 }];
+// 中间留一整圈跑道，靠树的一侧接落果，靠前的一侧避开草穗和兔子的跳道。
+const dogStroll = [
+  { x: 7.32, z: 7.92, restYaw: .35 }, { ...sniffSpot, restYaw: -.76 },
+  { x: 4.80, z: 7.50, restYaw: -.45 }, { x: 5.67, z: 8.18, restYaw: -.15 }
+];
+// 小猫在矮枝和前排花径之间散步，右边给运苹果的柯基留出通道。
+const catStroll = [{ x: 2.84, z: 6.20, restYaw: .52 }, { x: 2.30, z: 7.54, restYaw: -.31 }];
 
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -174,7 +179,8 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
 
   function chooseWaitingApple() {
     let chosen = null;
-    let nearest = 3.3;
+    // 在跑道最远端也能听见落果。未选中的果子继续留在地上等下一趟。
+    let nearest = Infinity;
     for (const apple of apples) {
       const gap = distance(apple, dog);
       if (apple.phase === 'waiting' && gap < nearest) {
@@ -196,10 +202,10 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     const alignment=Math.max(0,Math.cos(angleDelta(dog.yaw,bearing(dog,target))));
     const speed=Math.min(1.52,.16+3.6*(gap-keepDistance));
     const travel = Math.min(speed * dt * alignment**4, gap - keepDistance);
-    const step = travel / gap;
     const from = position(dog);
-    dog.x = mix(dog.x, target.x, step);
-    dog.z = mix(dog.z, target.z, step);
+    // 追果时沿鼻尖朝向走弧线，转身尚未完成不能横着滑向苹果。
+    dog.x += Math.sin(dog.yaw) * travel;
+    dog.z += Math.cos(dog.yaw) * travel;
     const rim = distance(dog, points.basket);
     if (rim > 0 && rim < .74) {
       dog.x = mix(points.basket.x, dog.x, .74 / rim);
@@ -211,6 +217,11 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
   function stroll(animal, routine, route, speed, pause, dt, ready) {
     if (!ready || dayTime < routine.next) {
       routine.speed = 0;
+      // 嗅完附近的草，踩着小碎步回头，停下时孩子能看到眼睛。
+      if (ready && routine.restYaw !== undefined && dayTime >= routine.turnAt) {
+        const turn = angleDelta(animal.yaw, routine.restYaw);
+        animal.yaw += clamp(turn, -dt * 2.45, dt * 2.45);
+      }
       return 0;
     }
     const target = route[routine.index];
@@ -218,17 +229,20 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     if (gap < .025) {
       routine.index = (routine.index + 1) % route.length;
       routine.next = dayTime + idleDelay(pause);
+      routine.turnAt = dayTime + (animal === dog && routine.index === 1 ? 1.34 : .22);
+      routine.restYaw = target.restYaw;
       routine.speed = 0;
       return 0;
     }
     // 身体先朝脚下的路转，贴近落脚点再减速，步幅与走过的距离相连。
     const turn = angleDelta(animal.yaw, bearing(animal, target));
-    animal.yaw += clamp(turn, -dt * 3.5, dt * 3.5);
-    const desired = Math.abs(turn) < .34 ? Math.min(speed, Math.max(.065, gap * 2.8)) : 0;
+    animal.yaw += clamp(turn, -dt * 3.1, dt * 3.1);
+    const alignment = Math.max(0, Math.cos(angleDelta(animal.yaw, bearing(animal, target))));
+    const desired = alignment**6 * Math.min(speed, Math.max(.065, gap * 2.8));
     routine.speed = mix(routine.speed, desired, Math.min(1, dt * 8));
     const travel = Math.min(gap, routine.speed * dt);
-    animal.x = mix(animal.x, target.x, travel / gap);
-    animal.z = mix(animal.z, target.z, travel / gap);
+    animal.x += Math.sin(animal.yaw) * travel;
+    animal.z += Math.cos(animal.yaw) * travel;
     return travel;
   }
 
@@ -288,7 +302,7 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
       }
     }
     if (dog.sniff && trackedApple?.phase!=='waiting' && trackedApple?.phase!=='roll') turnDog(points.basket, dt);
-    const canStroll = daily && !trackedApple && time - sniffAt >= .90 && time - dogCallAt > .62;
+    const canStroll = daily && dog.sleep < .20 && !trackedApple && time - sniffAt >= .90 && time - dogCallAt > .62;
     const wandering = stroll(dog, dogRoutine, dogStroll, .66, 1.8, dt, canStroll);
     travel += wandering;
     if (daily && dogRoutine.index === 1 && dayTime < dogRoutine.next && canStroll) {
@@ -331,10 +345,12 @@ export function createOrchard(emit = () => {}, {groundAt = () => orchardPoints.f
     const sight = butterflyMove?.manual ? 2.15 : .90;
     const flyingNearby = !night && butterfly.flight > 0 && distance(cat, butterfly) < sight;
     const target = catGlance?.point ?? (flyingNearby ? butterfly : null);
-    const mayWalk=daily&&!target&&age>1.34&&time>catDripUntil&&catToy.toy.phase==='rest';
+    const mayWalk=daily&&!target&&cat.sleep<.20&&age>1.34&&time>catDripUntil&&catToy.toy.phase==='rest';
     // 阵雨里猫留在宽叶够得着的一侧。正在玩草穗或躲猫猫时，先完成孩子手上的动作。
-    const moved=shelteredWeather?stroll(cat,shelterRoutine,shelterStance,.36,1.9,dt,mayWalk):
+    const beforeYaw = cat.yaw;
+    const travel=shelteredWeather?stroll(cat,shelterRoutine,shelterStance,.36,1.9,dt,mayWalk):
       stroll(cat,catRoutine,catStroll,.36,1.9,dt,mayWalk);
+    const moved = travel + .16 * Math.abs(cat.yaw - beforeYaw);
     if(shelteredWeather&&mayWalk&&distance(cat,points.cat)<.035){
       cat.yaw+=clamp(angleDelta(cat.yaw,.055),-dt*2.9,dt*2.9);
     }

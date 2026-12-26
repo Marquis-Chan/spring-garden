@@ -12,12 +12,12 @@ export function coastGroundHeight(z) {
 export const coastPoints = {
   waterEntryZ: shoreStart + (shoreTop - coastWaterY) / grade,
   tidePool: { x: 36.72, y: .53, z: 13.47 },
-  kelp: [{x:34.18,y:.36,z:17.47},{x:39.03,y:.36,z:17.92}],
+  kelp: [{x:32.78,y:.36,z:17.47},{x:40.63,y:.36,z:17.92}],
   lanes: [
     { land: { x: 35.20, z: 12.65 }, ramp: { x: 35.20, z: 13.28 }, swim: { x: 35.15, z: 15.85 } },
-    { land: { x: 38.35, z: 12.27 }, ramp: { x: 38.35, z: 13.23 }, swim: { x: 38.62, z: 15.75 } }
+    { land: { x: 38.35, z: 12.27 }, ramp: { x: 38.35, z: 13.23 }, swim: { x: 38.94, z: 15.75 } }
   ],
-  fish: [{ x: 35.95, y: .348, z: 15.43 }, { x: 38.55, y: .342, z: 16.60 }]
+  fish: [{ x: 36.34, y: .348, z: 15.28 }, { x: 40.25, y: .342, z: 15.44 }]
 };
 
 const approachTime = .43;
@@ -27,9 +27,9 @@ const wetGlideTime = .43;
 const climbTime = .88;
 const floatingY = .34;
 const shoreYaw = [.12, -.25];
-const shoreWalk = [{ x: 35.58, z: 12.52 }, { x: 38.00, z: 12.51 }];
+const shoreWalk = [{ x: 33.93, z: 11.92 }, { x: 39.60, z: 11.91 }];
 const waveSpeed = 2.8;
-const waveRadius = 1.66;
+const waveRadius = 2.03;
 const shoreGreetingTime = 1.65;
 const slopePitch = Math.atan(grade);
 const position = ({ x, y, z }) => ({ x, y, z });
@@ -62,7 +62,7 @@ export function createCoast(emit = () => {}) {
   const shoreGaze = lanes.map(() => null);
   let waveId = 0;
   let night = false;
-  const crabDen = {x:36.43,z:13.08}, crabLedge = {x:37.48,z:13.21};
+  const crabDen = {x:36.01,z:13.08}, crabLedge = {x:37.65,z:13.21};
   const crab = {...crabDen,y:coastGroundHeight(crabDen.z),phase:'den',stride:0,claw:0,gait:0};
   let crabAt = 0, noticed = false;
   const kelp=coastPoints.kelp.map(p=>({...p,sway:0})),kelpTap=[-Infinity,-Infinity];
@@ -83,7 +83,7 @@ export function createCoast(emit = () => {}) {
     const start=kelp[shoalFrom],end=kelp[1-shoalFrom],dir=Math.sign(end.x-start.x);
     shoalAge+=dt*(1+.75*pulse((time-dartAt)/.57));
     for(const f of fry){
-      const u=clamp((shoalAge-f.index*.22)/2.8),arc=Math.sin(u*Math.PI);
+      const u=clamp((shoalAge-f.index*.22)/3.90),arc=Math.sin(u*Math.PI);
       f.visible=u>0&&u<1;
       f.x=mix(start.x,end.x,u);
       f.z=mix(start.z,end.z,u)+(.39*f.index-.41)*arc+(f.index-1)*.13;
@@ -91,7 +91,7 @@ export function createCoast(emit = () => {}) {
       f.yaw=Math.atan2(end.x-start.x,end.z-start.z+(.39*f.index-.41)*Math.PI*Math.cos(u*Math.PI));
       f.tail=Math.sin(shoalAge*19-f.index)*.58*dir;
     }
-    if(shoalAge>=3.25){
+    if(shoalAge>=4.35){
       kelpTap[1-shoalFrom]=time;
       emit({type:'fry-shelter',at:1-shoalFrom});
       shoalFrom=null;
@@ -117,14 +117,14 @@ export function createCoast(emit = () => {}) {
     if(crab.phase==='ledge' && age>10 && !night) { crab.phase='home';crabAt=time;return; }
     if(crab.phase!=='out' && crab.phase!=='home') {crab.gait=crab.claw=0;return;}
     const goingOut=crab.phase==='out';
-    const progress=clamp((age-.50)/1.44);
+    const progress=clamp((age-.50)/1.79);
     const along=goingOut?ease(progress):1-ease(progress);
     const last=position(crab);
     crab.x=mix(crabDen.x,crabLedge.x,along);
     crab.z=mix(crabDen.z,crabLedge.z,along)-Math.sin(along*Math.PI)*.20;
     crab.y=coastGroundHeight(crab.z);
     crab.stride+=(goingOut?1:-1)*distance(crab,last)*29;
-    crab.claw=Math.max(pulse(age/.56),.73*pulse((age-1.94)/.64));
+    crab.claw=Math.max(pulse(age/.56),.73*pulse((age-2.29)/.32));
     crab.gait=pulse(progress);
     const neighbor=penguins[1];
     if(goingOut&&!noticed&&!night&&neighbor.phase==='land'&&neighbor.sleep<.05&&distance(crab,neighbor)<1.32){
@@ -170,7 +170,10 @@ export function createCoast(emit = () => {}) {
       return;
     }
     if (actor.phase !== 'land' && actor.phase !== 'waddle') return;
-    begin(actor, 'approach', approachTime);
+    // 走到远处时，先沿岸台绕开归岸石，再转向滑道。近处仍可直接下水。
+    const {land} = lanes[index];
+    const across = Math.abs(actor.x-land.x);
+    begin(actor, 'approach', approachTime + (across>.22 ? distance(actor,land)/1.08 : 0));
   }
 
   function startReturn(actor) {
@@ -239,9 +242,15 @@ export function createCoast(emit = () => {}) {
       if (progress === 1) standOnLand(actor, lane, move.from);
       return;
     }
-    moveToward(actor, move.from, lane.ramp, ease(progress), true);
-    actor.gait = pulse(progress);
+    const across = 1-approachTime/move.duration;
+    const crossing = progress<across;
+    const t = crossing ? progress/across : (progress-across)/(1-across);
+    const from = crossing || !across ? move.from : lane.land;
+    const to = crossing ? lane.land : lane.ramp;
+    moveToward(actor, from, to, ease(t), true);
+    actor.gait = pulse(t);
     if (progress === 1) begin(actor, 'crouch', crouchTime);
+    return bearing(from,to);
   }
 
   function stepSlide(actor, move, progress) {
@@ -271,12 +280,12 @@ export function createCoast(emit = () => {}) {
     }
     const beyond = age - wetGlideTime;
     const settled = ease(beyond / .60);
-    // 两只企鹅在各自的水道内相向绕小圈，头跟着水中路线的切线。
-    const phase = beyond * .89 * settled,side=actor.index===0?1:-1;
-    actor.x = lane.swim.x + side*.16 * (1-Math.cos(phase));
-    actor.z = lane.swim.z + .22 * Math.sin(phase);
+    // 左边绕向外海，右边避开礁石和鱼群，头跟着水中路线的切线。
+    const phase = beyond * .62 * settled;
+    actor.x = lane.swim.x - .745 * (1-Math.cos(phase));
+    actor.z = lane.swim.z + .425 * Math.sin(phase);
     actor.y = floatingY + .007 * Math.sin(time * 5 + actor.index) * settled;
-    return Math.atan2(side*.16*Math.sin(phase),.22*Math.cos(phase));
+    return Math.atan2(-.745*Math.sin(phase),.425*Math.cos(phase));
   }
 
   function stepReturn(actor, move, lane, progress) {
@@ -385,7 +394,7 @@ export function createCoast(emit = () => {}) {
         break;
       case 'waddle':
       case 'approach':
-        stepWalk(actor, move, lane, progress);
+        yaw=stepWalk(actor, move, lane, progress)??yaw;
         break;
       case 'crouch':
         actor.crouch = pulse(progress);
@@ -442,12 +451,12 @@ export function createCoast(emit = () => {}) {
       actor.alert = Math.max(actor.dive, surge);
       fishPhase[index] += dt * ((.94 + index * .12) * idleTravelRate + actor.alert * 1.1);
       const phase = fishPhase[index];
-      const width = index === 0 ? .16 : .22;
+      const width = index === 0 ? .51 : .55;
       actor.x = center.x + Math.cos(phase) * width * visible + (reaction ? reaction.dx * .32 * surge : 0);
-      actor.z = center.z + Math.sin(phase) * .14 * visible + (reaction ? reaction.dz * .32 * surge : 0);
+      actor.z = center.z + Math.sin(phase) * .28 * visible + (reaction ? reaction.dz * .32 * surge : 0);
       // 浅水里靠摆尾和俯身下潜，身体中心只在水层内微沉。
       actor.y = Math.max(coastGroundHeight(actor.z) + .058, center.y - .012 * actor.dive);
-      const yaw = Math.atan2(-Math.sin(phase) * width, Math.cos(phase) * .14);
+      const yaw = Math.atan2(-Math.sin(phase) * width, Math.cos(phase) * .28);
       const escaping = reaction ? Math.atan2(reaction.dx, reaction.dz) : yaw;
       actor.yaw = yaw + turn(yaw, escaping) * surge;
       actor.tail = Math.sin(time * 10.4 + index) * (.39 + actor.alert * .32);

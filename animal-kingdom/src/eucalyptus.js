@@ -137,7 +137,7 @@ export function makeEucalyptusDiorama(scene){
    [p.x,p.y-.04,p.z],[p.x-.32*dx,p.y-.062,p.z-.32*dz]],i?.096:.12,.029);
   nuts(still,p.x-.25*dx,p.y-.067,p.z-.25*dz,.81);
  }
- for(const [i,[x,z]] of [[-2.68,1.0],[1.35,1.55],[-.07,1.91],[2.88,.40],[-2.45,-.87]].entries()){
+ for(const [i,[x,z]] of [[-3.44,.76],[1.35,.78],[-.32,1.66],[3.93,-.12],[-2.45,-.87]].entries()){
   const litter=mesh(T,still,'地上的卷叶',lance,leafColours[(i+1)%4],[x,.023,z],[.96,.31,.36+i*.025]);
   litter.rotation.set(-.036,i*1.69,-.04);
   for(let j=0;j<2;j++)ell(still,'散落的蒴果',gumnut,[x+.16*j,.061,z+.21],[.063,.058,.064]);

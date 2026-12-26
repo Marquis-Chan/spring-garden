@@ -10,6 +10,7 @@ function play(s,sec,night=false){for(let i=0;i<Math.ceil(sec/dt);i++)s.step(dt,t
 test('妈妈落稳后袋中探头；点草只跳两次，嘴碰草后才变短，喂食后能再玩',()=>{
  const events=[],s=createEucalyptus(e=>events.push(e.type)),v=makeEucalyptusDiorama(new T.Scene());
  const w=s.ground.wallaby;
+ assert.ok(Math.hypot(w.x-wallabyStop.x,w.z-wallabyStop.z)>2.70,'两次起跳有足够的草地');
  s.tap('wallaby');play(s,1.5);assert.ok(w.peek>.94);
  v.tick(s);
  const young=v.root.getObjectByName('小袋鼠的脑袋'),face=new T.Vector3(),rim=new T.Vector3();
@@ -32,9 +33,10 @@ test('妈妈落稳后袋中探头；点草只跳两次，嘴碰草后才变短�
  assert.ok(events.includes('wallaby-graze'));
 });
 test('银眼鸟先叫，妈妈再侧耳、幼崽接着探头；重复点草不传送或中断半空动作',()=>{
- const s=createEucalyptus();s.tap('wallaby-grass');play(s,.75);const w=s.ground.wallaby,x=w.x,z=w.z;
+ const heard=[],s=createEucalyptus(e=>{if(e.type==='wallaby-graze')heard.push(s.ground.wallaby.nibble);});
+ s.tap('wallaby-grass');play(s,.75);const w=s.ground.wallaby,x=w.x,z=w.z;
  s.tap('wallaby-grass');s.tap('wallaby');assert.equal(w.x,x);assert.equal(w.z,z);
- play(s,3.9);play(s,5);
+ play(s,3.9);assert.ok(heard.length===1&&heard[0]>.88&&s.ground.grass.height<.65);play(s,5);
  s.tap('silvereye');play(s,.31);assert.ok(w.look>.24&&w.peek<.05);
  play(s,1.15);assert.ok(w.look>.98&&w.peek>.84);
 });
@@ -59,6 +61,8 @@ test('点夜晚的洞出睡眠反馈，白天先探头、再走进落叶闻甲�
  }
  assert.ok(checked>65);assert.ok(events.includes('hedgehog-forage'));assert.equal(b.action,'forage');
  const beetle=v.root.getObjectByName('落叶边的金龟子');
+ const snout=v.hintNodes.hedgehog.getObjectByName('湿亮的小鼻尖');
+ assert.ok(b.dist>1.95&&snout.getWorldPosition(word).distanceTo(beetle.getWorldPosition(new T.Vector3()))<.10);
  assert.equal(beetle.visible,false,'觅食后甲虫从落叶边消失');
  play(s,.15,true);s.tap('hedgehog-den');assert.notEqual(events.at(-1),'hedgehog-den-sleep');
  play(s,4.5,true);v.tick(s);assert.equal(events.at(-1),'hedgehog-den-sleep');assert.equal(beetle.visible,true,'回窝后下次仍能再找到甲虫');

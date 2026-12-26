@@ -127,3 +127,54 @@ test('主动选雨时，附近的小狗在落水后侧耳；带着原来的雨�
  s.sync('travel','rain',false);s.sync('orchard','rain',false);
  advance(1.43);assert.equal(models.orchard.dog.listenRain,0);
 });
+
+test('雨滴飞行中换花，第一滴落到原花，象鼻收回后再浇最后指的花',()=>{
+ const {s,models,events,contacts,advance}=setup();
+ s.sync('savanna','rain',false);
+ const pick=index=>{if(!s.tap({kind:'savanna-flower',index}))models.savanna.tapFlower(index);};
+ pick(0);advance(.33);
+ pick(1);pick(0);pick(1);
+ assert.equal(contacts.length,0);
+ advance(6);
+ assert.equal(contacts.length,1);
+ assert.equal(contacts[0][0].x,models.savanna.flowers[0].x);
+ assert.deepEqual(events.filter(e=>e.type==='water-hit').map(e=>e.index),[0,1]);
+});
+
+test('雨滴落地、种荚回位后立即能再玩，天气余韵只播放一次',()=>{
+ for(const weather of ['rain','snow']){
+  const {s,models,events,contacts,advance}=setup();
+  s.sync('savanna',weather,false);
+  assert.equal(s.tap(s.focus()),true);
+  advance(weather==='rain'?1.48:4.65);
+  const intent=s.focus();
+  assert.equal(s.inspect().active,intent.kind);
+  assert.equal(s.tap(intent),false,'物件由原入口接管');
+  if(weather==='rain')models.savanna.tapFlower(intent.index);
+  else{
+   assert.equal(models.savanna.seedPod.phase,'ready');
+   models.savanna.tapSeedPod();
+  }
+  advance(6);
+  assert.equal(contacts.length,1);
+  assert.equal(events.filter(e=>e.type===(weather==='rain'?'water-hit':'seed-pod-ready')).length,2);
+ }
+});
+
+test('实物只在交给动物后放行再次点击，专属天气道具和夜里的安静演示不放行',()=>{
+ for(const [site,weather,night,shared] of [
+  ['orchard','snow',false,true],['river','snow',false,true],['asia','snow',false,true],
+  ['rainforest','snow',false,true],['coast','snow',false,true],['ocean','snow',false,true],
+  ['eucalyptus','rain',false,true],['eucalyptus','snow',false,true],
+  ['bamboo','rain',false,true],['bamboo','snow',false,true],['ranch','rain',false,true],
+  ['asia','rain',false,false],['ocean','rain',false,false],['ice','snow',false,false],
+  ['orchard','snow',true,false],['rainforest','snow',true,false],['bamboo','snow',true,false],
+  ['ranch','rain',true,false]
+ ]){
+  const {s,advance}=setup();
+  s.sync(site,weather,night);
+  assert.equal(s.tap(s.focus()),true);
+  advance(1.72,night);
+  assert.equal(s.tap(s.focus()),!shared,site+' '+weather+' '+night);
+ }
+});

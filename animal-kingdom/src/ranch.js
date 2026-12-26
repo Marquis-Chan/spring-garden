@@ -159,11 +159,11 @@ function fields(root){
  field.receiveShadow=true;root.add(field);
 }
 function borders(root){
- fence(root,[-4.85,-2.91],[-4.82,1.55],3);
- fence(root,[-.98,-3.28],[4.77,-3.30],5);
- fence(root,[4.79,-3.3],[4.88,.07],3);
+ fence(root,[-5.19,-2.91],[-5.16,1.55],3);
+ fence(root,[-.98,-3.28],[5.11,-3.30],5);
+ fence(root,[5.13,-3.3],[5.22,.07],3);
  for(const [x,z,s] of [[-4.51,-4.69,1.04],[-4.86,-4.19,.76],[3.38,-4.45,.93],[3.92,-4.68,1.13],[4.43,-4.42,.80]])poplar(root,x,z,s,x*7);
- for(const [j,[x,z]] of [[-4.45,1.51],[4.46,-1.83],[3.92,-3.10],[-4.25,-2.85],[4.44,2.14],[-3.92,3.46]].entries()){
+ for(const [j,[x,z]] of [[-4.85,1.51],[4.87,-1.83],[3.92,-3.10],[-4.65,-2.85],[5.12,2.14],[-5.36,3.46]].entries()){
   const y=level(x,z);
   for(let i=0;i<12;i++){
    const a=i*2.40,rad=.28*Math.sqrt(i/12),dx=rad*Math.cos(a),dz=rad*Math.sin(a);
@@ -245,9 +245,11 @@ export function makeRanchDiorama(scene,ranch){
  const root=group(scene,ranchOrigin.x,0,ranchOrigin.z);root.name='春日牧场';
  fields(root);
  const landscape=group(root);barn(landscape);borders(landscape);meadowFringe(landscape);
- const panels=group(root);
- const outlets=ranchShelter.pens.map(roof=>rainEave(landscape,roof,panels));
- rainEave(landscape,ranchShelter.grainRoof,panels,true);
+ // 只在下雨避雨时支起棚子，晴天让出牛羊和小鸡前面的视野。
+ const awnings=group(root),panels=group(root);
+ const outlets=ranchShelter.pens.map(roof=>rainEave(awnings,roof,panels));
+ rainEave(awnings,ranchShelter.grainRoof,panels,true);
+ bake(awnings);
  const outlet=outlets[0],stoneY=level(outlet.x,outlet.z)+.048;
  mesh(landscape,pebble,'#93988a',outlet.x,stoneY-.035,outlet.z,.14,.055,.12);
  bake(landscape);
@@ -269,6 +271,7 @@ export function makeRanchDiorama(scene,ranch){
  });
  function tick(voice){
   // 一滴顺着出水弯头落到栏边石上，雨停后不再从空中补出新水珠。
+  awnings.visible=panels.visible=ranch.weather==='rain';
   const dripAge=(ranch.time+1.7)%3.4,fall=.54;
   drip.visible=ranch.weather==='rain'&&dripAge<fall;
   if(drip.visible){

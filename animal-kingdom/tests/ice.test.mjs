@@ -1,11 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {createIce,makeIceDiorama} from '../src/ice.js';
+import {createIce,icePoints,makeIceDiorama} from '../src/ice.js';
 import {worldSurfaceHeight} from '../src/world-landscape.js';
 import {coastPoints,coastWaterY} from '../src/coast-state.js';
 import {riverPoints} from '../src/river-state.js';
 import {groundHeight} from '../src/diorama.js';
+
+test('熊从西侧雪洞走到冰沿，三条游鱼各自绕开同伴和浮冰',()=>{
+ const ice=createIce(),view=makeIceDiorama(new T.Scene()),tracks=[[],[],[]];
+ const floes=view.root.children.filter(n=>n.name==='雪面与蓝冰断层');
+ const ray=new T.Raycaster(),above=new T.Vector3(),down=new T.Vector3(0,-1,0);
+ view.root.updateMatrixWorld(true);
+ for(let i=0;i<30*60;i++){
+  if(i<90*8&&i%311===0)ice.tapFish((i/311)%3);
+  ice.step(1/30,true);
+  for(const f of ice.fish){
+   if(f.mode==='held'||f.mode==='away')continue;
+   if(f.mode==='swim')tracks[f.index].push(f.x);
+   for(const other of ice.fish)if(f!==other&&other.mode==='swim')
+    assert.ok(Math.hypot(f.x-other.x,f.z-other.z)>.65);
+   for(const dz of [-.42,0,.39]){
+    ray.set(above.set(f.x+dz*Math.sin(f.yaw),6,f.z+dz*Math.cos(f.yaw)),down);
+    assert.equal(ray.intersectObjects(floes,false).length,0);
+   }
+  }
+ }
+ for(const x of tracks)assert.ok(Math.max(...x)-Math.min(...x)>2.4);
+ assert.ok(ice.bear.x-icePoints.cave.x>4.15);
+});
 
 const step=(state,seconds,active=true)=>{
  for(let i=0;i<Math.ceil(60*seconds);i++)state.step(1/60,active);

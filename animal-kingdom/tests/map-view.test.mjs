@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {OrthographicCamera,Raycaster,Scene,Vector2,Vector3} from 'three';
 import {atlasNeighborhood,dragAtlas,habitats,nearestHabitat,placeCamera,viewFor,portals,adjacentPortals} from '../src/map-view.js';
+import {sites} from '../src/state.js';
 import {orchardPoints} from '../src/orchard-state.js';
 import {createOrchardRabbits, rabbitCarrotPoint} from '../src/orchard-rabbits.js';
+import {savannaPoints} from '../src/savanna-state.js';
 import {grovePoints} from '../src/grove-state.js';
 import {woodlandPoints} from '../src/woodland-state.js';
 import {riverPoints} from '../src/river-state.js';
@@ -24,10 +26,38 @@ test('牧场的围栏、食物和动物脚下都有连续地面承接阴影',()=
  }
 });
 
+const above=(point,dy)=>[point.x,point.y+dy,point.z];
 const actors=[
- [-1.67,.75,-.48],[1.93,-.17,1.23],[8.6,1.27,1.25],[10.1,2.61,-.95],
- [12.2,1.27,1.5],[12.15,2.75,-1.38],[.69,.72,.23]
+ above(sites[0],.46),[1.93,-.17,1.23],above(grovePoints.grasses[0],.89),above(grovePoints.branches[0],.36),
+ above(grovePoints.grasses[1],.89),above(grovePoints.branches[1],.35),above(sites[1],.49)
 ];
+
+test('桌面上的象池、跑道、晒石和果园前排有独立的落脚位置',()=>{
+ const camera=new OrthographicCamera(),s=savannaPoints,o=orchardPoints;
+ for(const [width,height] of [[1280,894],[1366,710],[1440,833],[1920,1018],[2560,1020]]){
+  const ratio=width/height;
+  const pos=(p,dy=0)=>{
+   const v=new Vector3(p.x,p.y+dy,p.z).project(camera);
+   return {x:(v.x+1)*width/2,y:(1-v.y)*height/2};
+  };
+  const inFrame=(p,dy=0)=>{
+   const {x,y}=pos(p,dy);
+   assert.ok(Math.min(x,width-x,y,height-y)>36,`交互区离边缘太近 ${width} ${x} ${y}`);
+  };
+  placeCamera(camera,viewFor('savanna',ratio),ratio);
+  for(const p of [s.water,...s.flowers,...s.leaves,s.seedPod,s.zebra,s.zebraRun,s.lionGrass])inFrame(p);
+  inFrame(s.giraffe,3.55);
+  assert.ok(pos(s.zebra).x-pos(s.elephant).x>.24*height);
+  assert.ok(pos(s.zebraRun).y-pos(s.giraffe).y>.17*height);
+  assert.ok(pos(s.lion).x-pos(s.giraffe).x>.34*height);
+  placeCamera(camera,viewFor('orchard',ratio),ratio);
+  const {rabbits}=createOrchardRabbits();
+  for(const p of [o.cat,o.dog,...o.apples,o.basket,rabbitCarrotPoint,...rabbits])inFrame(p);
+  assert.ok(pos(o.dog).x-pos(o.cat).x>.245*height);
+  assert.ok(pos(rabbits[0]).y-pos(o.cat).y>.12*height);
+  assert.ok(pos(rabbits[1]).x-pos(rabbits[0]).x>.44*height);
+ }
+});
 
 test('宽屏和竖屏全景里，四个角色换过落点也能看见',()=>{
  for(const ratio of [1440/900,430/740,390/844,1280/540]){

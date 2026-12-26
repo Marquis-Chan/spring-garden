@@ -1,5 +1,7 @@
 import {blink,clay,closedShape,group,mesh,paintSphere,tube} from './savanna-actors.js';
 import {groundMonkeyFoot,rainPoints} from './rainforest-state.js';
+import {makeBananaGrip} from './rainforest-banana.js';
+import {slideYaw} from './rainforest-slide.js';
 
 const smooth = (value, low = 0, high = 1) => {
   const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
@@ -149,7 +151,9 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
   const hand = group(T, root, 'Banana hand contact');
   const supportHand = group(T, root, 'Branch changing left palm');
   const tailGrip = group(T, root, 'Tail hook contact');
-  monkeyPalm(T, hand, small, brown, fingers);
+  const palmMesh = group(T, root, 'Curved right palm');
+  const banana = makeBananaGrip(root,scale,ground,hand,supportHand,palmMesh);
+  monkeyPalm(T, palmMesh, small, brown, fingers);
   monkeyPalm(T, supportHand, small, brown, fingers, true);
   const armLeft = jointedArm(T, root, 'Left cream reaching arm', sphere, lightFur, brown, [.073,.052], [.26,.26]);
   const armRight = jointedArm(T, root, 'Right cream reaching arm', sphere, lightFur, brown, [.073,.052], [.26,.26]);
@@ -180,7 +184,7 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
   });
 
   function pose({time=0,x=home.x,y=ground?0:home.y,z=home.z,yaw=0,site=0,leap=-1,landingSite=site,
-    reach=0,reachX=.26,reachY=.39,reachZ=.28,bring=0,chew=0,
+    reach=0,reachX=.26,reachY=.39,reachZ=.28,bring=0,chew=0,snack=null,nudging=false,
     sleep=0,swing=0,air=0,crouch=0,land=0,look=0,lookDown=0,call=0,tailGrip:gripping=1,
     gait=0,stride=0,alert=0,slideSit=0,followSurface=false,leftGroundY=y,rightGroundY=y,leftHandGroundY=y,rightHandGroundY=y}={}) {
     const moving = Math.max(swing,air);
@@ -201,14 +205,16 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
     }
     const resting = smooth(sleep);
     const gather = smooth(bring);
-    const awake = (1-resting)*(1-reach)*(1-gather);
+    const watching = snack ? snack.lift * (1-snack.lower) : 0;
+    const awake = (1-resting)*(1-reach)*(1-gather)*(1-watching);
     const scan = Math.sin(time*1.42+(ground?2.8:.7))*awake;
     torso.position.set(.027 * reach - .041 * moving,
       .435 - .042 * resting - .060 * crouch - .048 * land + Math.sin(time*2.4)*.008
        - (ground?.048+.10*gait+.096*resting-.048*call+(.117-.06*Math.abs(seatPitch))*slideSit:0),
       -.022 + .044 * reach + .031 * moving);
     torso.rotation.set(.121+.12*moving+.13*crouch+.10*resting+.11*gait-.36*slideSit,.14*reach,.10*resting-.29*moving+.026*scan);
-    head.rotation.set(-.20*reach+.33*resting-.095*call-.13*alert+.034*scan+.31*lookDown*awake*(1-moving),
+    head.rotation.set(-.20*reach+.33*resting-.095*call-.13*alert+.034*scan+.31*lookDown*awake*(1-moving)
+      + watching*(.20-.11*gather+.068*chew),
       .30*reach-.18*resting+.29*look+.11*scan,.13*resting);
     jaw.rotation.x = .30 * call * (1-resting) + .18 * chew * (.56 + .44 * Math.sin(time * 18));
     for (const close of eyes) close(time, resting);
@@ -218,17 +224,18 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
     if (ground) {
       const leg = groundMonkeyFoot(gait,stride,1,true,slideSit);
       palm.set(leg.x,(rightHandGroundY-y+.022)/scale+leg.lift+.14*call+.31*slideSit,leg.z);
-      if(wood)palm.y+=.014;
+      // 折向上坡时手掌与坡线尚不平行，给弯曲指尖留出侧向坡差。
+      if(wood)palm.y+=.014+.010*Math.abs(Math.sin(yaw-slideYaw));
     } else palm.set(.215+.061*moving,.187+.134*moving,.204+.068*moving);
     palm.lerp(end.set(reachX,reachY,reachZ),smooth(reach));
-    palm.lerp(target,gather);
+    if (!snack) palm.lerp(target,gather);
     hand.position.copy(palm);
     hand.rotation.set(-.24*reach+.41*gather,.36*reach,.26*gather);
     if(wood)hand.rotation.x+=pitchAt(palm.x,palm.z);
     if (ground) {
       const leg = groundMonkeyFoot(gait,stride,-1,true,slideSit);
       supportHand.position.set(leg.x,(leftHandGroundY-y+.012)/scale+leg.lift+.35*slideSit,leg.z);
-      if(wood)supportHand.position.y+=.018;
+      if(wood)supportHand.position.y+=.018+.010*Math.abs(Math.sin(yaw-slideYaw));
       supportHand.rotation.set(pitchAt(leg.x,leg.z),-.12,0);
     } else {
       const lifting = Math.max(releasing,.82*smooth(crouch,.22,.94));
@@ -237,8 +244,12 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
       const freeWeight = lifting * (1 - smooth(landing,.44,1));
       supportHand.rotation.set(-.20*freeWeight,(-.51-yaw)*(1-freeWeight),-.17*freeWeight);
     }
+    palmMesh.position.copy(hand.position);
+    palmMesh.quaternion.copy(hand.quaternion);
+    if(snack || reach>0) banana.pose(snack,yaw,target,gather,reach,
+      end.set(reachX,reachY,reachZ),ground||nudging ? rainPoints.bananas.length : site);
     start.set(.136,.092,.033).applyMatrix4(torso.matrix);
-    end.set(0,.017,-.047).applyEuler(hand.rotation).add(hand.position);
+    end.set(0,.017,-.047).applyEuler(palmMesh.rotation).add(palmMesh.position);
     armRight(start,end,rightBend);
     start.set(-.139,.092,.034).applyMatrix4(torso.matrix);
     end.set(0,.022,-.054).applyEuler(supportHand.rotation).add(supportHand.position);
@@ -283,7 +294,7 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
   }
 
   pose();
-  return {root,pose,hand,mouth,supportHand,tailGrip,feet:legs.map(leg=>leg.foot)};
+  return {root,pose,hand,mouth,bananaHolder:banana.holder,supportHand,tailGrip,feet:legs.map(leg=>leg.foot)};
 }
 
 const limitFootLift = lift => -.24 * Math.min(1, lift / .08);

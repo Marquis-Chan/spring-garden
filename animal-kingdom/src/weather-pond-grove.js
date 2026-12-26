@@ -1,9 +1,14 @@
-import {clamp,ease,frogBank,mix,sites} from './state.js';
+import {clamp,ease,frogBank,mix,sites,pondCove,pondReed} from './state.js';
 
-const lily={x:1.29,y:.222,z:.64},reed={x:-1.57,y:.52,z:.76},cove={x:2.13,y:.04,z:-1.31};
+// 雨滴从荷叶边缘滑下，雪粒从芦苇上弹落。点击区、动画与被击中的水面同步。
+const pad=sites[1];
+const lily={x:pad.x+.60,y:.222,z:pad.z+.41},reed={x:pondReed.x-.02,y:.52,z:pondReed.z+.04};
+const cove={x:pondCove.x-.02,y:.04,z:pondCove.z-.01};
 const leafMouth={x:frogBank[2].x+.08,y:frogBank[2].y+.79,z:frogBank[2].z+.24};
 const powder={x:10.35,y:.42,z:2.17};
-const impacts={rain:{x:1.52,y:.023,z:.99},snow:{x:-1.80,y:.023,z:1.06}};
+// 大池塘的落水波需要传到两侧鱼道，画面和鱼的感知以同一速度推进。
+const dropWaveSpeed=2.34;
+const impacts={rain:{x:pad.x+.83,y:.023,z:pad.z+.76},snow:{x:pondReed.x-.25,y:.023,z:pondReed.z+.34}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const pulse=q=>Math.sin(Math.PI*clamp(q));
 const between=(from,to,t)=>({x:mix(from.x,to.x,t),y:mix(from.y,to.y,t),z:mix(from.z,to.z,t)});
@@ -94,21 +99,21 @@ export function createPondGroveWeather({pond,pondYoung,grove,woodland,diorama,ti
   story.age+=dt;
   const {age,kind}=story,rain=kind==='rain',impact=impacts[kind];
   const leaf=rain?pulse((age-.36)/.76):0,reedBend=rain?0:pulse((age-.38)/.66);
-  const source=rain?{x:.78,y:.22,z:.33}:{x:-1.55,y:.84,z:.79};
-  const edge=rain?{x:1.46,y:.15,z:.88}:source;
+  const source=rain?{x:sites[1].x+.09,y:.22,z:sites[1].z+.10}:{x:pondReed.x,y:.84,z:pondReed.z+.07};
+  const edge=rain?{x:sites[1].x+.77,y:.15,z:sites[1].z+.65}:source;
   let drop=null;
   if(age<.38)drop=between({...source,y:source.y+1.27},source,ease(age/.38));
   else if(age<.70)drop=between(source,edge,ease((age-.38)/.32));
   else if(age<.92)drop=between(edge,impact,((age-.70)/.22)**2);
   if(age>=.92&&!story.landed){
    story.landed=true;contacts++;
-   diorama.ripple(impact.x,impact.z,pond.time,1.52);
+   diorama.ripple(impact.x,impact.z,pond.time,1.52,dropWaveSpeed);
    onContact(impact,kind);
    if(story.animals&&!night)story.fish=nearestFish(impact);
   }
   if(story.fish&&!night){
    const gap=distance(story.fish.p,impact);
-   const radius=.10+(age-.92)*(.60+.24*1.52);
+   const radius=.10+(age-.92)*dropWaveSpeed;
    if(gap<=radius+.042){
     if(story.fish.react()){fishResponse=story.fish.index;if(rain)pond.watchWater(impact);}
     story.fish=null;

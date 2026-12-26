@@ -20,6 +20,7 @@ const arc=t=>4*t*(1-t);
 function createRider(home,side){
   const bank={x:side*1.16,z:2.48},seatX=side>0?s.seatX:s.playerX;
   const seat=seesawPoint(seatX,0);
+  const distance=Math.hypot(bank.x-home.x,bank.z-home.z);
   let phase='rest',age=0,road=0,yaw=home.yaw,gait=0,attention=0,pace=0;
   function enter(next){phase=next;age=0;}
   function start(){road=gait=attention=pace=0;yaw=home.yaw;enter('approach');}
@@ -33,14 +34,15 @@ function createRider(home,side){
     const atEnd=goingHome?road<=0:road>=1;
     const wanted=atEnd?(goingHome?home.yaw:direction(bank,seat)):heading;
     face(wanted,dt);
-    const move=!atEnd&&Math.abs(angleTo(yaw,heading))<.38;
+    const alignment=Math.max(0,Math.cos(angleTo(yaw,heading)))**6;
+    const move=!atEnd&&alignment>0;
     const lyingDown=atEnd&&goingHome&&Math.abs(angleTo(yaw,home.yaw))<.16;
     attention=clamp(attention+(lyingDown?-2.4:3.0)*dt);
     const old=road;
-    if(move)road=clamp(road+(goingHome?-1:1)*dt*.77*ease(attention));
+    if(move)road=clamp(road+(goingHome?-1:1)*dt*1.90*alignment*ease(attention)/distance);
     cub.x=mix(home.x,bank.x,road);cub.z=mix(home.z,bank.z,road);
-    pace+=Math.abs(road-old)*16;
-    gait=mix(gait,move?1:0,1-Math.exp(-dt*12));
+    pace+=Math.abs(road-old)*distance*7.8;
+    gait=mix(gait,move?alignment:0,1-Math.exp(-dt*12));
     cub.stride=Math.sin(pace);cub.walk=gait*ease(attention);cub.attention=ease(attention);cub.yaw=yaw;
     return atEnd&&Math.abs(angleTo(yaw,wanted))<.035&&(!goingHome||attention===0);
   }

@@ -21,6 +21,27 @@ function setup(options) {
 const position = ({ x, y, z }) => ({ x, y, z });
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+test('两侧河岸巡游路、浅水鱼道和鸭子碰头的位置都能实际走到',()=>{
+  const {river}=setup({groundAt:groundHeight});
+  const tracks=[river.hippo,river.rhino,river.turtle,...river.fish,...river.ducks].map(actor=>({
+    actor,x:[],z:[]
+  }));
+  const span=list=>Math.max(...list)-Math.min(...list);
+  river.tapDuck(0);
+  for(let i=0;i<32*30;i++){
+    river.step(1/30,true);
+    for(const {actor,x,z} of tracks){x.push(actor.x);z.push(actor.z);}
+    for(const fish of river.fish)assert.ok(groundHeight(fish.x,fish.z)<riverPoints.waterY);
+    assert.ok(gap(river.hippo,river.ducks[0])>1.95);
+  }
+  for(const [i,{x,z}] of tracks.entries()){
+    const width=span(x),depth=span(z);
+    assert.ok(width>=[.87,.94,.37,.32,.49,.85,.87][i],'横向距离 '+i);
+    assert.ok(depth>=[.46,.31,.62,.37,.43,.27,.07][i],'纵向距离 '+i);
+  }
+  assert.ok(gap(...riverPoints.turtleSites)>2.10);
+});
+
 test('河岸小鸟跟随实际背部落点，刷牙时离开河马，入夜回枝休息', () => {
   const {river,events}=setup({groundAt:groundHeight});
   const rhino=makeRhino(T,groundHeight),hippo=makeHippo(T,groundHeight);
@@ -80,6 +101,20 @@ test('河岸小鸟跟随实际背部落点，刷牙时离开河马，入夜回�
   river.tapBird();
   assert.equal(events.at(-1).animal,'river-bird');
   assert.equal(events.filter(e=>e.type==='bird-call').length,2);
+});
+
+test('常驻鸭游过前岸一圈时远离河马和晒龟石，水面始终托住身体', () => {
+  const {river,advance}=setup({groundAt:groundHeight});
+  const duck=river.ducks[0];
+  let left=duck.x,right=duck.x;
+  for(let frame=0;frame<60*23;frame++){
+    advance(1/60,true);
+    left=Math.min(left,duck.x);right=Math.max(right,duck.x);
+    assert.ok(gap(duck,river.hippo)>2);
+    assert.ok(gap(duck,river.turtle)>.85);
+    assert.ok(groundHeight(duck.x,duck.z)<riverPoints.waterY-.045);
+  }
+  assert.ok(right-left>.70);
 });
 
 test('点常驻鸭请出第二只，客鸭回到遮蔽后不接收点击', () => {
@@ -245,9 +280,10 @@ test('龟到石缘前仍在划水，接近晒石时已抬脚，回程沿同一�
       samples.push({ ...river.turtle });
     }
     assert.ok(samples.some(pose => pose.x < 25.54 && pose.x > 25.03 && pose.paddle > .65 && pose.y < riverPoints.waterY));
-    const approach = samples.filter(pose => pose.x < 24.98 && pose.x > 24.86);
+    const rockX = riverPoints.turtleSites[1].x;
+    const approach = samples.filter(pose => pose.x < rockX + .63 && pose.x > rockX + .51);
     assert.ok(approach.some(pose => pose.paddle > .44 && pose.gait > .28 && pose.y < .53));
-    const atLip = samples.filter(pose => pose.x < 24.83 && pose.x > 24.73);
+    const atLip = samples.filter(pose => pose.x < rockX + .48 && pose.x > rockX + .38);
     assert.ok(atLip.length);
     assert.ok(atLip.every(pose => pose.y > .53 && pose.gait > .25));
     assert.deepEqual(position(river.turtle), riverPoints.turtleSites[site]);

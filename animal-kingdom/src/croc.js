@@ -7,10 +7,11 @@ import {closedShape,group,mesh} from './savanna-actors.js';
 const water=riverPoints.waterY;
 // 这一圈只占河湾前沿。往返走不同的弯道，长尾能跟着身体转弯。
 const trail=new T.CatmullRomCurve3([
- [29.26,10.77],[28.65,10.72],[28.28,10.46],[28.14,10.09],[28.25,9.76],
- [28.46,9.47],[28.78,9.62],[29.17,9.93],[29.54,10.25],[29.66,10.56]
+ [29.70,11.48],[28.88,11.48],[28.18,11.12],[28.02,10.46],[28.16,9.85],
+ [28.46,9.47],[29.13,9.92],[29.84,10.28],[30.28,10.74],[30.20,11.25]
 ].map(([x,z])=>new T.Vector3(x,0,z)),true);
-const shallows=.51, length=trail.getLength();
+// 岸边步道变宽后仍在第六个路点停下，避免用旧弧长比例定位而漂上岸。
+const length=trail.getLength(), shallows=trail.getLengths()[trail.arcLengthDivisions/2]/length;
 const forward=new T.Vector3(),position=new T.Vector3();
 const waterDepth=(x,z)=>Math.max(0,water-groundHeight(x,z));
 const pulse=t=>t<=0||t>=1?0:Math.sin(Math.PI*t);
@@ -54,13 +55,13 @@ export function createCroc(emit=()=>{}){
    croc.lift=ease(age/.35)*(1-ease((age-1.08)/.45));
    if(age>=1.55)phase('enter-water');
   }else if(croc.phase==='enter-water'){
-   const before=croc.u;
+   const before=waterDepth(croc.x,croc.z);
    place(shallows*ease(age/2.78),dt);
-   if(before<.445&&croc.u>=.445)emit({type:'croc-splash',x:croc.x,z:croc.z});
+   if(before<.015&&waterDepth(croc.x,croc.z)>=.015)emit({type:'croc-splash',x:croc.x,z:croc.z});
    if(age>=2.78)phase('float');
   }else if(croc.phase==='float'){
    croc.lift=.92*croc.bob;
-   if(rest>23&&time-waveAt>2){manualReturn=false;phase('turn-back');}
+   if(rest>20&&time-waveAt>2){manualReturn=false;phase('turn-back');}
   }else if(croc.phase==='turn-back'){
    croc.lift=.86*pulse(age/.82);
    croc.gape=.44*pulse(age/.53);

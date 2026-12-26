@@ -13,12 +13,12 @@ function barkPoint(y,offset=0) {
 }
 
 export const woodlandPoints = {
-  squirrelRoots: [{ x: 8.05, y: .51, z: -.48 }, { x: 9.42, y: .38, z: -.16 }],
+  squirrelRoots: [{ x: 8.05, y: .51, z: -.48 }, { x: 9.68, y: .38, z: -.21 }],
   squirrelPerch: { x: 7.86, y: 1.22, z: -.58 },
-  peckerPerches: [1.68, 2.25].map(y=>barkPoint(y)),
-  wood: [2.01, 2.58].map(y=>barkPoint(y)),
-  foxStops: [{ x: 9.63, y: .38, z: 3.58 }, { x: 10.65, y: .38, z: 3.34 }],
-  litter: [{ x: 9.62, y: .38, z: 4.23 }, { x: 10.95, y: .38, z: 3.96 }]
+  peckerPerches: [1.58, 2.26].map(y=>barkPoint(y)),
+  wood: [1.91, 2.59].map(y=>barkPoint(y)),
+  foxStops: [{ x: 9.47, y: .38, z: 3.58 }, { x: 11.47, y: .38, z: 3.34 }],
+  litter: [{ x: 9.46, y: .38, z: 4.23 }, { x: 11.77, y: .38, z: 3.96 }]
 };
 
 const position = ({ x, y, z }) => ({ x, y, z });
@@ -194,7 +194,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       const { index, from, at, climbing, quiet } = squirrelMove;
       const to = squirrelSites[index];
       const age = time - at;
-      const duration = climbing ? .70 : quiet ? .95 : .66;
+      const duration = climbing ? .70 : quiet ? 1.11 : .71;
       const progress = clamp((age - .10) / duration);
       const travel = ease(progress);
       const previous = position(squirrel);
@@ -212,7 +212,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
         Object.assign(squirrel, to);
         squirrelMove = null;
         squirrelLandedAt = time;
-        squirrelRoutineAt = routineTime + idleDelay(2.65);
+        squirrelRoutineAt = routineTime + idleDelay(2.34);
         if (!quiet) emit({ type: 'squirrel-land', index, ...to });
         // 松果真的随松鼠落到朝草窝的树根，才让近处的兔听见一下。
         if (active && !night && index === 1 && !cacheJob) emit({ type: 'squirrel-rustle', ...to });
@@ -317,7 +317,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
     if (peckerMove) {
       const { at, from, index, quiet, peckAfter } = peckerMove;
       const to = points.peckerPerches[index];
-      const progress = clamp((time - at) / (quiet ? .86 : .52));
+      const progress = clamp((time - at) / (quiet ? .99 : .57));
       const glide = ease(progress);
       const grip = Math.min(ease(progress / .16), ease((1 - progress) / .17));
       const clearance = quiet ? .012 * grip : .043 * pulse(progress);
@@ -339,7 +339,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
         Object.assign(pecker, to);
         peckerMove = null;
         setPeckerTarget(index);
-        peckerRoutineAt = routineTime + idleDelay(3.3);
+        peckerRoutineAt = routineTime + idleDelay(2.92);
         if (!quiet) emit({ type: 'pecker-land', index, ...to });
         if (!night) {
           if (!quiet || peckAfter) startPeck();
@@ -482,7 +482,7 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
         // 翻叶前爪落地，就可以接下一次点击。
         if (arrived >= (action.dig ? 1.16 : action.quiet ? .83 : .17)) {
           foxMove = null;
-          foxRoutineAt = routineTime + idleDelay(2.3);
+          foxRoutineAt = routineTime + idleDelay(2.03);
           if(action.print)leavePrint();
           else if (queuedFox !== null) {
             const next = queuedFox;

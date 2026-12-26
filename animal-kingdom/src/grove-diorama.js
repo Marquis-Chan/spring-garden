@@ -80,8 +80,8 @@ function tree(root,x,z,h,hero=false){
  branch(root,[[x,y+.52*f,z],[x-1.0*f,y+.08,z+.41*f],[x-1.25*f,y+.012,z+.52*f]],f*.20,.013);
  branch(root,[[x,y+.40*f,z+.06],[x+.76*f,y+.055,z+.48*f],[x+.98*f,y+.009,z+.64*f]],f*.17,.014);
  if(hero){
-  branch(root,[[x,y+1.28,z],[11.10,1.96,-2.27],[10.66,2.08,-1.45],[10.12,2.163,-.95],[9.59,2.18,-.91]],.27,.041);
-  branch(root,[[x,y+1.66,z],[11.57,2.24,-2.43],[11.77,2.29,-1.82],[12.13,2.317,-1.38],[12.66,2.36,-1.30]],.24,.046);
+  branch(root,[[x,y+1.28,z],[11.10,1.96,-2.27],[10.66,2.08,-1.45],[9.96,2.163,-.95],[9.43,2.18,-.91]],.27,.041);
+  branch(root,[[x,y+1.66,z],[11.57,2.24,-2.43],[11.99,2.29,-1.82],[12.87,2.317,-1.38],[13.40,2.36,-1.30]],.24,.046);
   branch(root,[[x-.06,y+h*.69,z],[x-.36,y+h*.84,z+.10],[x-.80,y+h*.94,z+.28]],.19,.044);
  }else{
   branch(root,[[x,y+h*.43,z],[x+.65*f,y+h*.64,z+.22*f],[x+1.12*f,y+h*.75,z+.20*f]],.21*f,.044);
@@ -176,7 +176,7 @@ export function makeGroveDiorama(scene,points){
  // 树冠高于低枝，给兔耳、鸟和落地路线保留一块亮空地。
  tree(root,11.30,-3.14,2.89,true);
  for(const [x,z,h] of [[7.33,-2.45,2.83],[13.95,-2.50,2.99],[14.76,-.71,2.78],[15.74,-2.88,3.02]])tree(root,x,z,h);
- for(const [i,[x,z,sx,sz]] of [[8.55,1.43,1.09,.76],[12.16,1.51,1.01,.69],
+ for(const [i,[x,z,sx,sz]] of [[points.grasses[0].x,points.grasses[0].z,1.09,.76],[points.grasses[1].x,points.grasses[1].z,1.01,.69],
   [13.23,2.58,1.07,.54],[7.45,-1.67,1.36,.67],[11.8,-2.58,1.76,.78],[6.33,1.96,.55,.32],
   [14.38,.87,1.1,.57],[10.18,3.13,1.5,.50],[9.51,-.65,.85,.24]].entries()){
    moss(root,x,z,sx,sz,random()-.5,i);
@@ -186,8 +186,8 @@ export function makeGroveDiorama(scene,points){
  seedHead(root,points.peck.x+.16,points.peck.y,points.peck.z-.12,.40,false);
  seedHead(root,points.grasses[1].x+.48,.38,points.grasses[1].z+.09,.88);
  seedHead(root,points.grasses[1].x+.67,.38,points.grasses[1].z-.14,.77);
- for(const [n,[x,z]] of [[6.40,2.03],[7.42,1.79],[7.62,-.73],[8.09,2.77],[9.17,3.07],
-  [10.71,3.31],[11.27,2.21],[12.99,2.77],[13.62,1.07],[13.30,-1.29],[9.29,-2.17],[6.67,-.46]].entries()){
+ for(const [n,[x,z]] of [[5.91,2.13],[8.02,1.64],[7.62,-.73],[8.09,2.77],[9.17,3.07],
+  [10.71,3.31],[11.27,2.21],[13.21,2.94],[13.62,1.07],[13.30,-1.29],[9.29,-2.17],[6.67,-.46]].entries()){
   const plant=new T.Group();plant.position.set(x,groundHeight(x,z)-.014,z);root.add(plant);
   for(let j=0;j<5;j++)blade(plant,random()*.25-.12,random()*.24-.12,.19+random()*.34,.029+random()*.031,.11+random()*.21,random()*6.28,grassColors[(n+j)%4]);
   const s=.072+random()*.17;

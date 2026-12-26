@@ -85,8 +85,8 @@ function batchStatic(parent){
 function hill(parent){
  const xyz=[],idx=[],col=[],c=new T.Color(),moss=new T.Color('#92a977'),gold=new T.Color('#b2b17c');
  for(let j=0;j<=32;j++)for(let i=0;i<=44;i++){
-  const x=-3.45+i*6.9/44,z=-3.5+j*7/32,level=hillHeight(x,z);
-  const rim=Math.hypot(x/3.45,(z-.03)/3.45)+.045*Math.sin(2*x+z)*Math.cos(z);
+  const x=-3.95+i*7.9/44,z=-3.5+j*7/32,level=hillHeight(x,z);
+  const rim=Math.hypot(x/3.95,(z-.03)/3.45)+.045*Math.sin(2*x+z)*Math.cos(z);
   xyz.push(x,level+.008,z);
   c.copy(moss).lerp(gold,.2+.13*Math.sin(x*1.5+z)+.15*Math.cos(z*2.15));
   col.push(c.r,c.g,c.b,1-T.MathUtils.smoothstep(rim,.69,.98));
@@ -187,7 +187,7 @@ export function makeBambooDiorama(scene){
   [-1.17,-3.18,1.49,.39,2],[1.34,-3.48,2.32,.48,3],[2.64,-2.44,3.36,.60,3],[3.55,-.71,3.04,.48,4]].entries()){
   thicket(still,x,z,h,w,i+1,n);
  }
- for(const [i,[x,z,s]] of [[-2.68,.27,.35],[2.74,.87,.34],[-2.46,1.63,.21],[1.60,-2.51,.49],[-1.58,-2.67,.35],[2.80,-2.06,.39]].entries()){
+ for(const [i,[x,z,s]] of [[-3.69,.27,.35],[3.70,.87,.34],[-3.55,1.63,.21],[1.60,-2.51,.49],[-1.58,-2.67,.35],[2.80,-2.06,.39]].entries()){
   const rock=mesh(T,still,'青苔石块',rounded,stone[i%3],[x,hillHeight(x,z)+.08,z],[s*1.54,s*.54,s]);
   rock.rotation.y=i*2.6;
   leaves(still,V(x-.18,hillHeight(x,z)+.08,z-.05),i*.84,.66,i);

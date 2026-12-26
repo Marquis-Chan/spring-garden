@@ -2,16 +2,17 @@ import {sleepStep, clamp, idleClockRate, ease, forwardStep, idleDelay, mix } fro
 import {createMonkeySlide,slideSurface} from './rainforest-slide.js';
 
 export const rainPoints = {
-  monkeyBranches: [{ x: 34.76, y: 1.42, z: .14 }, { x: 35.61, y: 1.64, z: -.53 }],
-  bananas: [{ x: 34.22, y: 1.86, z: .54 }, { x: 35.81, y: 2.08, z: -.10 }],
-  dropBanana: { x: 35.16, y: 1.94, z: .68 },
-  bananaLanding: { x: 35.28, z: 1.48 },
-  groundMonkey: { x: 34.64, z: 2.22 },
+  monkeyBranches: [{ x: 34.56, y: 1.42, z: .19 }, { x: 35.92, y: 1.64, z: -.63 }],
+  bananas: [{ x: 34.02, y: 1.86, z: .59 }, { x: 36.12, y: 2.08, z: -.20 }],
+  dropBanana: { x: 34.96, y: 1.94, z: .73 },
+  // 落在左枝斜前方的空地，让地猴转身时手和果子都在滑梯左坡的轮廓之上。
+  bananaLanding: { x: 34.84, z: 1.04 },
+  groundMonkey: { x: 34.54, z: 2.11 },
   sloth: { x: 37.02, y: 1.35, z: .55 },
-  slothSupport: { y: 1.81, z: .50, halfWidth: .64 },
+  slothSupport: { y: 1.81, z: .50, halfWidth: .69 },
   slothBough: { x: 36.39, y: 1.97, z: .64 },
   leaf: { x: 37.46, y: 1.12, z: .95 },
-  toucanBranches: [{ x: 38.86, y: 2.05, z: -.72 }, { x: 39.47, y: 2.55, z: -1.62 }],
+  toucanBranches: [{ x: 38.86, y: 2.05, z: -.72 }, { x: 40.15, y: 2.55, z: -1.68 }],
   berry: { x: 38.31, y: 2.36, z: -.21 }
 };
 
@@ -23,8 +24,9 @@ const berryReleaseAt = .41;
 const berryCatchAt = .96;
 const groundMonkeyScale = .87;
 const bananaClearance = .061;
-const groundMonkeySidePath = {x:34.32,z:2.67};
-const slothCrawlStops = [36.82, 37.18];
+// 绕过滑梯入口，沿左侧空地散步。捡香蕉仍回到原来的无遮挡位置。
+const groundMonkeySidePath = {x:33.83,z:3.11};
+const slothCrawlStops = [36.74, 37.32];
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -129,7 +131,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     }
     if (monkeyFood?.index === index && action === 'eat') return;
     monkeyPlan = { index, action, quiet };
-    monkeyNext = routineTime + (quiet ? idleDelay(4.18) : 4.18);
+    monkeyNext = routineTime + (quiet ? idleDelay(3.62) : 4.18);
     startMonkeyPlan();
   }
 
@@ -230,8 +232,47 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     return true;
   }
 
+  // 两只猴子沿用相同的剥皮和咀嚼节奏。地猴多留一点时间，先转身再让宝宝看见果肉。
+  function eatBanana(actor, fruit, started, ground = false) {
+    const pickAt = ground ? .44 : .42;
+    const age = time - started;
+    const lifted = age - pickAt;
+    const pull = lifted - (ground ? .76 : .62);
+    const bite = pull - 1;
+    const prefix = ground ? 'ground-monkey' : 'banana';
+    actor.reach = ease(age / pickAt);
+    if (lifted < 0) return false;
+    if (fruit.phase === (ground ? 'ground' : 'branch')) {
+      actor.snack = { id:fruit.id, lift:0, peel:0, pinch:0, bitten:0, lower:0 };
+      fruit.phase = 'held';
+      emit({type:prefix+'-pick',id:fruit.id,...position(fruit)});
+    }
+    const snack = actor.snack;
+    snack.lift = ease(lifted / (ground ? .50 : .42));
+    actor.reach = 1 - snack.lift;
+    snack.pinch = ease((pull + .36) / .36) * (1 - ease((pull - .48) / .46));
+    if (pull > 0 && snack.peel === 0) emit({type:prefix+'-peel',id:fruit.id});
+    snack.peel = clamp(pull / .68);
+    if (bite >= 0 && fruit.phase === 'held') {
+      fruit.phase = 'mouth';
+      emit({type:prefix+'-mouth',id:fruit.id});
+    }
+    // 第一口后稍微放下，第二口再送到嘴边，吃掉的是果肉，最后收回空皮。
+    actor.hold = Number(fruit.phase === 'held');
+    actor.bring = ease((bite + .30) / .3) - .56 * pulse((bite - .15) / .31) ** 2 - ease((bite - .60) / .31);
+    snack.bitten = .49 * ease(bite / .15) + .51 * ease((bite - .46) / .14);
+    actor.eatProgress = clamp(bite / .96);
+    actor.chew = pulse(bite / .42) + pulse((bite - .46) / .44);
+    snack.lower = ease((bite - .64) / .32);
+    if (bite < .96) return false;
+    fruit.phase = 'spent';
+    actor.snack = null;
+    return true;
+  }
+
   function nudgeBanana() {
     const age = time - monkeyPluckAt;
+    monkey.nudging = true;
     monkey.reach = ease(age / .41) * (1 - ease((age - .43) / .25));
     if (age >= .41 && dropBanana.phase === 'branch') {
       monkey.reach = 1;
@@ -246,6 +287,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
   }
 
   function stepMonkey(dt, active) {
+    monkey.nudging = false;
     monkey.reach = monkey.hold = monkey.bring = monkey.chew = 0;
     monkey.crouch = monkey.air = monkey.flight = monkey.swing = 0;
     monkey.leap = -1;
@@ -263,7 +305,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
       const move = monkeyMove;
       const to = points.monkeyBranches[move.index];
       const age = time - move.at;
-      const progress = clamp((age - .14) / .67);
+      const progress = clamp((age - .14) / (move.quiet ? .90 : .79));
       const travel = ease(progress);
       const arc = pulse(progress);
       monkey.crouch = ease(age / .12) * (1 - ease((age - .14) / .10));
@@ -308,10 +350,10 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
       nudgeBanana();
     } else if (monkeyFood) {
       const banana = bananas[monkeyFood.index];
-      heading = bearing(monkey, banana);
+      heading = mix(bearing(monkey, banana), -.10, ease((time-monkeyFood.at-.42)/.37));
       monkey.yaw += angleDelta(monkey.yaw, heading) * Math.min(1, dt * 14);
       localPoint(monkey, banana, 'reach');
-      if (eat(monkey, banana, monkeyFood.at, .42, .78, 1.20, 'banana')) {
+      if (eatBanana(monkey, banana, monkeyFood.at)) {
         bananaReady[banana.id] = time + 2.4;
         monkeyFood = null;
         startMonkeyPlan();
@@ -376,7 +418,8 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     if(slide.state.phase!=='idle')return;
     if (night || (groundMove && groundMove.action !== 'routine') || groundFoodAt !== null || time - bananaLandedAt < .29 || dropBanana.phase !== 'ground') return;
     const length = distance(dropBanana, groundMonkey);
-    const progress = 1 - Math.min(.36 / Math.max(length, .001), 1);
+    // 留出一只爪子的距离，站定时前掌不要先踩到香蕉，弯腰后再抓起来。
+    const progress = 1 - Math.min(.44 / Math.max(length, .001), 1);
     moveGroundMonkey({ x: mix(groundMonkey.x, dropBanana.x, progress),
       z: mix(groundMonkey.z, dropBanana.z, progress) }, 'pickup');
   }
@@ -473,18 +516,16 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
         actor.reachY /= groundMonkeyScale;
         actor.reachZ /= groundMonkeyScale;
       }
-      const showFruit = active || presenting;
-      if (eat(actor, dropBanana, groundFoodAt, .44, showFruit ? 1.11 : .83, showFruit ? 1.51 : 1.23,
-        'ground-monkey', 'ground')) {
+      if (eatBanana(actor, dropBanana, groundFoodAt, true)) {
         groundFoodAt = null;
         groundRevealYaw = null;
         groundReturnAt = time + .34;
         dropBananaReady = time + 2.5;
       }
-      if (active && before==='ground' && dropBanana.phase==='held') {
+      if (before==='ground' && dropBanana.phase==='held') {
         // 先从真实落点抓起这根香蕉，再原地换脚转向孩子，把果举到身前。
         groundRevealYaw=actor.yaw;
-        if (!night && distance(monkey,actor)<2.13) {
+        if (active && !night && distance(monkey,actor)<2.13) {
           groundNotice={at:time,point:position(actor)};
           monkeyNext=routineTime+2.9;
         }
@@ -583,14 +624,15 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     }
     if (slothCrawl) {
       const { x, span, at } = slothCrawl;
-      const progress = clamp((time - at) / 1.88);
+      // 长距离换握时留足时间，让后一只爪站稳再挪身体。
+      const progress = clamp((time - at) / Math.max(1.88,Math.abs(span)*5.20));
       sloth.x = x + span * ease((progress - .12) / .76);
       sloth.crawl = progress;
       sloth.crawlSpan = span;
       localPoint(sloth, { x: x - .38, y: points.slothSupport.y, z: points.slothSupport.z }, 'grip');
       if (progress < 1) return;
       slothCrawl = null;
-      slothCrawlAt = routineTime + idleDelay(6.65);
+      slothCrawlAt = routineTime + idleDelay(5.6);
       emit({ type: 'sloth-crawl', ...position(sloth) });
       const queued = slothPending;
       slothPending = null;
@@ -787,17 +829,17 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
     let heading = toucan.site===0?-.93:.70;
     if (active && !night && !macawReply && !toucanMove && !berryRace && !berryQueued && time - toucanWatchAt > .88 && routineTime >= toucanNext) {
       toucanMove = { at: time, index: 1 - toucan.site, from: position(toucan), jumped: false, quiet: true };
-      toucanNext = routineTime + idleDelay(8.2);
+      toucanNext = routineTime + idleDelay(6.85);
     }
     if (toucanMove) {
       const move = toucanMove;
       const to = points.toucanBranches[move.index];
       const age = time - move.at;
-      const progress = clamp((age - .12) / .74);
+      const progress = clamp((age - .12) / (move.quiet ? 1.02 : .88));
       const travel = ease(progress);
       toucan.x = mix(move.from.x, to.x, travel);
       toucan.y = mix(move.from.y, to.y, travel) + .28 * pulse(progress);
-      toucan.z = mix(move.from.z, to.z, travel);
+      toucan.z = mix(move.from.z, to.z, travel) + .19 * pulse(progress);
       toucan.flight = pulse(progress);
       toucan.flap = Math.sin(progress * Math.PI * 9) * toucan.flight;
       if (!move.jumped && age >= .12) {

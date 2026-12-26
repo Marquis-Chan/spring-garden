@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {makeBanana} from './rainforest-banana.js';
 import {branch,crownGeometry,pathStrip} from './grove-diorama.js';
 import {makeRainforestSlide} from './rainforest-slide-view.js';
 
 const clay=(color,roughness=.86,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
 const soft=new T.SphereGeometry(1,18,13),rock=new T.IcosahedronGeometry(1,2);
 const leaves=['#548155','#6b945d','#91ad63','#497b5b'].map(color=>clay(color,.78,{side:T.DoubleSide}));
-const moss=clay('#889778'),flower=clay('#e5a59c'),fruit=clay('#df7250'),yellow=clay('#f2c166',.72),brown=clay('#9f7d43');
+const moss=clay('#889778'),flower=clay('#e5a59c'),fruit=clay('#df7250');
 const barkGreen=clay('#b3ac69');
 const crowns=[0,1,3].map(crownGeometry),shadeLeaf=clay('#dce4c7',.87,{vertexColors:true});
 
@@ -37,14 +38,6 @@ function frond(root,x,y,z,length,yaw,color){
  const blade=add(root,geometry,leaves[color],x,y,z,null);blade.rotation.y=yaw;
  return blade;
 }
-function banana(root){
- const group=new T.Group();root.add(group);
- const arc=new T.CatmullRomCurve3([[-.145,.036,0],[-.095,-.016,0],[-.025,-.043,.011],[.073,-.011,.014],[.132,.052,.006]].map(p=>new T.Vector3(...p)));
- add(group,new T.TubeGeometry(arc,18,.041,12),yellow,0,0,0);
- add(group,soft,yellow,-.145,.035,0,[.041,.042,.041]);
- add(group,soft,brown,.137,.057,.006,[.026,.031,.025]);
- return group;
-}
 function branchSeat(root,p,start,direction=1){
  return branch(root,[start,[p.x-direction*.30,p.y-.128,p.z-.28],[p.x,p.y-.083,p.z],[p.x+direction*.34,p.y-.091,p.z+.069]],.162,.063);
 }
@@ -65,7 +58,8 @@ export function makeRainforestDiorama(scene,points,groundAt){
  const root=new T.Group();scene.add(root);
  const slide=makeRainforestSlide(root,groundAt);
  pathStrip(root,[[32.28,2.6],[34.40,2.59],[35.95,2.85],[38.08,2.72],[40.22,2.96]],.40,'#a6966a',.017);
- for(const [x,z,h] of [[33.72,-1.89,2.77],[36.04,-2.42,2.62],[39.53,-2.19,2.84],[41.04,-.42,2.48]]){
+ // 右侧小树退到高栖枝后方，巨嘴鸟在枝头转身时也能看清整只喙。
+ for(const [x,z,h] of [[33.72,-1.89,2.77],[36.04,-2.42,2.62],[39.53,-2.19,2.84],[41.48,-2.13,2.03]]){
   canopy(root,x,groundAt(x,z)-.035,z,h);
  }
  const monkeySeats=[
@@ -87,10 +81,10 @@ export function makeRainforestDiorama(scene,points,groundAt){
   for(let n=0;n<4;n++)frond(root,stemX+(i===1?.30:0),p.y-.20+n*.074,stemZ-(i===1?.24:0),.60+n*.13,n*1.81+i*.53,n%4);
  }
  const ripe=points.dropBanana;
- vine(root,[[34.68,2.14,-.74],[34.96,2.02,-.08],[ripe.x+.08,ripe.y+.14,ripe.z-.20],[ripe.x+.123,ripe.y+.052,ripe.z]],barkGreen);
- const ripeFruit=banana(root);
+ vine(root,[[34.68,2.14,-.74],[34.76,2.02,-.03],[ripe.x+.08,ripe.y+.14,ripe.z-.20],[ripe.x+.123,ripe.y+.052,ripe.z]],barkGreen);
+ const ripeFruit=makeBanana(root);
  const grip=points.slothSupport;
- branch(root,[[36.07,2.20,-2.36],[36.41,1.87,.42],[points.sloth.x,grip.y,grip.z],[37.70,grip.y+.014,grip.z],
+ branch(root,[[36.07,2.20,-2.36],[36.41,1.87,.42],[points.sloth.x,grip.y,grip.z],[37.86,grip.y+.014,grip.z],
   [38.18,1.59,-1.24],[38.85,1.54,-1.77],[39.55,2.04,-2.15]],.169,.092);
  const tip=points.slothBough,bough=new T.Group();
  bough.position.set(tip.x+.16,tip.y-.098,tip.z-.19);root.add(bough);
@@ -124,11 +118,11 @@ export function makeRainforestDiorama(scene,points,groundAt){
  vine(root,[[38.06,1.74,-.74],[38.08,2.22,-.47],[fruitPoint.x,fruitPoint.y+.023,fruitPoint.z]],leaves[2]);
  for(const sign of [-1,1])frond(root,fruitPoint.x+sign*.098,fruitPoint.y+.054,fruitPoint.z-.178,.19,sign*.97,sign>0?2:1);
  const berry=add(root,soft,fruit,fruitPoint.x,fruitPoint.y,fruitPoint.z,[.070,.067,.068]);
- const bananas=points.bananas.map(()=>banana(root));
+ const bananas=points.bananas.map(()=>makeBanana(root));
  // 支撑爪、摆动的身体和前景捡香蕉的小猴之间留出连续的明暗对比。
- for(const [i,[x,z,r]] of [[33.14,2.55,.27],[33.60,1.58,.42],[38.57,2.36,.26],
+ for(const [i,[x,z,r]] of [[32.94,2.55,.27],[33.42,1.58,.42],[38.82,2.24,.26],
   [39.76,2.13,.43],[40.42,1.42,.61],[41.07,2.29,.29],
-  [33.45,.55,.44],[35.63,-1.37,.48],[39.13,-1.58,.41],[40.13,-.39,.49]].entries()){
+  [33.16,.55,.44],[35.63,-1.37,.48],[39.13,-1.58,.41],[40.13,-.39,.49]].entries()){
   const y=groundAt(x,z);add(root,rock,moss,x,y+.025,z,[r,r*.29,r*.69]);
   for(let j=0;j<4;j++)frond(root,x+.09,y+.12*j,z-.10,r*(1.13+j*.22),i*.68+j*1.92,(j+i)%4);
   if(i%3===0)for(let j=0;j<3;j++)add(root,soft,flower,x-.17-j*.085,y+.058+j*.012,z+.29+j*.06,[.083,.024,.066]);
@@ -143,31 +137,11 @@ export function makeRainforestDiorama(scene,points,groundAt){
   mesh.scale.setScalar(scale);
  }
  return {
-  root,monkeyTopAt,toucanTopAt,slideTargets:slide.targets,hintNodes:{slide:slide.trunk,bananas,dropBanana:ripeFruit,leaf:leafFood,slothBough:bough,berry,monkeyBoughs},
+  root,monkeyTopAt,toucanTopAt,slideTargets:slide.targets,hintNodes:{slide:slide.trunk,bananas:bananas.map(f=>f.mesh),dropBanana:ripeFruit.mesh,leaf:leafFood,slothBough:bough,berry,monkeyBoughs},
   tick(state,monkey,sloth,toucan,groundMonkey){
    slide.tick(state.slide);
-   state.bananas.forEach((data,i)=>{
-    place(bananas[i],data,monkey,data.phase==='mouth'?.86-.66*state.monkey.eatProgress:1);
-    if(data.phase==='mouth'){
-     bananas[i].position.x+=Math.sin(state.monkey.yaw)*.065;
-     bananas[i].position.z+=Math.cos(state.monkey.yaw)*.065;
-    }
-    bananas[i].rotation.set(.18,i*.35+state.monkey.bring*.35,-.23);
-   });
-   const dropped=state.dropBanana;
-   const eaten=dropped.phase==='mouth';
-   const face=state.groundMonkey;
-   const attached=dropped.phase==='held'||eaten;
-   if(!attached||groundMonkey){
-    place(ripeFruit,dropped,groundMonkey,eaten?.82-.68*face.eatProgress:1);
-    const fall=dropped.phase==='drop'?-dropped.rotation/(2*Math.PI):0;
-    const lay=dropped.phase==='ground'?1.48:dropped.phase==='drop'?.10+1.38*fall:.10;
-    ripeFruit.rotation.set(lay,.39,dropped.rotation+(dropped.phase==='branch'?.44:.10),'YXZ');
-    if(eaten){
-     ripeFruit.position.x+=Math.sin(face.yaw)*.053;
-     ripeFruit.position.z+=Math.cos(face.yaw)*.053;
-    }
-   }
+   state.bananas.forEach((data,i)=>bananas[i].tick(data,state.monkey,monkey));
+   ripeFruit.tick(state.dropBanana,state.groundMonkey,groundMonkey);
    const beat=state.sloth.boughShake;
    bough.rotation.set(beat*.24*Math.sin(state.time*26),beat*.19*Math.sin(state.time*24),beat*.28*Math.cos(state.time*25));
    place(leafFood,state.leaf,sloth,state.leaf.phase==='mouth'?1-.83*state.sloth.eatProgress:1);

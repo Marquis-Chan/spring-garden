@@ -4,28 +4,31 @@ import {clamp,ease,idleClockRate,mix,sleepStep} from './state.js';
 import {makeSilverFry} from './coast-tidepool.js';
 import {createPawWalk,polarBearLegs} from './paw-walk.js';
 
-const floor=.48,home={x:42.13,z:19.35};
-export const icePoints={cave:{x:42.12,y:1.80,z:20.76}};
-const path=new T.CatmullRomCurve3([[0,0,0],[0,0,1.45],[.24,0,2.45],[1.08,0,2.96],
- [2.00,0,3.31],[2.62,0,3.97],[3.31,0,4.68]].map(p=>new T.Vector3(...p)));
+const floor=.48,home={x:41.23,z:19.35};
+export const icePoints={cave:{x:home.x,y:1.80,z:20.76}};
+// 洞口移向左侧，出洞后才拐弯。末段保持原来的切线，伸掌时仍对准碎冰间的水口。
+const path=new T.CatmullRomCurve3([[0,0,0],[0,0,1.45],[.31,0,2.45],[1.50,0,2.93],
+ [2.90,0,3.31],[3.52,0,3.97],[4.21,0,4.68]].map(p=>new T.Vector3(...p)));
 const tangent=new T.Vector3(),sample=new T.Vector3(),pathLength=path.getLength();
 const pulse=t=>t>0&&t<1?Math.sin(t*Math.PI):0;
 path.getTangentAt(1,tangent);
 const endpointYaw=Math.atan2(tangent.x,tangent.z);
 const waterY=-.067,fishScale=[.82,.72,.77];
-const swimSpots=[[41.30,27.03],[43.9,27.35],[46.25,27.44]];
+const swimSpots=[[40.87,27.10],[43.89,27.94],[46.87,27.64]];
 // 这点就是完全伸出去的前掌掌心，在主浮冰外、两块碎冰之间。
 const finish=path.getPoint(1);
 const wetPaw=new T.Vector3(-.454,-floor+waterY,1.32)
  .applyAxisAngle(new T.Vector3(0,1,0),endpointYaw).add(new T.Vector3(home.x+finish.x,floor,home.z+finish.z));
 function cruise(fish,time){
- const a=time*.43+fish.index*1.9,[x,z]=swimSpots[fish.index];
- fish.x=x+.63*Math.sin(a);fish.z=z+.23*Math.cos(a);
- fish.y=waterY+.018*Math.sin(a*2);fish.yaw=Math.atan2(.63*Math.cos(a),-.23*Math.sin(a));
+ const a=time*.31+fish.index*1.9,[x,z]=swimSpots[fish.index];
+ fish.x=x+1.23*Math.sin(a);fish.z=z+.44*Math.cos(a);
+ fish.y=waterY+.018*Math.sin(a*2);fish.yaw=Math.atan2(1.23*Math.cos(a),-.44*Math.sin(a));
 }
 function fishRoute(fish){
- const points=[[fish.x,fish.z],[(fish.x+44.35)/2,27.25],[44.35,27.07],[44.48,26.20],
-  [45.34,25.62],[wetPaw.x,wetPaw.z]];
+ // 外侧两尾鱼先绕到同伴身后，再沿碎冰南边的空水道游进掌心。
+ const lane=[[[42.22,26.85],[43.68,26.75],[44.52,26.54]],
+  [[44.31,26.84],[44.48,26.20]],[[45.90,26.52],[44.99,26.37]]][fish.index];
+ const points=[[fish.x,fish.z],...lane,[45.34,25.62],[wetPaw.x,wetPaw.z]];
  return new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,waterY,z)));
 }
 
@@ -92,9 +95,10 @@ export function createIce(emit=()=>{}){
   trip={f,route:fishRoute(f),progress:0,caught,contact:false};
   bear.mealScale=fishScale[index]*f.size;
   if(!caught){
+   const turns=[[[44.20,26.65],[42.48,26.78]],[[45.39,26.52],[44.65,26.96]],[]][index];
    trip.escape=new T.CatmullRomCurve3([wetPaw.clone(),new T.Vector3(46.78,waterY,25.16),
-    new T.Vector3(47.13,waterY,25.78),new T.Vector3(46.68,waterY,26.91),
-    new T.Vector3(45.82,waterY,27.27),new T.Vector3(f.x,waterY,f.z)]);
+    new T.Vector3(47.13,waterY,25.78),new T.Vector3(46.48,waterY,26.4),
+    ...turns.map(([x,z])=>new T.Vector3(x,waterY,z)),new T.Vector3(f.x,waterY,f.z)]);
   }
   f.mode='approach';f.noticedAt=time;action=null;
   if(bear.phase==='den')tapCave();
@@ -103,7 +107,7 @@ export function createIce(emit=()=>{}){
  function follow(f,route,p,dt){
   route.getPointAt(clamp(p),sample);route.getTangentAt(clamp(p),tangent);
   f.x=sample.x;f.z=sample.z;f.y=waterY;
-  const yaw=Math.atan2(tangent.x,tangent.z);
+  const yaw=Math.atan2(tangent.x,tangent.z)+(f.mode==='retreat'?Math.PI:0);
   f.yaw+=Math.atan2(Math.sin(yaw-f.yaw),Math.cos(yaw-f.yaw))*(1-Math.exp(-14*dt));
  }
  function finishFishing(){
@@ -185,7 +189,7 @@ export function createIce(emit=()=>{}){
     if(age>=.63)enter('leaving');
     break;
    case 'leaving':
-    walk(ease(age/3.32),false,dt);
+    walk(ease(age/3.58),false,dt);
     if(bear.progress===1){rest=0;enter('outside');emit({type:'bear-on-ice'});}
     break;
    case 'outside':
@@ -203,7 +207,7 @@ export function createIce(emit=()=>{}){
     break;
    }
    case 'returning':
-    walk(1-ease(age/3.22),true,dt);
+    walk(1-ease(age/3.48),true,dt);
     if(bear.progress===0)enter('turn-den');
     break;
   }
@@ -402,7 +406,9 @@ function floe(root,x,z,w,d,top,seed){
   for(let j=0;j<n;j++){
    const a=j*2*Math.PI/n,facet=1+.039*Math.sin(3*a+seed)+.042*Math.cos(a*5-seed)+.018*Math.sin(11*a+seed);
    const jag=.72*Math.sin(7*a+seed)+.28*Math.cos(13*a+seed);
-   pts.push(x+w*radius*facet*Math.cos(a),y+(row>1?.041*jag:0),z+d*radius*facet*Math.sin(a));
+   // 雪洞下方的西侧雪台向外伸，保留东南方捞鱼的冰沿。
+   const width=top===floor&&Math.cos(a)<0?w+.60:w;
+   pts.push(x+width*radius*facet*Math.cos(a),y+(row>1?.041*jag:0),z+d*radius*facet*Math.sin(a));
    const c=paint.copy(whiteIce).lerp(cutIce,Math.min(1,row*.047+Math.max(0,row-2)*.29))
     .lerp(blueIce,smoothBand(row)*(.64+.16*jag));
    cols.push(c.r,c.g,c.b);
@@ -414,7 +420,7 @@ function floe(root,x,z,w,d,top,seed){
 function smoothBand(row){return S(3,6,row);}
 
 function snowDen(root){
- const den=group(T,root,'雪丘中的洞口',[home.x,floor-.03,20.76]);
+ const den=group(T,root,'雪丘中的洞口',[home.x,floor-.03,icePoints.cave.z]);
  const sides=40,pts=[],cols=[],tri=[];
  // 雪丘外壳、洞沿和弯进山里的内壁构成真实拱顶，熊可以从开口经过。
  const rows=[
@@ -496,7 +502,7 @@ export function makeIceDiorama(scene){
  const root=group(T,scene,'浮冰岸'),water=underIce(root);
  floe(root,43.44,21.50,4.83,3.89,floor,1.25);
  for(const [x,z,w,d,h,seed] of [
-  [38.1,22.3,.95,.67,.22,1],[38.75,23.7,.46,.33,.15,3.7],[47.96,24.35,.95,.60,.24,4.1],
+  [37.03,22.3,.78,.67,.22,1],[38.22,23.7,.46,.33,.15,3.7],[47.96,24.35,.95,.60,.24,4.1],
   [46.93,17.19,1.21,.71,.29,1.9],[40.7,16.64,1.56,.69,.41,2.8],
   [43.09,25.92,.89,.31,.15,5.1],[48.81,22.10,.64,.33,.09,2]
  ])floe(root,x,z,w,d,h,seed);

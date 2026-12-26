@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createPondYoung} from '../src/pond-young-state.js';
-import {bounds, sites} from '../src/state.js';
+import {bounds, sites, pondCove} from '../src/state.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const where = actor => ({ x: actor.x, y: actor.y, z: actor.z });
@@ -24,7 +24,7 @@ test('两只幼鸭自主划水、不相撞也不自动叫，四只蝌蚪各自�
     const [left, right] = young.ducks;
     assert.ok(gap(left, right) > .75);
     for (const duck of young.ducks) assert.ok(duck.z <= -1.07 && duck.z >= -2.10 && duck.y > 0);
-    for (const tadpole of young.tadpoles) assert.ok(tadpole.x > 1.78 && tadpole.x < 2.52 && tadpole.y < 0);
+    for (const tadpole of young.tadpoles) assert.ok(Math.abs(tadpole.x-pondCove.x)<.37 && Math.abs(tadpole.z-pondCove.z)<.30 && tadpole.y < 0);
     [...young.ducks, ...young.tadpoles].forEach((actor, index) => {
       spans[index] = Math.max(spans[index], gap(actor, starts[index]));
     });

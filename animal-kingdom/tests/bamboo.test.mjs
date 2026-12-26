@@ -67,7 +67,7 @@ test('两只熊猫在各自的坡上依次翻滚，转身走回，触地和活�
   state.step(1/60,true);view.tick(state);
   const [mum,left,right]=state.bears;
   if(right.roll>.3&&right.roll<6){rolling=true;if(state.play.age<1.4)assert.equal(left.roll,0);}
-  nearFront||=right.z>2.1;returning||=right.walk>.93&&Math.cos(right.yaw)<-.94;
+  nearFront||=right.z-before[2][1]>2.41&&right.x>2.48;returning||=right.walk>.93&&Math.cos(right.yaw)<-.94;
   for(const b of [left,right]){
    const head=view.point(bambooKinds[b.index],v);
    assert.ok(head.y>bambooOrigin.y+hillHeight(b.x,b.z)+.17);
@@ -85,7 +85,7 @@ test('两只熊猫在各自的坡上依次翻滚，转身走回，触地和活�
     assert.ok(clearance>-.014&&clearance<.016,'真实坡面和滚动身体的间距 '+clearance);
    }
   }
-  assert.ok(right.x-left.x>2.97);
+  assert.ok(right.x-left.x>4.35);
  }
  assert.ok(rolling&&nearFront&&returning);
  assert.deepEqual(state.bears.map(b=>[b.x,b.z]),before);

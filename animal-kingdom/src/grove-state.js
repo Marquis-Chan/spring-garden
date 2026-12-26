@@ -1,9 +1,9 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
 
 export const grovePoints = {
-  grasses: [{ x: 8.6, y: .38, z: 1.25 }, { x: 12.2, y: .38, z: 1.5 }],
+  grasses: [{ x: 6.73, y: .38, z: 1.32 }, { x: 12.49, y: .38, z: 1.5 }],
   clearing: { x: 10.55, y: .38, z: .95 },
-  branches: [{ x: 10.1, y: 2.25, z: -.95 }, { x: 12.15, y: 2.4, z: -1.38 }],
+  branches: [{ x: 9.94, y: 2.25, z: -.95 }, { x: 12.89, y: 2.4, z: -1.38 }],
   peck: { x: 9.78, y: .38, z: .89 },
   seed: { x: 9.38, y: .38, z: 1.012 }
 };
@@ -83,7 +83,7 @@ export function createGrove(emit = () => {}) {
     const from = position(rabbit);
     const home = cover === null ? clearing : grasses[cover];
     const to = routine ? {
-      ...home, x: home.x + (rabbitSide > 0 ? .29 : -.48), z: home.z + (rabbitSide > 0 ? .57 : .18)
+      ...home, x: home.x + (rabbitSide > 0 ? .35 : -.56), z: home.z + (rabbitSide > 0 ? .66 : .19)
     } : home;
     rabbitMove = { cover, grassIndex, from, to, at: time, started: false, landed: false, routine };
     if (!routine && rabbit.cover !== null) {
@@ -101,7 +101,8 @@ export function createGrove(emit = () => {}) {
     stirGrass(index, 1, 'tap');
     nextRabbit = routineTime + 5.5;
     if (rabbitMove) {
-      queuedGrass = index === rabbitMove.grassIndex ? null : index;
+      // 还在空中时合并连点，已经看见兔脚落地就接住下一次邀请。
+      queuedGrass = !rabbitMove.landed && index === rabbitMove.grassIndex ? null : index;
       return;
     }
     leaveOrEnterGrass(index);
@@ -150,7 +151,7 @@ export function createGrove(emit = () => {}) {
 
   // 松果真的到附近时才拨一次兔耳，远处的松鼠仍是独立活动。
   function listenNear(point) {
-    if (distance(rabbit, point) > 2.08 || time - contactAt < 1.1) return false;
+    if (distance(rabbit, point) > 3.42 || time - contactAt < 1.1) return false;
     if (rabbitMove) {
       pendingListen = { ...point, until: time + .68 };
       return true;
@@ -199,7 +200,9 @@ export function createGrove(emit = () => {}) {
     const move = rabbitMove;
     const amplitude = move.routine ? .49 : 1;
     const age = time - move.at;
-    const progress = clamp((age - windup) / hopDuration);
+    // 左侧草窝避开松鼠，跨过整片空地时按路程延长腾空和落地的时间。
+    const duration = Math.max(hopDuration, distance(move.from,move.to) / 6.6);
+    const progress = clamp((age - windup) / duration);
     const travel = ease(progress);
     const face = bearing(move.from, move.to);
     rabbit.yaw += turn(rabbit.yaw, face) * Math.min(1, dt * 13);
@@ -226,7 +229,7 @@ export function createGrove(emit = () => {}) {
     }
 
     if (progress < 1) return;
-    const rest = ease((age - windup - hopDuration) / settleDuration);
+    const rest = ease((age - windup - duration) / settleDuration);
     rabbit.land = (1 - rest) * amplitude;
     if (!move.landed) {
       move.landed = true;
@@ -328,11 +331,11 @@ export function createGrove(emit = () => {}) {
       if (!rabbitMove && routineTime >= nextRabbit && time - contactAt > 1.1 && time - duckAt > .5) {
         startHop(rabbit.cover, null, true);
         rabbitSide *= -1;
-        nextRabbit = routineTime + idleDelay(7.6);
+        nextRabbit = routineTime + idleDelay(6.35);
       }
       if (!night && !birdMove && !pendingPeck && routineTime >= nextBird) {
         startFlight(bird.perch === 0 ? 1 : 0, 'routine');
-        nextBird = routineTime + idleDelay(10.3);
+        nextBird = routineTime + idleDelay(8.65);
       }
     }
     if(!foreground&&rabbitMove?.snow)rabbitMove.at+=dt;

@@ -3,8 +3,8 @@ import {createGumGround} from './gum-ground-state.js';
 
 export const gumOrigin={x:29,y:.38,z:-1};
 export const gumPerches=[
- {x:1.64,y:1.55,z:.37,yaw:-1.00},
- {x:.56,y:2.36,z:.24,yaw:.92}
+ {x:1.78,y:1.62,z:.37,yaw:-1.00},
+ {x:.04,y:2.39,z:.24,yaw:.92}
 ];
 const pulse=t=>Math.sin(Math.PI*clamp(t));
 const window=(time,a,b,c,d)=>ease(clamp((time-a)/(b-a)))*(1-ease(clamp((time-c)/(d-c))));
@@ -86,12 +86,13 @@ export function createEucalyptus(emit=()=>{}){
   if(singAge-dt<.45&&singAge>=.45)fly();
   bird.sing=window(singAge,0,.12,.4,.52);
   if(bird.journey){
-   flightAge+=dt;const t=clamp(flightAge/1.32),s=ease(t),high=pulse(t);
+   flightAge+=dt;const t=clamp(flightAge/1.63),s=ease(t),high=pulse(t);
    const a=gumPerches[from],b=gumPerches[to];
-   placeBird(mix(a.x,b.x,s)+.30*high,mix(a.y,b.y,s)+.43*high,mix(a.z,b.z,s)+.60*high);
-   const flyYaw=Math.atan2(b.x-a.x,b.z-a.z);
-   const target=t<.8?flyYaw:b.yaw;
-   bird.yaw+=Math.atan2(Math.sin(target-bird.yaw),Math.cos(target-bird.yaw))*(1-Math.exp(-12*dt));
+   // 离枝后始终向另一枝前进，先沿弧线转向，再提前收翅对准停枝朝向。
+   placeBird(mix(a.x,b.x,s),mix(a.y,b.y,s)+.46*high,mix(a.z,b.z,s)+.69*high);
+   const u=Math.min(t,.60),speed=6*u*(1-u);
+   const flyYaw=Math.atan2((b.x-a.x)*speed,(b.z-a.z)*speed+.69*Math.PI*Math.cos(u*Math.PI));
+   bird.yaw=mix(mix(a.yaw,flyYaw,ease(t/.30)),b.yaw,ease((t-.60)/.4));
    bird.flight=window(t,0,.13,.85,1);
    if(t===1){bird.journey=false;bird.perch=to;bird.yaw=b.yaw;emit({type:'silvereye-land',perch:to});}
   }

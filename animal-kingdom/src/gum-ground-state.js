@@ -1,9 +1,10 @@
 import {clamp,ease,mix} from './state.js';
 
-export const wallabyHome={x:1.42,z:1.40};
+export const wallabyHome={x:2.98,z:1.36};
 export const wallabyStop={x:.48,z:2.48};
 export const grazingTuft={x:-.10,z:2.85};
-export const hedgehogDoor={x:-1.72,z:1.26,yaw:.26};
+export const hedgehogDoor={x:-2.47,z:1.05,yaw:.26};
+export const forageDistance=2.00;
 const pulse=t=>Math.sin(Math.PI*clamp(t));
 const frame=(t,a,b,c,d)=>ease((t-a)/(b-a))*(1-ease((t-c)/(d-c)));
 const follow=(value,target,dt,speed=8)=>mix(value,target,1-Math.exp(-speed*dt));
@@ -13,8 +14,8 @@ export function createGumGround(emit){
  const grass={height:1,bend:0};
  const hedgehog={action:'stir',dist:-1.08,turn:0,feet:0,gait:0,bite:0,preyHidden:false,visible:false,night:false};
  let time=0,age=0,night=false,listen=9,pouch=10,regrow=10,linger=0,depart=0,to=0,phaseAge=0;
- let sleepAtDen=false,queuedFeed=false,queuedPouch=false,previousDist=hedgehog.dist;
- function act(action){wallaby.action=action;age=0;}
+ let sleepAtDen=false,queuedFeed=false,queuedPouch=false,previousDist=hedgehog.dist,grazed=false;
+ function act(action){wallaby.action=action;age=0;grazed=false;}
  function hop(site){
   if(wallaby.site===site){act('feed');return;}
   to=site;act('hop');emit({type:'wallaby-hop',site});
@@ -56,20 +57,26 @@ export function createGumGround(emit){
   if(w.action==='hop'){
    const a=w.site===0?wallabyHome:wallabyStop,b=to===1?wallabyStop:wallabyHome;
    const angle=Math.atan2(b.x-a.x,b.z-a.z);
-   const align=ease(age/.46);
+   // 回窝需要接近半圈转身，给长尾和后脚多留一拍。
+   const turnTime=to===1?.47:.68;
+   const align=ease(age/turnTime);
    const oldYaw=w.site===0?-.94:-.99;
    w.yaw=oldYaw+Math.atan2(Math.sin(angle-oldYaw),Math.cos(angle-oldYaw))*align;
-   const hopTime=clamp((age-.47)/1.20)*2,index=Math.min(1,Math.floor(hopTime)),local=clamp((hopTime-index-.06)/.84);
+   // 两段跳弧中间留一拍落脚，行程变长后同时增加腾空和缓冲时间。
+   const duration=1.63,landing=age-turnTime-duration;
+   const hopTime=clamp((age-turnTime)/duration)*2,index=Math.min(1,Math.floor(hopTime)),local=clamp((hopTime-index-.06)/.84);
    const s=(index+local)/2;
    w.x=mix(a.x,b.x,s);w.z=mix(a.z,b.z,s);
-   w.up=.26*4*local*(1-local);w.tuck=pulse(local);
-   if(age>1.67){
+   w.up=.35*4*local*(1-local);w.tuck=pulse(local);
+   if(landing>0){
     const finalYaw=to===1?-.99:-.94;
-    w.yaw=angle+Math.atan2(Math.sin(finalYaw-angle),Math.cos(finalYaw-angle))*ease((age-1.67)/.47);
+    w.yaw=angle+Math.atan2(Math.sin(finalYaw-angle),Math.cos(finalYaw-angle))*ease(landing/turnTime);
    }
-   if(age>2.14){
+   if(landing>turnTime){
     w.site=to;w.yaw=to===1?-.99:-.94;act(to===1?'feed':'rest');
-    if(queuedPouch){queuedPouch=false;pouch=0;emit({type:'wallaby-peek'});}
+    // 去草地时吃完会自然探头，勿让袋中幼崽的提前探头占掉整个低头动作。
+    if(queuedPouch&&!to){pouch=0;emit({type:'wallaby-peek'});}
+    queuedPouch=false;
     if(queuedFeed&&!to)hop(1);
     queuedFeed=false;
    }
@@ -78,7 +85,7 @@ export function createGumGround(emit){
    const graze=frame(age,0,.67,2.16,2.95);
    w.nibble=graze*(1-w.look)*(1-frame(pouch,0,.25,2.35,3));
    if(w.nibble>.88){grass.height=Math.max(.41,grass.height-.34*dt);regrow=0;}
-   if(age>=.70&&age-dt<.70)emit({type:'wallaby-graze'});
+   if(!grazed&&w.nibble>.88){grazed=true;emit({type:'wallaby-graze'});}
    if(age>=2.95){pouch=0;act('rest');linger=0;emit({type:'wallaby-peek'});}
   }else if(w.site===1){
    linger+=dt;if(linger>10&&pouch>3.2&&listen>2.5)hop(0);
@@ -99,8 +106,8 @@ export function createGumGround(emit){
   }else if(b.action==='peek'){
    b.dist=mix(depart,-.17,ease(phaseAge/1.70));
   }else if(b.action==='out'){
-   b.dist=mix(depart,1.28,ease(phaseAge/2.3));
-   if(phaseAge>=2.3){settleHedgehog('forage');emit({type:'hedgehog-forage'});}
+   b.dist=mix(depart,forageDistance,ease(phaseAge/3.16));
+   if(phaseAge>=3.16){settleHedgehog('forage');emit({type:'hedgehog-forage'});}
   }else if(b.action==='forage'){
    b.bite=frame(phaseAge,0,.50,3.1,3.8);
    if(phaseAge>.88)b.preyHidden=true;
@@ -110,7 +117,7 @@ export function createGumGround(emit){
    if(b.dist<.82){settleHedgehog('hide');}
    else {b.turn=ease(phaseAge/.9);if(phaseAge>=.9)settleHedgehog('home');}
   }else if(b.action==='home'||b.action==='hide'){
-   b.dist=mix(depart,-1.08,ease(phaseAge/(b.action==='hide'?1.85:2.8)));
+   b.dist=mix(depart,-1.08,ease(phaseAge/(b.action==='hide'?1.85:3.45)));
    if(b.dist<=-1.079){b.dist=-1.08;b.turn=0;b.preyHidden=false;settleHedgehog(night?'den':'stir');
     if(night&&sleepAtDen){sleepAtDen=false;emit({type:'hedgehog-den-sleep'});}}
   }

@@ -15,6 +15,16 @@ function setup(options) {
 
 const position = ({ x, y, z }) => ({ x, y, z });
 
+test('林缘日常巡视横跨两处树根和两片叶堆，啄木鸟沿树皮换位',()=>{
+  const {woodland:w}=setup();
+  const tracks=[[],[],[]];
+  for(let n=0;n<36*30;n++){
+    w.step(1/30,true);
+    tracks[0].push(w.fox.x); tracks[1].push(w.squirrel.x); tracks[2].push(w.pecker.y);
+  }
+  for(const [i,path] of tracks.entries())assert.ok(Math.max(...path)-Math.min(...path)>[1.99,1.62,.67][i]);
+});
+
 test('松鼠抱同一颗松果换树根，从远根经近根攀到低枝再下来', () => {
   const { woodland, events, advance } = setup();
   assert.deepEqual(position(woodland.squirrel), woodlandPoints.squirrelRoots[0]);
@@ -119,7 +129,8 @@ test('点叶先局部拨动，狐狸转耳探鼻后才前爪翻起原位叶堆',
   assert.ok(woodland.litter[1].stir > 0 && Math.abs(woodland.fox.ears) > .06);
   assert.equal(woodland.fox.dig, 0);
   assert.equal(woodland.litter[1].scatter, 0);
-  for (let frame = 0; frame < 95; frame++) {
+  // 等前爪实际翻起叶片，沿途每帧检查脚底。两秒半内应走完并碰到叶堆。
+  for (let frame = 0; frame < 135 && !events.some(event=>event.type==='litter-flip'); frame++) {
     advance(1 / 60);
     assert.ok(Math.abs(woodland.fox.y - groundAt(woodland.fox.x)) < 1e-6);
   }
@@ -139,7 +150,7 @@ test('点狐狸换灌丛，忙时的连续点叶只接续最新目标', () => {
   woodland.tapLitter(1);
   woodland.tapLitter(0);
   woodland.tapLitter(0);
-  advance(3.3);
+  advance(4.5);
   assert.equal(woodland.fox.site, 0);
   assert.deepEqual(events.filter(event => event.type === 'litter-flip').map(event => event.index), [0]);
   assert.equal(events.filter(event => event.type === 'fox-call').length, 1);
@@ -148,7 +159,7 @@ test('点狐狸换灌丛，忙时的连续点叶只接续最新目标', () => {
 test('狐狸翻完叶落爪后立刻点它，也会转身出发',()=>{
   const {woodland,events,advance}=setup();
   woodland.tapLitter(1);
-  advance(1.81);
+  for(let frame=0;frame<150&&!events.some(e=>e.type==='litter-flip');frame++)advance(1/60);
   assert.ok(events.some(e=>e.type==='litter-flip'));
   for(let frame=0;frame<90&&woodland.fox.dig>0;frame++)advance(1/60);
   assert.equal(woodland.fox.dig,0);

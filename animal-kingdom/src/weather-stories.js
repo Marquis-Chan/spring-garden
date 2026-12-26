@@ -45,7 +45,7 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
  story('savanna','snow','lion-seed-pod',savannaPoints.seedPod,{play:()=>m.savanna.tapSeedPod()});
  story('river','rain','weather-river-reed',offset(riverPoints.birdPerch,.33,-.04,.16),{shape:'reed'});
  const dripStone=view.prop('weather-river-pebble',offset(riverPoints.birdPerch,.37,-.68,.66),'rock');
- story('river','snow','croc',p(29.26,.48,10.77),{play:()=>m.croc.tap()});
+ story('river','snow','croc',p(29.70,.81,11.29),{play:()=>m.croc.tap()});
  story('asia','rain','weather-peacock-fern',offset(asiaPoints.peacockSeedStone,-.36,.36,-.29),{shape:'fern',play:()=>m.asia.tapPeacockSeeds()});
  story('asia','snow','shared-fruit',asiaPoints.sharedFruitBranch,{play:()=>m.asia.tapSharedFruit()});
  story('rainforest','rain','weather-sloth-leaf',p(37.33,1.34,.91),{shape:'leaf'});
@@ -134,7 +134,14 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
    return false;
   }
   if(f.index!==undefined&&intent.index!==f.index&&f.kind!=='savanna-flower'&&!butterfly&&!hive)return false;
-  if(job&&!job.preview)return true;
+  if(job&&!job.preview){
+   // 水滴、雪花的余韵还在时，已经交给动物的实物继续走普通点击入口。
+   // 只属于天气的道具和入夜后改成安静演示的物件仍由当前故事负责。
+   if(!preview&&job.handedOff&&intent.kind===current.kind)return false;
+   // 第一滴雨还在空中，先记住最后点的花。不能让后来选的花把第一滴雨瞬移走。
+   if(!preview&&!job.played&&intent.kind==='savanna-flower')job.nextFlower=intent.index??1;
+   return true;
+  }
   if(job?.node)job.node.rotation.x=0;
   const clicked=intent.index;
   const source=butterfly?butterflyLeaf.position:hive?orchardPoints.hive:
@@ -177,7 +184,11 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
    if(f&&distance(f,job.end)<2.6)job.lookout=f;
    return;
   }
-  current.play?.(job.index);
+  if(current.play){
+   job.handedOff=!current.kind.startsWith('weather-');
+   current.play(job.index);
+   if(job.nextFlower!==undefined)current.play(job.nextFlower);
+  }
  }
  function tap(intent){return Boolean(intent&&start(intent));}
  function demo(selected=false){

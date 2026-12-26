@@ -1,8 +1,11 @@
-export const sites=[{x:-1.67,z:-.48,y:.29},{x:.69,z:.23,y:.23}];
+// 岸石和荷叶向两侧让开，水波、挡路的石头和泡泡的接触点共用这组位置。
+export const sites=[{x:-2.25,z:-.48,y:.29},{x:1.23,z:.23,y:.23}];
+export const pondCove={x:2.89,z:-1.30};
+export const pondReed={x:sites[0].x+.12,z:.72};
 export const bubbleSource={x:-.66,y:.50,z:2.66};
 // 两处额外的落脚点只属于避雪路线，原有的石头与荷叶仍各自可点。
-export const frogBank=[sites[0],{x:-2.29,z:-1.58,y:.25},{x:-2.59,z:-2.67,y:.45}];
-export const bounds={x:4.53,z:3.13,cx:0,cz:.34};
+export const frogBank=[sites[0],{x:-2.83,z:-1.82,y:.25},{x:-3.22,z:-3.08,y:.45}];
+export const bounds={x:5.65,z:3.57,cx:0,cz:.34};
 export const callPulses=[[.044,.356],[.827,1.134],[1.636,1.935]];
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 export const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
@@ -73,7 +76,7 @@ export function createPond(emit=()=>{}) {
  function startHop(n,quiet=false) {
   if(n===frog.site){nudge();speak();return;}
   const from=sites[frog.site],to=sites[n];
-  hop={from,to,n,at:t,quiet,interactive:!quiet,flight:quiet?.63:.55,height:quiet?.88:1.20};
+  hop={from,to,n,at:t,quiet,interactive:!quiet,flight:quiet?.68:.60,height:quiet?.88:1.20};
   if(!quiet){
    eligible=false;awaitDeparture=false;
    nudge();emit({type:'ready',site:n,x:to.x,z:to.z});
@@ -137,8 +140,12 @@ export function createPond(emit=()=>{}) {
   if(bubble.phase==='rise'){
    const age=t-bubbleAt,u=ease(age/.59),side=frog.site===0?1:-1;
    bubble.refill=Math.max(bubble.refill,ease(age/.2));
-   bubble.x=mix(bubbleSource.x,-.49+.22*side,u);
-   bubble.z=mix(bubbleSource.z,-.125+.066*side,u);
+   // 青蛙在飞行约 42% 时接到泡泡。横移落点后，按实际弧线重算鼻尖前的交点。
+   const [a,b]=sites,reach=.52,span=dist(a,b);
+   const q=ease(.417)+reach/span;
+   const along=side===1?q:1-q;
+   bubble.x=mix(bubbleSource.x,mix(a.x,b.x,along),u);
+   bubble.z=mix(bubbleSource.z,mix(a.z,b.z,along),u);
    bubble.y=mix(bubbleSource.y,2.70,u)+.15*Math.sin(u*Math.PI);
    if(!hop&&age>=.34){
     startHop(1-frog.site);hop.bubble=true;
@@ -273,8 +280,9 @@ export function createPond(emit=()=>{}) {
   const blink=t%4.9;
   frog.blink=blink>4.72?Math.sin(Math.PI*(blink-4.72)/.18):0;
   if(target&&!dragging&&t>releaseAt)target=null;
-  const intent=target||{x:1.12+Math.cos(loopPhase)*1.42,z:1.21+Math.sin(loopPhase)*.84};
-  if(!target&&(dist(intent,fish)<.37||speed<.01))loopPhase+=dt*.71*idleTravelRate;
+  // 大鱼绕前排深水游一大圈，转弯时不钻进蛙石或贴上岸。引鱼结束再平滑跟回航线。
+  const intent=target||{x:.56+Math.cos(loopPhase)*2.82,z:1.60+Math.sin(loopPhase)*1.02};
+  if(!target&&(dist(intent,fish)<.37||speed<.01))loopPhase+=dt*.48*idleTravelRate;
   const approach=steerAroundRock(fish,intent);
   const dx=approach.x-fish.x,dz=approach.z-fish.z,dd=Math.hypot(dx,dz);
   // 先转头再加速，避免在原地不自然地横移或转圈。

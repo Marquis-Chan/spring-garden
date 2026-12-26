@@ -69,18 +69,18 @@ function flower(root,p,i){
 }
 function feedingTree(root,positions){
  return positions.map((p,i)=>{
-  const x=i===0?17.24:20.62,z=i===0?3.32:3.42;
+  const x=i===0?16.84:21.26,z=i===0?1.72:1.77;
   acacia(root,x,i===0?3.34:3.89,z,i===0?.74:1);
   const side=i===0?-1:1;
-  const tip=[p.x+side*.62,p.y+.34,p.z-.26];
-  const bend=i===0?[17.97,p.y+.38,p.z-1.04]:[p.x+.75,p.y+.38,p.z-.96];
+  const tip=[p.x+side*.62,p.y+.55,p.z+.05];
+  const bend=i===0?[17.55,p.y+.76,p.z-1.73]:[p.x+1.02,p.y+.76,p.z-1.73];
   // 左右两棵树从脸外侧递来枝叶，鹿耳后面留出完整的天空。
-  branch(root,[[x-.04,i===0?2.49:2.75,z],[x+.36,i===0?2.86:3.12,z+.24],bend,tip],.094,.019);
+  branch(root,[[x-.04,i===0?2.49:2.75,z],[x-side*.32,3.81,z+.57],bend,tip],.094,.019);
   const bud=[tip[0]+side*.35,tip[1]+.19,tip[2]-.18];
   branch(root,[[(tip[0]+bend[0])*.5,(tip[1]+bend[1])*.5,(tip[2]+bend[2])*.5],bud],.024,.007);
   for(const [n,k] of [[-1,.65],[0,1.02],[1,1.52]])leaf(root,bud[0]+n*.076,bud[1]+n*.022,bud[2]+Math.abs(n)*.035,k*side,.13,leaves[(n+2+i)%4]);
-  const hinge=new T.Vector3(p.x+side*.46,p.y+.20,p.z-.08);
-  const twig=branch(root,[tip,[p.x+side*.52,p.y+.29,p.z-.16],hinge.toArray()],.023,.012);
+  const hinge=new T.Vector3(p.x+side*.48,p.y+.23,p.z+.09);
+  const twig=branch(root,[tip,[p.x+side*.59,p.y+.39,p.z+.11],hinge.toArray()],.023,.012);
   const cluster=group(root,hinge.x,hinge.y,hinge.z);
   const blades=Array.from({length:3},(_,n)=>{
    const target=browseLeafTip(i,n);
@@ -118,7 +118,7 @@ function makeSeedPod(root, points){
  pod.name='可传给狮子的干种荚';
  const hull=group(pod);
  // 果梗略朝滚轴一侧，硬壳着地时，细梗不会插入泥地。
- hull.rotation.set(1.0,.38,-.72);
+ hull.rotation.set(1.0,.38,-.56);
  const geo=new T.SphereGeometry(1,64,36), vertices=geo.attributes.position, colors=[];
  const ridge=new T.Color('#de9f51'), seam=new T.Color('#7e452e'), pale=new T.Color('#efc881');
  const color=new T.Color();
@@ -166,10 +166,10 @@ function setSparkles(bundle,source,spray,age){
 }
 export function makeSavannaDiorama(scene,points){
  const root=group(scene);
- pathStrip(root,[[11.75,3.66],[13.20,4.33],[14.64,5.21],[17.21,5.85],[18.68,6.11]],.55,'#c4a36e',.022);
- pathStrip(root,[[15.42,5.20],[15.08,6.13],[15.48,7.38],[17.26,7.79],[18.89,7.27]],.18,'#c2a96e',.018);
+ pathStrip(root,[[11.75,3.66],[13.20,4.33],[14.68,4.84],[17.21,5.85],[18.68,6.11]],.55,'#c4a36e',.022);
+ pathStrip(root,[[16.42,5.61],[16.77,6.72],[17.26,7.78],[17.97,9.92],[18.66,9.92]],.24,'#c2a96e',.018);
  const treeLeaves=feedingTree(root,points.leaves);
- acacia(root,23.0,3.58,4.29,1.03);
+ acacia(root,23.78,3.58,3.26,.93);
  const pool=points.water;
  oval(root,{...pool,y:pool.y-.016},.93,.64,rim);
  oval(root,pool,.81,.53,waterMat);
@@ -180,7 +180,7 @@ export function makeSavannaDiorama(scene,points){
  const rock=baskingRock(root,points.rock);
  const lionGrass=grassesOnRock(root,points.lionGrass);
  const seedPod=makeSeedPod(root,points);
- const chips=[[14.39,5.14],[22.84,5.84],[15.14,8.65],[19.77,9.28],[22.85,8.82]];
+ const chips=[[13.20,5.96],[22.09,3.45],[14.96,8.65],[22.03,9.85],[23.47,7.68]];
  for(const [i,[x,z]] of chips.entries()){
   add(root,'浅色石子',small,rocks[i%3],x,.419,z,[.15+.033*(i%3),.064,.14]);
   for(let n=0;n<4;n++){

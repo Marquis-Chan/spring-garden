@@ -4,8 +4,8 @@ import {blink, closedShape, group, mesh, paintSphere, tube} from './savanna-acto
 import {sleepStep, clamp, ease, mix} from './state.js';
 
 export const macawPerches=[
- {x:38.55,y:1.06,z:2.63,yaw:-.88},
- {x:37.41,y:3.62,z:.46,yaw:-.74}
+ {x:38.91,y:1.06,z:2.91,yaw:-.88},
+ {x:36.98,y:3.62,z:.20,yaw:-.74}
 ];
 const pulse=t=>Math.sin(Math.PI*clamp(t));
 const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
@@ -13,8 +13,8 @@ const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export function createMacaw(emit=()=>{}){
  const bird={...macawPerches[0],site:0,action:'rest',flight:0,flap:0,stretch:0,bank:0,
   crouch:0,look:0,bow:0,fan:0,bill:0,preen:0,sleep:0,time:0};
- let night=false,age=0,nextTap=0,idleAt=17,idleFlight=false,trip=null,pendingBanana=false,pendingTap=false,sleepTap=false;
- function act(action){bird.action=action;age=0;idleAt=bird.time+20;}
+ let night=false,age=0,nextTap=0,idleAt=14.5,idleFlight=false,trip=null,pendingBanana=false,pendingTap=false,sleepTap=false;
+ function act(action){bird.action=action;age=0;idleAt=bird.time+16.8;}
  function fly(to,banana=false){
   trip={from:macawPerches[bird.site],to:macawPerches[to],site:to,banana};
   act('flight');emit({type:'macaw-takeoff',banana,to});

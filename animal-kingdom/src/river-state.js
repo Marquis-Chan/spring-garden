@@ -8,8 +8,8 @@ export const riverPoints = {
   hippo: { x: 27.48, y: .45, z: 7.33 },
   waveOrigin: { x: 27.48, y: .51, z: 7.94 },
   toothbrush: { x: 25.45, y: .61, z: 7.24 },
-  birdPerch: { x: 25.30, y: 1.20, z: 6.50 },
-  turtleSites: [{ x: 26.16, y: .45, z: 8.36 }, { x: 24.35, y: .58, z: 8.92 }],
+  birdPerch: { x: 24.82, y: 1.20, z: 6.50 },
+  turtleSites: [{ x: 26.16, y: .45, z: 8.36 }, { x: 24.13, y: .58, z: 8.92 }],
   // 两条水道避开河马划水时的身体，近鱼仍游过犀牛会拂动的水草。
   fish: [{ x: 28.95, y: .395, z: 7.30 }, { x: 29.20, y: .445, z: 8.28 }],
   rhino: { x: 29.75, y: .62, z: 5.77 },
@@ -19,13 +19,15 @@ export const riverPoints = {
 };
 
 const waveSpeed = 2.42;
-const waveRange = 2.24;
+// 从最远的巡游点张嘴，波纹也要能传到浅滩的小鳄鱼和右岸的小鱼。
+const waveRange = 3.20;
 const hippoContact = .87;
 const turtleDuration = 1.13;
-const fishLanes = [{ x: .14, z: .16 }, { x: .21, z: .19 }];
+const fishLanes = [{ x: .167, z: .19 }, { x: .25, z: .22 }];
 const defaultGroundAt = x => mix(.62, .66, clamp((x - 29.75) / 1.42));
-const hippoSites = [{ x: 27.28, z: 7.01 }, riverPoints.hippo];
-const turtlePatrol = [{ x: 26.23, z: 8.77 }, { x: 24.23, z: 9.05 }];
+// 沿左侧水草兜回，避开前岸鸭子、左侧牙刷和右侧小鱼的游线。
+const hippoSites = [{ x: 26.60, z: 6.86 }, riverPoints.hippo];
+const turtlePatrol = [{ x: 25.78, z: 8.99 }, { x: 23.92, z: 9.03 }];
 
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -226,7 +228,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     hippo.lift = hippo.gape = hippo.sink = hippo.brushing = 0;
     if (stepToothbrush(dt)) return;
     const free = active && !hippoMotion && toothbrush.phase === 'rest';
-    let walking = alongPath(hippo, hippoRoutine, hippoSites, dt, free, .43, .63, 2.65);
+    let walking = alongPath(hippo, hippoRoutine, hippoSites, dt, free, .43, .63, 2.35);
     if (free && bankTime < hippoRoutine.next && hippo.stride > 0) {
       // 到站后轻轻换脚转回水面，留时间看见眼睛和鼻孔。
       const change = clamp(turn(hippo.yaw, .15), -dt * 2.05, dt * 2.05);
@@ -296,9 +298,9 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
       const old = position(turtle);
       turtle.x = mix(from.x, to.x, travel);
       turtle.z = mix(from.z, to.z, travel);
-      const towardRock = index === 1 ? progress : 1 - progress;
+      const toRim = turtle.x - points.turtleSites[1].x;
       // 身体到了实际石缘再抬高，离开岩面就开始降回水线，避免四爪悬空。
-      const onRock = ease((towardRock - .51) / .26);
+      const onRock = 1 - ease((toRim - .22) / .70);
       turtle.y = mix(points.turtleSites[0].y, points.turtleSites[1].y, onRock);
       const swim = 1 - onRock;
       turtle.paddle = swim * Math.min(1, pulse(progress) * 1.55);
@@ -322,7 +324,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
       // 栖岩保持在石面；浅水在同一水深划小圈。两站之间留给孩子点石头来走。
       const movement = alongPath(turtle, turtleRoutine, [turtlePatrol[turtle.site], points.turtleSites[turtle.site]],
         dt, active && !night && turtle.sleep < .17 && time - tuckAt > .60 && time - turtleListenAt > .72,
-        turtle.site === 0 ? .39 : .25, .45, 2.48);
+        turtle.site === 0 ? .39 : .25, .45, 2.18);
       turtle.paddle = turtle.site === 0 ? movement * .72 : 0;
       turtle.gait = turtle.site === 1 ? movement * .66 : 0;
     }
@@ -435,8 +437,8 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
       }
     } else if (lookAge > 1.82) {
       const home = rhino.site === 0 ? points.rhino : points.rhinoStops[1];
-      const nearby = { x: home.x + (rhino.site === 0 ? -.40 : -.36), z: home.z + .15 };
-      rhino.gait = alongPath(rhino, rhinoRoutine, [nearby, home], dt, active, .56, .65, 2.7);
+      const nearby = rhino.site===0 ? {x:home.x-.95,z:home.z-.32} : {x:home.x+.78,z:home.z-.46};
+      rhino.gait = alongPath(rhino, rhinoRoutine, [nearby, home], dt, active, .56, .65, 2.35);
       if (active && bankTime < rhinoRoutine.next && rhino.stride > 0) {
         const restYaw = rhino.site === 0 ? -1.06 : 1.08;
         rhino.yaw += clamp(turn(rhino.yaw,restYaw),-dt*.92,dt*.92);

@@ -23,7 +23,7 @@ test('两只猴的日常位置都变，望枝换位不叫，点正在飞的猴�
   assert.deepEqual(events.filter(({type})=>type==='monkey-call'||type==='banana-pick'),[]);
   forest.tapMonkey();
   assert.equal(events.filter(({type})=>type==='monkey-call').length,0);
-  step(1.55);
+  step(2.85);
   assert.equal(forest.monkey.site,1);
   const call=events.findIndex(({type})=>type==='monkey-call');
   const pick=events.findIndex(({type})=>type==='banana-pick');

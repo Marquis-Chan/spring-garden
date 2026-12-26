@@ -9,7 +9,10 @@ test('晒暖张嘴后顺着浅滩入水；入水唤起小鱼，波前到达才�
  const events=[],river=createRiver();
  const croc=createCroc(event=>{
   events.push(event);
-  if(event.type==='croc-splash')river.tapWater(event.x,event.z);
+  if(event.type==='croc-splash'){
+   assert.ok(groundHeight(event.x,event.z)<riverPoints.waterY,'到水面下再出现水花');
+   river.tapWater(event.x,event.z);
+  }
  });
  const s=croc.croc,home={...s};
  function step(n,active=true){for(let i=0;i<n;i++){river.step(1/60,active);croc.step(1/60,active,river.waves);}}
@@ -35,7 +38,9 @@ test('逐段核实趾尖和长尾贴着真实岸坡，给小鸭及洞口留出�
  const upper=new T.Vector3(),lower=new T.Vector3();let gap=0;
  model.tap();
  for(let i=0;i<510;i++){
+  const yaw=model.croc.yaw;
   if(i===272)model.tap();model.step(1/60,true);view.tick(model);
+  assert.ok(Math.cos(model.croc.yaw-yaw)>Math.cos(.10),'上岸回转避免急折');
   if(i%3)continue;
   view.root.updateMatrixWorld(true);
   head.localToWorld(upper.set(0,-.042,.40));jaw.localToWorld(lower.set(0,.035,.39));
@@ -45,8 +50,8 @@ test('逐段核实趾尖和长尾贴着真实岸坡，给小鸭及洞口留出�
    for(let j=i%13;j<vertices.count;j+=13){
     mesh.localToWorld(v.fromBufferAttribute(vertices,j));
     assert.ok(v.y+.004>=groundHeight(v.x,v.z),'模型穿进浅滩 '+mesh.name);
-    assert.ok(Math.hypot(v.x-27.36,v.z-9.32)>.60,'鳄尾扫进小鸭巡游区');
-    assert.ok(Math.hypot(v.x-29.05,v.z-9.00)>.29,'鳄鱼挤占访客小鸭的停留位置');
+    assert.ok(Math.hypot(v.x-27.06,v.z-9.51)>.78,'鳄尾扫进小鸭巡游区');
+    assert.ok(Math.hypot(v.x-28.92,v.z-8.90)>.38,'鳄鱼挤占访客小鸭的停留位置');
    }
   }
  }

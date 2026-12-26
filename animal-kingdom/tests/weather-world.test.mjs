@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
+import {bounds,sites} from '../src/state.js';
+import {savannaPoints} from '../src/savanna-state.js';
 import {weatherAtlas} from '../src/weather-cover.js';
 import {createWeatherWorld} from '../src/weather-world.js';
 import {makeWeatherTracks} from '../src/weather-tracks.js';
@@ -12,15 +14,28 @@ import {createIce,makeIceDiorama} from '../src/ice.js';
 import {viewFor} from '../src/map-view.js';
 
 const atlas=weatherAtlas();
+const elephantPool=[savannaPoints.water.x,savannaPoints.water.z];
 test('高度图能分清荷叶、开放水面、谷仓屋顶，暖地也接雪',()=>{
  assert.ok(atlas.sample(3.75,-15.95).y>2.7);
- assert.ok(atlas.sample(-1.67,-.48).y>.23);
- for(const [x,z] of [[-1.2,.95],[36.72,13.47],[27.2,7.85],[16.20,6.24],[44,26.9],[54.6,16.1]]){
+ assert.ok(atlas.sample(sites[0].x,sites[0].z).y>.23);
+ for(const [x,z] of [[-1.2,.95],[36.72,13.47],[27.2,7.85],elephantPool,[44,26.9],[54.6,16.1]]){
   assert.ok(atlas.sample(x,z).water,`水面 ${x} ${z}`);
  }
- for(const [x,z] of [[37,.2],[16.2,6.24]])assert.equal(atlas.sample(x,z).zone,1);
+ for(const [x,z] of [[37,.2],elephantPool])assert.equal(atlas.sample(x,z).zone,1);
  for(const [x,z] of [[29,-1],[36.72,13.47]])assert.equal(atlas.sample(x,z).zone,1);
  assert.equal(atlas.sample(19,-12).zone,1);assert.equal(atlas.sample(6.5,-12).zone,1);
+});
+test('桌面扩景后天气落在新水域，岸石和荷叶挡雨，象池外仍是草地',()=>{
+ for(const {x,y,z} of sites){
+  const surface=atlas.sample(x,z);
+  assert.equal(surface.water,false);
+  assert.ok(Math.abs(surface.y-y)<.04);
+ }
+ for(const side of [-1,1]){
+  assert.equal(atlas.sample(bounds.cx+side*bounds.x*.89,bounds.cz).water,true);
+  assert.equal(atlas.sample(bounds.cx,bounds.cz+side*bounds.z*.89).water,true);
+  assert.equal(atlas.sample(savannaPoints.water.x+side*1.4,savannaPoints.water.z).water,false);
+ }
 });
 function setup(){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-5,5,3.5,-3.5,.1,55);

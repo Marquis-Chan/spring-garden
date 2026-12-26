@@ -176,7 +176,7 @@ export function makeCoastDiorama(scene){
   stone(root,x-.32,landY(x-.32,z)+.012,z+.15,[.14,.076,.12],stoneColors[2],i,pebbleShape);
   return home;
  });
- for(const [i,[x,z]] of [[33.45,12.23],[35.99,12.22],[36.70,12.10],[37.05,11.4],[39.58,12.13],[40.64,12.56],[40.15,11.60],[34.41,11.91]].entries()){
+ for(const [i,[x,z]] of [[33.30,12.23],[35.99,12.22],[36.70,12.10],[37.05,11.4],[39.90,11.35],[40.64,12.56],[40.15,11.60],[34.41,11.17]].entries()){
   for(let j=0;j<6;j++){
    const a=i*1.42+j*2.39,r=.055+.019*j,px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;
    const blade=stone(root,px,landY(px,pz)+.10,pz,[.029,.16+j*.021,.043],grassColors[j%3],j,pebbleShape);

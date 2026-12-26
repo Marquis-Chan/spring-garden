@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {group,mesh,clay,closedShape,paintSphere} from './savanna-actors.js';
-import {grazingTuft,hedgehogDoor} from './gum-ground-state.js';
+import {forageDistance,grazingTuft,hedgehogDoor} from './gum-ground-state.js';
 import {forwardStep} from './state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -251,7 +251,7 @@ export function makeGumGround(root){
  const adult=wallabyModel(root),den=burrow(root),hedgehog=hedgehogModel(den.root);
  const tuft=grassPatch(root,grazingTuft.x,grazingTuft.z,1,4);
  const path=group(T,den.root,'洞口外的林地');path.rotation.y=hedgehogDoor.yaw;
- const litter=group(T,path,'洞外的落叶和小甲虫',[0,.015,1.72]);
+ const litter=group(T,path,'洞外的落叶和小甲虫',[0,.015,forageDistance+.44]);
  const russet=clay(T,'#a96e43'),ochre=clay(T,'#ce9c53'),shell=clay(T,'#62503c',.51);
  for(const [x,z,angle] of [[-.17,.04,.84],[.14,.12,1.94],[.08,.16,.30]]){
   const leaf=oval(litter,'卷起的小落叶',x<0?russet:ochre,x,.012,z,.056,.012,.107);leaf.rotation.y=angle;

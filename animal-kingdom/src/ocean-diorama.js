@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {blueWhale,linedSeahorse} from './ocean-sculpt.js';
-import {oceanPoints,oceanStarLedge,kelpBlade} from './ocean-state.js';
+import {oceanPoints,oceanStarLedge,kelpBlade,wakeRadius,poseSwimmer} from './ocean-state.js';
 
 const pigment=(color,roughness=.54)=>new T.MeshStandardMaterial({color,roughness});
 const sphere=new T.SphereGeometry(1,24,16);
@@ -83,7 +83,8 @@ function swimmer(root,name){
   shark?[[-1.06,.018,.025,.033],[-.79,.02,.08,.081],[-.48,.03,.145,.141],[-.07,.041,.221,.177],[.34,.025,.224,.19],
    [.62,.012,.162,.179],[.85,-.02,.095,.129],[1.03,-.036,.043,.07],[1.095,-.042,.009,.021]]:
   [[-.53,0,.046,.043],[-.41,0,.125,.072],[-.25,0,.216,.114],[0,0,.273,.136],[.20,0,.236,.137],[.36,0,.165,.114],[.48,-.018,.060,.08],[.53,-.02,.023,.031]];
- body(model,profile,color,dolphin?'#c9e3e0':shark?'#d5ded2':'#f9be65',clown);
+ const trunk=body(model,profile,color,dolphin?'#c9e3e0':shark?'#d5ded2':'#f9be65',clown);
+ const skin=trunk.geometry.attributes.position,rest=skin.array.slice();
  const tail=group(model,profile[0][0]+.028,profile[0][1],0);
  if(clown){
   body(tail,[[-.31,0,.031,.007],[-.29,0,.125,.014],[-.25,0,.181,.022],[-.20,0,.184,.024],
@@ -126,11 +127,25 @@ function swimmer(root,name){
  }
  model.rotation.y=-.31;
  return a=>{
-  model.rotation.z=.10*a.sweep+(dolphin?.19:-.092)*a.pose+(a.pitch??0)*.40;
-  model.rotation.x=a.roll;
-  model.rotation.y=Number.isFinite(a.heading)?a.heading-Math.PI/2+a.turn*.25:-.31+a.turn;
-  tail.rotation.y=(dolphin?.07:.39)*a.sweep;
-  tail.rotation.z=dolphin?.28*a.sweep:.06*a.sweep;
+  poseSwimmer(a,model.rotation);
+  // 尾柄和尾鳍共用同一个弯曲量，背鳍之前保持不变。鲨鱼侧向摆尾，海豚上下拍尾。
+  const bend=a.bend??0;
+  const lateral=shark?.106*Math.sin(a.phase-.52)-.205*bend:dolphin?-.12*bend:0;
+  const lift=dolphin?.092*Math.sin(a.phase-.58):0;
+  if(!clown){
+   for(let i=0;i<skin.count;i++){
+    const x=rest[3*i];
+    if(x>-.48)break;
+    const w=Math.min(1,(x+.48)/(tail.position.x+.48))**2;
+    skin.setXYZ(i,x,rest[3*i+1]+w*lift,rest[3*i+2]+w*lateral);
+   }
+   skin.needsUpdate=true;
+   trunk.geometry.computeVertexNormals();
+   tail.position.y=profile[0][1]+lift;
+   tail.position.z=lateral;
+  }
+  tail.rotation.y=(dolphin?.07:clown?.39:.28)*a.sweep+1.58*lateral;
+  tail.rotation.z=dolphin?-.28*a.sweep-1.66*lift:.06*a.sweep;
   flippers.forEach((fin,i)=>{fin.rotation.x=(i===0?-1:1)*(.08*Math.sin(a.phase+i*.4)+a.pose*.23);});
  };
 }
@@ -282,7 +297,7 @@ export function makeOceanDiorama(scene){
  const shelf=pigment('#658e86',.88);
  for(const [i,[x,z,s,h]] of [[50.5,12.8,1.2,1.25],[52.1,13.0,.7,.63],[56.7,13.4,1.4,1.1],
   [59.8,13.0,1.35,1.85],[55.48,15.88,.79,.39],[57.59,16.23,.67,.28],[53.02,16.47,.52,.14],
-  [51.8,17.3,.67,.19],[59.25,17.13,.84,.24]].entries()){
+  [51.53,17.55,.50,.19],[59.25,17.13,.84,.24]].entries()){
   const rock=oval(root,i>3?shore:shelf,x,h*.11,z,s,h,s*.67);rock.rotation.set(.10,i*.69,-.08);
  }
  const reef=starReef(root);
@@ -323,6 +338,7 @@ export function makeOceanDiorama(scene){
  visitor.scale.setScalar(.57);
  const bubbleMaterial=new T.MeshStandardMaterial({color:'#d1f3ec',roughness:.22,transparent:true,depthWrite:false,opacity:.24});
  const bubbles=Array.from({length:6},(_,i)=>oval(root,bubbleMaterial,0,0,0,.029+i%3*.010,.031+i%3*.010,.029+i%3*.010));
+ const wakeBubbles=Array.from({length:6},(_,i)=>oval(root,bubbleMaterial,0,0,0,.070-i*.006));
  const shellBubbles=Array.from({length:5},(_,i)=>oval(root,bubbleMaterial,0,0,0,.048+i*.008));
  const rippleMaterial=new T.MeshBasicMaterial({color:'#c8f6e9',transparent:true,opacity:.35});
  const wave=item(root,new T.TorusGeometry(1,.019,7,52),rippleMaterial);
@@ -359,12 +375,21 @@ export function makeOceanDiorama(scene){
    if(p.visible)p.position.set(oceanPoints.shell.x+.32*age+Math.sin(i*3+age*4)*.11,
     oceanPoints.shell.y+age*1.49,oceanPoints.shell.z-.14*age);
   });
+  // 泡泡由鲨鱼嘴边依次追向小丑鱼，最后一段仍跟随小丑鱼游动。
+  const trail=ocean.signal;
+  wakeBubbles.forEach((p,i)=>{
+   p.visible=Boolean(trail?.visible);
+   if(!p.visible)return;
+   const f=Math.min(trail.amount,i*.039);
+   p.position.set(trail.x-trail.dx*f,trail.y-trail.dy*f+.056*Math.sin(14*t+i*1.5),
+    trail.z-trail.dz*f+.051*Math.cos(i*3.6));
+  });
   const current=ocean.current;
   wave.visible=Boolean(current);
   if(current){
    wave.position.set(current.x,current.y,current.z);
    wave.scale.setScalar(Math.max(.001,current.radius));
-   rippleMaterial.opacity=.30*(1-current.radius/8);
+   rippleMaterial.opacity=.30*(1-current.radius/wakeRadius);
   }
   shimmer.intensity=29-night*7;
  }};

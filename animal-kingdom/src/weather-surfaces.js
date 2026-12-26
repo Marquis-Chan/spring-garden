@@ -56,7 +56,7 @@ export function weatherSurface(x,z,top=-Infinity,site=nearestSite(x,z)){
 
 // 只有静态布景接收薄雪，动态果实、动物、餐具和跷跷板席位维持各自的材质。
 export function weatherMeshes(refs){
- const {scene,diorama,landscape,forest,garden,grassland,bank,timber,thicket,canopy,coastView,iceView,gumView,bambooView,ranchView}=refs;
+ const {diorama,landscape,forest,garden,grassland,bank,timber,thicket,canopy,coastView,iceView,gumView,bambooView,ranchView}=refs;
  const excluded=new Set();
  const omit=(...items)=>items.flat(Infinity).filter(Boolean).forEach(item=>excluded.add(item));
  omit(garden?.hintNodes.apple,garden?.hintNodes.carrot,garden?.hintNodes.catToy,
@@ -72,11 +72,10 @@ export function weatherMeshes(refs){
   if(node.isMesh&&node.material?.isMeshStandardMaterial&&!node.material.transparent)nodes.push(node);
   for(const child of node.children)visit(child);
  }
- // 池塘的草和睡莲直接挂在 scene 上，直到连续地表的根节点为止。
+ // 池塘和远处山脊分层。计算积雪落点时不依赖当前镜头或布景的加载顺序。
  if(diorama&&landscape){
-  const pondStart=scene.children.indexOf(diorama.land),end=scene.children.indexOf(landscape.root);
-  if(pondStart>=0&&end>pondStart)scene.children.slice(pondStart,end).forEach(visit);
-  nodes.push(landscape.ground);
+  nodes.push(diorama.land,landscape.ground);
+  diorama.root.children.forEach(visit);
  }
  for(const view of [forest,garden,grassland,bank,timber,thicket,canopy,coastView,iceView,gumView,bambooView,ranchView]){
   // 站点根的可见性由镜头控制，子物件本身隐藏才排除。

@@ -68,6 +68,7 @@ test('双崽同乘时按板或点幼崽都不影响摇摆，结束后可重新�
 test('同伴在靠近、起跳、坐稳时离场或入夜，各自落地回家后才睡',()=>{
  for(const night of [false,true])for(const elapsed of [.2,1.8,3.5]){
   const {game,events,advance}=setup(),dt=1/60;
+  const homes=game.bears.map(b=>[b.x,b.z]);
   game.tap('panda-seesaw');advance(3);game.tap('panda-left');advance(elapsed);
   if(night)game.setNight(true);else game.leaveSeesaw();
   for(let i=0;i<720;i++){
@@ -80,7 +81,7 @@ test('同伴在靠近、起跳、坐稳时离场或入夜，各自落地回家�
    }
   }
   assert.equal(game.play.phase,'idle');assert.equal(game.seesaw.partner,'rest');
-  assert.equal(game.bears[1].x,-1.53);assert.equal(game.bears[2].x,1.52);
+  assert.deepEqual(game.bears.map(b=>[b.x,b.z]),homes);
   assert.ok(game.bears.every(b=>b.sleep===Number(night)));
   assert.equal(events.filter(e=>e.type==='seesaw-home').length,1);
  }
@@ -89,6 +90,7 @@ test('同伴在靠近、起跳、坐稳时离场或入夜，各自落地回家�
 test('短点先招来小熊猫，坐稳才压板；一直按住不会叠加，松开才轮到幼崽回压',()=>{
   for(const dt of [1/20,1/60,1/120]){
     const {game,events,advance}=setup(dt),s=game.seesaw;
+    const home=[game.bears[2].x,game.bears[2].z];
     game.pressSeesaw();game.releaseSeesaw();
     assert.equal(s.phase,'approach');advance(.14);
     assert.ok(s.angle>.015);assert.ok(game.bears[2].walk>0);
@@ -109,7 +111,7 @@ test('短点先招来小熊猫，坐稳才压板；一直按住不会叠加，�
     game.tap('panda-right');advance(.85);assert.equal(s.cycles,3);
     assert.ok(events.some(e=>e.type==='seesaw-cheer'));assert.ok(game.bears[0].greet>.15);
     advance(20);assert.equal(s.phase,'rest');assert.equal(game.play.phase,'idle');
-    assert.equal(game.bears[2].x,1.52);assert.equal(game.bears[2].z,.53);
+    assert.deepEqual([game.bears[2].x,game.bears[2].z],home);
   }
 });
 

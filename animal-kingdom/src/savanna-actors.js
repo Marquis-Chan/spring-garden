@@ -708,7 +708,7 @@ export function makeZebra(T) {
       const z = front ? 0.268 : -0.414;
       leg.place([x, 0.730 - rest * 0.033, z - 0.022],
         [x, 0.361 + lift * 0.081, z + (front ? -0.018 : 0.103) + along * 0.081],
-        [x + sign * 0.006, lift * 0.145, z + along * Math.PI / 32],
+        [x + sign * 0.006, lift * 0.145, z + along * Math.PI / 20],
         front ? 0.103 : 0.128, front ? 0.060 : 0.062, -lift * 0.13, sign * 0.05);
     }
   }

@@ -6,15 +6,19 @@ export const rabbitCoats = [
 ];
 
 const lanes = [
-  [{ x: 3.19, z: 9.36 }, { x: 3.65, z: 9.83 }],
-  [{ x: 5.17, z: 9.48 }, { x: 5.68, z: 9.06 }]
+  [{ x: 2.69, z: 9.80 }, { x: 3.65, z: 10.49 }],
+  [{ x: 7.74, z: 10.06 }, { x: 6.68, z: 10.48 }]
 ];
 const scales = [.72, .60];
 const crouchTime = .21;
 const airborneTime = .51;
 const landingTime = .22;
-export const rabbitCarrotPoint = { x: 4.44, y: .50, z: 10.12 };
-const feedingSpots = [{ x: 3.84, z: 10.24 }, { x: 4.98, z: 10.02 }];
+export const rabbitCarrotPoint = { x: 5.10, y: .50, z: 10.70 };
+// 萝卜是两条跳道的共同终点，保留大小兔各自伸嘴的距离。
+const feedingSpots = [
+  { x: rabbitCarrotPoint.x - .60, z: rabbitCarrotPoint.z + .12 },
+  { x: rabbitCarrotPoint.x + .54, z: rabbitCarrotPoint.z - .10 }
+];
 const position = ({ x, y, z }) => ({ x, y, z });
 const bearing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -89,7 +93,9 @@ export function createOrchardRabbits(emit = () => {}, { groundAt = () => .38 } =
     const crouch = ease(age / crouchTime);
     const amplitude = hop.routine ? .61 : .91;
     rabbit.peek = .48 + .23 * crouch;
-    rabbit.yaw = hop.yaw + hop.heading * crouch;
+    // 折返时用起跳的前半拍完成转身，先抬身再向前，避免蹲伏瞬间原地掉头。
+    const turnTime = Math.max(crouchTime, Math.abs(hop.heading) * .14);
+    rabbit.yaw = hop.yaw + hop.heading * ease(age / turnTime);
     if (age < crouchTime) {
       rabbit.crouch = crouch * amplitude;
       return;
@@ -100,15 +106,22 @@ export function createOrchardRabbits(emit = () => {}, { groundAt = () => .38 } =
     }
     const duration = hop.duration ?? airborneTime;
     const progress = clamp((age - crouchTime) / duration);
-    const travel = ease(progress);
+    const lift = (turnTime - crouchTime) * .5;
+    const travel = ease((age - crouchTime - lift) / (duration - lift));
     rabbit.x = mix(hop.from.x, hop.to.x, travel);
     rabbit.z = mix(hop.from.z, hop.to.z, travel);
     rabbit.air = Math.sin(Math.PI * progress) * amplitude;
     rabbit.y = groundAt(rabbit.x, rabbit.z) + .35 * amplitude * 4 * progress * (1 - progress);
-    if (hop.feeding) rabbit.yaw += turn(rabbit.yaw,bearing(rabbit,carrot))*ease((progress-.55)/.45);
+    // 靠近时对准萝卜，回家时重新面向两条跳道之间。大角度转向多留一点落稳时间。
+    const calmHeading = hop.feeding ? bearing(hop.to, carrot) : rabbit.index === 0 ? .42 : -.34;
+    const adjustment = turn(hop.yaw + hop.heading, calmHeading);
+    const settleTime = Math.max(landingTime, Math.abs(adjustment) * .14);
+    const afterLanding = age - crouchTime - duration;
+    const lead = hop.feeding ? duration * .45 : 0;
+    rabbit.yaw += adjustment * ease((afterLanding + lead) / (settleTime + lead));
     if (progress < 1) return;
 
-    const settled = ease((age - crouchTime - duration) / landingTime);
+    const settled = ease(afterLanding / settleTime);
     rabbit.air = 0;
     rabbit.land = (1 - settled) * amplitude;
     // 落地后才让另一只竖耳，隔出的两条短跳路线始终互不穿过。
@@ -118,9 +131,6 @@ export function createOrchardRabbits(emit = () => {}, { groundAt = () => .38 } =
       hopEvent(rabbit, hop, 'land');
       if (!hop.routine && !race) reactToLanding(rabbit);
     }
-    const calmHeading = hop.feeding ? bearing(rabbit, carrot) : rabbit.index === 0 ? .42 : -.34;
-    const adjustment=turn(rabbit.yaw,calmHeading);
-    rabbit.yaw += (hop.feeding?adjustment:clamp(adjustment,-.95,.95))*settled;
     if (settled === 1) hops[rabbit.index] = null;
   }
 

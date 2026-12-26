@@ -107,7 +107,10 @@ test('双兔分道跳到萝卜旁，轮流先吃，另一只明显前探且完�
     while(family.carrot.phase!=='ready') advance(1/60);
     assert.equal(family.carrot.round,round+1);
     assert.equal(family.carrot.winner,1-winner);
-    for(const r of family.rabbits) assert.ok(gap(r,starts[r.index])<.00001);
+    for(const r of family.rabbits) {
+      assert.ok(gap(r,starts[r.index])<.00001);
+      assert.ok(Math.cos(r.yaw-starts[r.index].yaw)>.999,'回家后面向中间的草地');
+    }
   }
   assert.deepEqual(events.filter(e=>e.type==='carrot-race-complete').map(e=>e.index),[0,1]);
 });
@@ -144,9 +147,11 @@ test('两种先手都把同一套真实兔吻对到萝卜，身体网格在靠�
   for(let round=0;round<2;round++) {
     family.tapCarrot();
     for(let frame=0;frame<340;frame++) {
+      const yaw=family.rabbits.map(r=>r.yaw);
       advance(1/60);
       const boxes=models.map((model,index)=>{
         const pose=family.rabbits[index];
+        assert.ok(Math.abs(pose.yaw-yaw[index])<.19,'半圈掉头分散到起跳和落稳期间');
         model.root.position.set(pose.x,pose.y,pose.z);model.root.rotation.y=pose.yaw;model.root.scale.setScalar(pose.scale);
         model.pose(pose);
         const head=new T.Box3().setFromObject(model.root.getObjectByName('Soft sculpted face'),true);

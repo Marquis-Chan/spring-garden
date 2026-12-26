@@ -7,6 +7,27 @@ import {createOcean,oceanPoints} from '../src/ocean-state.js';
 
 const step=(sea,time,active)=>{for(let at=0;at<time;at+=.01)sea.step(.01,active);};
 
+test('六条巡游路线拓宽，海豚翻身避开鲸尾，海葵来客不挤进海马泳道',()=>{
+ const sea=createOcean(),tracks={};
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+ for(let i=0;i<40*60;i++){
+  sea.step(1/60,true);
+  if(i>90)for(const [name,a] of Object.entries(sea.animals))(tracks[name]??=[]).push(a.x);
+ }
+ for(const [name,span] of Object.entries({whale:2.34,dolphin:1.84,shark:2.20,clown:1.25,horse:.91,star:.64})){
+  assert.ok(Math.max(...tracks[name])-Math.min(...tracks[name])>span,name);
+ }
+ for(let i=0;i<65*60;i++){
+  if(i%171===0)sea.tap('whale');
+  if(i%201===0)sea.tap('dolphin');
+  if(i%540===0)sea.tapProp('anemone');
+  sea.step(1/60,true);
+  const {whale,dolphin,horse}=sea.animals;
+  assert.ok(gap(whale,dolphin)>2.20);
+  if(sea.visitor.visible)assert.ok(gap(sea.visitor,horse)>.59);
+ }
+});
+
 test('鲸尾水流到达后海豚才回应，重复点鲸不叠加动作',()=>{
  const events=[],sea=createOcean(e=>events.push(e));
  sea.tap('whale');sea.tap('whale');step(sea,.81);
@@ -90,7 +111,7 @@ test('海底六个居民自己移位，鱼头大部分时间朝游动方向，�
    }
   }
   if(i>12)assert.ok(sea.animals.horse.z>=17.13);
-  if(i>12)assert.ok(sea.animals.star.x>=53.06&&sea.animals.star.x<=53.48);
+  if(i>12)assert.ok(sea.animals.star.x>=52.82&&sea.animals.star.x<=53.48);
  }
  assert.deepEqual(events,[]);
  for(const [name,points] of Object.entries(tracks)){

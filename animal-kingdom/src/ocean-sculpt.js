@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {poseWhale,poseSeahorse,whaleTailBase,whaleTailLift} from './ocean-state.js';
+import {poseWhale,poseSeahorse,whaleTailBase,whaleTailLift,whaleTailDrift} from './ocean-state.js';
 
 const smooth = T.MathUtils.smoothstep;
 const vertexSkin = new T.MeshStandardMaterial({vertexColors:true,roughness:.76});
@@ -169,15 +169,17 @@ export function blueWhale(root){
   }
   const rest=pos.array.slice(),normal=hull.geometry.attributes.normal,restNormal=normal.array.slice();
   function pose(a){
-    const lift=whaleTailLift(a);
+    const lift=whaleTailLift(a),drift=whaleTailDrift(a);
     for(let i=0;i<pos.count;i++){
       const x=rest[3*i];if(x>-.95)break;
       const span=-.95-whaleTailBase.x,bend=Math.min(1,(-.95-x)/span);
       pos.setY(i,rest[3*i+1]+lift*bend*bend);
-      normal.setX(i,restNormal[3*i]+(bend<1?2*lift*bend/span:0)*restNormal[3*i+1]);
+      pos.setZ(i,rest[3*i+2]+drift*bend*bend);
+      normal.setX(i,restNormal[3*i]+(bend<1?2*bend/span:0)*(lift*restNormal[3*i+1]+drift*restNormal[3*i+2]));
     }
     pos.needsUpdate=normal.needsUpdate=true;
     rear.position.y=whaleTailBase.y+lift;rear.rotation.z=-lift*1.66;
+    rear.position.z=drift;rear.rotation.y=drift*1.28;
     shoulders.forEach((p,i)=>{p.rotation.x=(i?1:-1)*(.07*a.sweep+.17*a.pose);});
     poseWhale(a,whale.rotation);
   }

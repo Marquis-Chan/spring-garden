@@ -14,6 +14,29 @@ function setup() {
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+test('从两头岸台去滑道会绕过石头，入水后有独立的长泳道',()=>{
+  const {coast,advance}=setup();
+  advance(8.4,true);
+  const tracks=[[],[]];
+  for(const p of coast.penguins){
+    assert.ok(distance(p,coastPoints.lanes[p.index].land)>.98);
+    coast.tapRamp(p.index);
+  }
+  for(let i=0;i<60*16;i++){
+    advance(1/60,true);
+    for(const p of coast.penguins){
+      const {land}=coastPoints.lanes[p.index];
+      assert.ok(distance(p,{x:land.x+(p.index===0?-.78:.78),z:13.08})>.61);
+      if(p.phase==='swim'){
+        tracks[p.index].push(p.x);
+        for(const fish of coast.fish)assert.ok(distance(p,fish)>.63);
+      }
+    }
+  }
+  for(const track of tracks)assert.ok(Math.max(...track)-Math.min(...track)>1.46);
+  assert.ok(distance(...coast.kelp)>7.8);
+});
+
 test('两侧海藻轮流邀出三尾银鱼，途中连点不传送，鱼沿独立浅水路线藏回叶底',()=>{
   const {coast,events,advance}=setup();
   for(const side of [0,1]){
@@ -84,7 +107,9 @@ test('两只清醒企鹅在自己岸台摇步，点击时不跳回固定站位',
   advance(.05,true);
   assert.ok(distance(before,b)<.07);
   coast.tapRamp(1);
-  advance(1.45,true);
+  advance(.60,true);
+  assert.equal(b.phase,'approach','先从远侧走回滑道，不能直接穿过石头');
+  advance(1.95,true);
   assert.equal(b.phase,'swim');
 });
 

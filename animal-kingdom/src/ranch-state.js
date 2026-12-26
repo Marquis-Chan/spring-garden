@@ -2,24 +2,28 @@ import {clamp,ease,sleepStep} from './state.js';
 import {createCorgiWalk} from './corgi-walk.js';
 
 const homes={
- cow:[[-3.20,-1.50,.70],[-.35,-1.75,-.68]],
- lamb:[[1.38,-1.62,.19],[3.40,-1.08,-.38]],
- hen:[[-2.54,1.34,.52]],rooster:[[4.08,1.35,-.60]],
- chick:[[-1.30,1.14,.25],[-.50,.71,.06],[.30,1.04,.21],[1.10,.68,.09],[1.90,1.13,-.15]],
- dog:[[-3.12,2.97,.94]]
+ cow:[[-3.82,-1.50,.70],[-.08,-1.93,-.68]],
+ lamb:[[1.34,-1.83,.19],[3.40,-1.60,-.38]],
+ hen:[[-3.23,1.40,.52]],rooster:[[4.50,1.35,-.60]],
+ chick:[[-1.55,1.14,.25],[-.46,.99,.06],[.62,1.07,.21],[1.75,.73,.09],[2.90,1.32,-.15]],
+ dog:[[-4.26,3.08,.94]]
 };
+// 闲走时分开各自的小路。小鸡前后错开，公鸡朝里走，避开右边的栅栏和巡逻的狗。
+const strollOffsets={cow:[.69,-.19],lamb:[.50,-.23],hen:[-.54,.25],rooster:[-.59,.32],chick:[.22,.25]};
+const scatterZ=i=>i%2?1.23:1.04;
+const henFeeding=[-2.12,1.43,.69];
 const cowNose=.810;
 const chickBeak=index=>.197*(1+.022*(index%3)/.545);
 const hayMouths=[[-2.07,-.09],[-1.57,-.09]];
 const waitForSleep=.57;
 // 各处棚檐与退雨后的原站位分开。鸡仔从左到右各走一条短路，母鸡沿后排横向走。
 export const ranchShelter={
- pens:[{x:-1.97,z:-2.43,w:4.48,d:1.63,h:1.84},{x:2.44,z:-2.36,w:3.88,d:1.78,h:1.55}],
+ pens:[{x:-1.97,z:-2.43,w:4.48,d:1.63,h:1.84},{x:2.69,z:-2.36,w:4.38,d:1.78,h:1.55}],
  grainRoof:{x:-.13,z:.43,w:2.78,d:1.94,h:1.52},
  cow:[[-3.13,-2.15,.63],[-.65,-2.07,-.57]],
  lamb:[[1.39,-2.03,.27],[3.36,-1.97,-.38]],
- hen:[[-.38,.43,.06]],rooster:[[4.11,-1.59,-.46]],
- chick:[[-1.20,.98,.37],[-.88,1.15,.17],[-.02,.96,-.08],[.30,.49,-.19],[.66,.86,-.30]]
+ hen:[[-.38,.43,.06]],rooster:[[4.26,-1.59,-.46]],
+ chick:[[-1.20,1.03,.37],[-.88,1.15,.17],[-.02,1.02,-.08],[.30,.49,-.19],[.66,1.12,-.30]]
 };
 const gap=(a,x,z)=>Math.hypot(a.x-x,a.z-z);
 const bearing=(x,z)=>Math.atan2(x,z);
@@ -38,14 +42,14 @@ function stepLength(kind,index){
 
 function turn(a,yaw,dt){
  const difference=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw));
- const limit=(a.kind==='dog'?1.85:3.5)*dt;
+ const limit=(a.kind==='dog'?1.85:a.kind==='lamb'?3.5:3.1)*dt;
  a.yaw+=clamp(difference,-limit,limit);
 }
 
 // 蹄和爪先转向，迈过的距离再带动步相。抵达精确落点后只调整朝向。
 function walk(a,x,z,dt,speed,yaw){
  const distance=gap(a,x,z);
- if(distance<.012){
+ if(distance<.00001){
   a.x=x;a.z=z;
   if(yaw!==undefined)turn(a,yaw,dt);
   return true;
@@ -73,8 +77,8 @@ export function createRanch(emit=()=>{}){
  const animals=Object.values(groups).flat();
  const advanceDogFeet=createCorgiWalk(groups.dog[0]);
  const hay={kind:'hay',index:0,x:-1.82,y:0,z:-.05,amount:1,pulse:0};
- const seeds=homes.chick.map(([x,z],i)=>({x:x+.23,z:z+(i%2?.99:.83),amount:1}));
- const henSeed={x:-1.91+Math.sin(.69)*.418,z:1.39+Math.cos(.69)*.418,amount:1};
+ const seeds=homes.chick.map(([x,z],i)=>({x:x+.23,z:z+scatterZ(i),amount:1}));
+ const henSeed={x:henFeeding[0]+Math.sin(henFeeding[2])*.418,z:henFeeding[1]+Math.cos(henFeeding[2])*.418,amount:1};
  const grain={kind:'grain',index:0,x:.82,y:0,z:-.11,amount:1,pulse:0,seeds,henSeed};
  const props=[hay,grain];
  let time=0,night=false,cowTurn=0,meal=null,queuedCow=null,hayRest=0;
@@ -107,12 +111,12 @@ export function createRanch(emit=()=>{}){
   voice(caller);
   const dry=weather==='rain';
   flock={age:0,peckTimes:Array(5).fill(0),allFedAt:null,dry};
-  const henPlace=dry?ranchShelter.hen[0]:[-1.91,1.39,.69];
+  const henPlace=dry?ranchShelter.hen[0]:henFeeding;
   henSeed.x=henPlace[0]+Math.sin(henPlace[2])*.418;henSeed.z=henPlace[1]+Math.cos(henPlace[2])*.418;
   seeds.forEach((seed,i)=>{
    const [x,z,yaw]=dry?ranchShelter.chick[i]:homes.chick[i];
    seed.x=dry?x+Math.sin(yaw)*chickBeak(i):x+.23;
-   seed.z=dry?z+Math.cos(yaw)*chickBeak(i):z+(i%2?.99:.83);
+   seed.z=dry?z+Math.cos(yaw)*chickBeak(i):z+scatterZ(i);
   });
   for(const seed of [henSeed,...seeds])seed.amount=1;
   action('scatter',caller.kind,caller.index);
@@ -162,8 +166,8 @@ export function createRanch(emit=()=>{}){
   if(a.kind==='hen'&&a.z<.65&&a.x>x+.12){walk(a,x,a.z,dt,.65);return;}
   if(time>a.nextIdle){a.idleAway=!a.idleAway;a.nextIdle=time+idleDelay[a.kind]+a.index*1.6;}
   const side=a.index%2?-1:1;
-  const offset=a.kind==='cow'?.27:a.kind==='chick'?.12:.20;
-  walk(a,x+(a.idleAway?side*offset:0),z-(a.idleAway?offset*.71:0),dt,a.kind==='chick'?.30:.40,yaw);
+  const [dx,dz]=strollOffsets[a.kind];
+  walk(a,x+(a.idleAway?side*dx:0),z+(a.idleAway?dz:0),dt,a.kind==='chick'?.30:.40,yaw);
  }
  function cows(dt){
   for(const a of groups.cow){
@@ -198,20 +202,23 @@ export function createRanch(emit=()=>{}){
   for(const a of groups.lamb){
    const j=a.index,home=homes.lamb[j],origin=jumps.starts[j];
    const leadReverse=jumps.starts[jumps.lead].z>homes.lamb[jumps.lead][1]+.40;
-   const delay=j===jumps.lead?0:jumps.afterLanding?(leadReverse?1.13:.81):.50;
+   const flight=.87;
+   const delay=j===jumps.lead?0:jumps.afterLanding?flight+.01+(leadReverse?.32:0):.50;
    const t=jumps.age-delay;
    if(t<0||origin.grounded)continue;
    const reverse=origin.z>home[1]+.40;
-   const dx=home[0]+(reverse?0:j?-.28:.31)-origin.x;
-   const dz=home[1]+(reverse?0:.65)-origin.z,yaw=bearing(dx,dz);
+   const dx=home[0]+(reverse?0:j?-.49:.49)-origin.x;
+   const dz=home[1]+(reverse?0:1.07)-origin.z,yaw=bearing(dx,dz);
    const takeoff=.65+(reverse?.32:0);
    turn(a,yaw,dt);
-   const p=clamp((t-takeoff)/.70);
+   const p=clamp((t-takeoff)/flight);
    a.hop=pulse(p);a.y=.36*a.hop;
    a.display=Math.max(a.display,.72*pulse(t/takeoff));
    a.x=origin.x+dx*ease(p);a.z=origin.z+dz*ease(p);
   }
-  if(jumps.age>(jumps.afterLanding?3.08:2.27)){jumps=null;nextLeap=time+19;
+  // 黄昏不再等待已取消的第二跳。所有羊蹄落地就可以转身，走回睡处后再闭眼。
+  if((night&&groups.lamb.every(a=>a.hop<.001))||jumps.age>(jumps.afterLanding?3.18:2.36)){
+   jumps=null;nextLeap=time+19;
    if(!night&&queuedLamb!==null){const i=queuedLamb;queuedLamb=null;leap(i,true);}
   }
  }
@@ -223,9 +230,11 @@ export function createRanch(emit=()=>{}){
   }else{
    flock.age+=dt;
    hen.look=.42*(1-ease((flock.age-.65)/.45));hen.display=Math.max(hen.display,.65*pulse(flock.age/1.17));
-   const [hx,hz,hy]=flock.dry?ranchShelter.hen[0]:[-1.91,1.39,.69];
+   const [hx,hz,hy]=flock.dry?ranchShelter.hen[0]:henFeeding;
    const enterBack=flock.dry&&hen.x<hx-.12&&hen.z>hz+.10;
-   const guide=walk(hen,enterBack?hen.x:hx,hz,dt,.63,hy)&&!enterBack;
+   // 雨刚停就再撒谷也先从鸡仔背后绕出，避免斜穿第一只鸡仔。
+   const exitBack=!flock.dry&&hen.x>hx+.02&&hen.z<.65;
+   const guide=walk(hen,enterBack?hen.x:hx,exitBack?hen.z:hz,dt,.63,hy)&&!enterBack&&!exitBack;
    if(guide&&flock.age>1.05&&Math.cos(hen.yaw-hy)>.998){
     hen.bite=Math.max(0,Math.sin((flock.age-1.05)*7));
     if(hen.bite>.87)henSeed.amount=Math.max(0,henSeed.amount-2.4*dt);
@@ -255,7 +264,7 @@ export function createRanch(emit=()=>{}){
  function dog(dt){
   const a=groups.dog[0];
   if(patrolWait>0){patrolWait-=dt;a.bite=.69*pulse(Math.min(1,Math.max(0,patrolWait)/1.1));}
-  else if(walk(a,patrolSide*3.14,patrolSide===1?3.03:2.94,dt,night?.74:.55)){
+  else if(walk(a,patrolSide===1?3.96:homes.dog[0][0],patrolSide===1?3.14:homes.dog[0][1],dt,night?.74:.55)){
    patrolSide*=-1;patrolWait=night?1.30:2.4;
   }
   a.display=Math.max(a.display,.28+.22*Math.sin(time*3));
@@ -305,7 +314,7 @@ export function createRanch(emit=()=>{}){
     const [x,z,yaw]=homes[a.kind][a.index];
     const exitBack=a.kind==='hen'&&a.z<.65&&a.x>x+.12;
     const settled=walk(a,x,exitBack?a.z:z,dt,a.kind==='cow'?.65:.75,yaw)&&!exitBack;
-    if(settled){
+    if(settled&&Math.cos(a.yaw-yaw)>.995){
      a.sleep=sleepStep(a.sleep,true,dt);
      if(a.sleep>=waitForSleep&&waitingSleep.delete(a))action('sleep',a.kind,a.index);
     }

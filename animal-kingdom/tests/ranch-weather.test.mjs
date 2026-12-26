@@ -10,6 +10,22 @@ const dt=1/60;
 function tick(r,seconds,night=false){for(let i=0;i<Math.ceil(seconds/dt);i++)r.step(dt,true,night);}
 const visibleRadii={cow:.77,lamb:.39,chick:.13,hen:.32,rooster:.38,dog:.45};
 const positions=r=>r.animals.map(a=>[a.x,a.y,a.z]);
+test('两只羊各有完整跳道，雨停立刻撒谷时母鸡先走后排，鸡仔互相让开',()=>{
+ const r=createRanch(),chicks=r.animals.filter(a=>a.kind==='chick'),lambs=r.animals.filter(a=>a.kind==='lamb');
+ assert.ok(chicks.at(-1).x-chicks[0].x>4.40);
+ const from=lambs.map(a=>({...a}));
+ r.tap('lamb',1);tick(r,2.12);
+ assert.ok(lambs.every((a,i)=>Math.hypot(a.x-from[i].x,a.z-from[i].z)>1.15));
+ r.setWeather('rain');tick(r,12);
+ r.setWeather('clear');r.tap('grain');
+ for(let i=0;i<240;i++){
+  r.step(1/24,true,i>155);
+  for(let j=0;j<r.animals.length;j++)for(let k=j+1;k<r.animals.length;k++){
+   const a=r.animals[j],b=r.animals[k];
+   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>visibleRadii[a.kind]+visibleRadii[b.kind],a.kind+' / '+b.kind);
+  }
+ }
+});
 test('雨中牛羊先后进入看得见的棚檐，五只鸡仔分站母鸡两侧，狗仍沿外栏巡逻',()=>{
  const events=[],r=createRanch(e=>events.push(e)),scene=new T.Scene(),view=makeRanchDiorama(scene,r);
  const homes=positions(r);

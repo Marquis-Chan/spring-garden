@@ -1,21 +1,23 @@
 import {sleepStep,  clamp, idleClockRate, ease, idleDelay, mix } from './state.js';
 
+import {makeGiraffeWalk} from './giraffe-walk.js';
+
 export const seedPodRadius = .265;
 
 export const savannaPoints = {
   floor: .38,
-  elephant: { x: 16.20, y: .38, z: 5.02 },
-  water: { x: 16.20, y: .437, z: 6.24 },
-  flowers: [{ x: 15.30, y: .72, z: 7.11 }, { x: 17.43, y: .72, z: 7.22 }],
+  elephant: { x: 14.80, y: .38, z: 5.02 },
+  water: { x: 14.80, y: .437, z: 6.24 },
+  flowers: [{ x: 13.90, y: .72, z: 7.11 }, { x: 16.23, y: .72, z: 7.50 }],
   giraffe: { x: 19.10, y: .38, z: 4.91 },
   leaves: [{ x: 18.62, y: 3.35, z: 5.93 }, { x: 20.00, y: 3.31, z: 5.76 }],
-  zebra: { x: 18.05, y: .38, z: 6.53 },
-  zebraRun: { x: 18.26, y: .38, z: 7.86 },
-  lion: { x: 21.20, y: .58, z: 6.12 },
-  rock: { x: 21.20, y: .38, z: 6.18 },
-  lionGrass: { x: 21.64, y: .77, z: 6.82 },
+  zebra: { x: 17.26, y: .38, z: 7.78 },
+  zebraRun: { x: 17.97, y: .38, z: 9.92 },
+  lion: { x: 22.84, y: .58, z: 6.12 },
+  rock: { x: 22.84, y: .38, z: 6.18 },
+  lionGrass: { x: 23.28, y: .77, z: 6.82 },
   seedPod: { x: 19.27, y: .38 + seedPodRadius, z: 8.72 },
-  podAtRock: { x: 20.61, y: .38 + seedPodRadius, z: 7.36 }
+  podAtRock: { x: 22.25, y: .38 + seedPodRadius, z: 7.41 }
 };
 
 // 每簇三片叶的自由端。模型和动作共用同一位置，吃掉外侧一片后才够下一片。
@@ -30,30 +32,30 @@ export const savannaWaterArc={flight:.43,height:.61};
 const waterTravel = savannaWaterArc.flight;
 const mouthContact = .55;
 const leafTravel = .47;
-const leafFallPoints = [{ x: 18.22, y: .387, z: 6.63 }, { x: 20.83, y: .645, z: 6.87 }];
-const maxLeaves = 3;
-const restYaw = -.64;
-const elephantWalk = [{ x: 15.74, z: 4.92 }, savannaPoints.elephant];
-const giraffeWalk = [{x:19.43,z:5.41},{x:19.98,z:5.16},{x:19.43,z:4.52},
-  {x:18.19,z:4.77},{x:17.94,z:5.23},{x:18.69,z:5.30}];
-const feedingStands=[{x:18.69,z:4.91},{x:19.64,z:4.90}];
-const lionWalk = [{ x: 21.345, z: 6.135 }, { x: 21.055, z: 6.135 }];
-const catchingStand = { x: 20.98, z: 6.53 };
-const giraffeHoofStance = [
-  { x: -.222, z: .324 }, { x: -.215, z: -.669 },
-  { x: .222, z: .324 }, { x: .215, z: -.669 }
+// 左枝的落叶飘到斑马身旁，右枝的落叶飘到晒石前沿。挪动场景后仍留在同伴伸手可及处。
+const leafFallPoints = [
+  { x: savannaPoints.zebra.x + .43, y: .387, z: savannaPoints.zebra.z - .15 },
+  { x: savannaPoints.rock.x - .37, y: .645, z: savannaPoints.rock.z + .69 }
 ];
-
+const maxLeaves = 3;
+const restYaw = .40;
+const elephantWalk = [{ x: 13.41, z: 4.51 }, savannaPoints.elephant];
+const lionWalk = [.412,-.412].map(dx=>({x:savannaPoints.lion.x+dx,z:savannaPoints.lion.z+.015}));
+const catchingStand = { x: savannaPoints.lion.x-.22, z: savannaPoints.lion.z+.46 };
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const pulse = progress => progress > 0 && progress < 1 ? Math.sin(Math.PI * progress) : 0;
 
-function footOnGround(actor, stance) {
-  const c = Math.cos(actor.yaw), s = Math.sin(actor.yaw);
-  return { x: actor.x + stance.x * c + stance.z * s, y: savannaPoints.floor,
-    z: actor.z - stance.x * s + stance.z * c };
+// 转向也要交替换脚。摆正前只转身，不让身体横滑或倒着走。
+function pivot(actor, heading, dt, turnRate) {
+  const turn = angleDelta(actor.yaw, heading);
+  const amount = clamp(turn, -dt * turnRate, dt * turnRate);
+  actor.yaw += amount;
+  actor.stride += Math.abs(amount) * 2.4;
+  actor.gait = mix(actor.gait, Math.min(.38,Math.abs(turn)), Math.min(1,dt*14));
+  return Math.abs(turn - amount) < .025;
 }
 
 function walking(actor, target, dt, pace, strideSize, turnRate = 5.2) {
@@ -63,10 +65,11 @@ function walking(actor, target, dt, pace, strideSize, turnRate = 5.2) {
     actor.gait = mix(actor.gait, 0, Math.min(1, dt * 12));
     return true;
   }
-  const turn = angleDelta(actor.yaw, bearing(actor, target));
-  actor.yaw += clamp(turn, -dt * turnRate, dt * turnRate);
+  const heading = bearing(actor, target);
+  if (Math.abs(angleDelta(actor.yaw, heading)) > .025 && !pivot(actor, heading, dt, turnRate)) return false;
+  actor.yaw += angleDelta(actor.yaw, heading);
   // 到路的方向站稳以后再迈步，最后半步逐渐落稳，不平移侧滑。
-  const speed = Math.abs(turn) < .36 ? Math.min(pace, Math.max(.09, gap * 3.3)) : 0;
+  const speed = Math.min(pace, Math.max(.09, gap * 3.3));
   const moved = Math.min(gap, speed * dt);
   actor.x = mix(actor.x, target.x, moved / gap);
   actor.z = mix(actor.z, target.z, moved / gap);
@@ -87,7 +90,7 @@ export function createSavanna(emit = () => {}) {
   const seedPod = { ...points.seedPod, phase: 'ready', spin: 0, turns: 0 };
   let podPhaseAt = 0, podReachTime = 0;
   let podDeparture = null;
-  giraffe.feet = giraffeHoofStance.map(stance => footOnGround(giraffe, stance));
+  const giraffeWalk = makeGiraffeWalk(giraffe);
   const flowers = points.flowers.map((point, index) => ({ ...point, index, wet: 0, bloom: 0, selected: index === 0 }));
   const leaves = points.leaves.map((point, index) => ({ ...point, index, bend: 0, remaining: maxLeaves, selected: index === 0 }));
   const wateredAt = flowers.map(() => -Infinity);
@@ -96,13 +99,18 @@ export function createSavanna(emit = () => {}) {
   let time = 0;
   let plainTime = 0;
   const elephantRoutine = { index: 0, next: .95 };
-  const giraffeRoutine = { index: 0, next: 1.75 };
+  const giraffeRoutine = { next: 1.14 };
   const zebraRoutine = { index: 0, next: 2.9 };
   const lionRoutine = { index: 0, next: 3.65 };
   let night = false;
   let flowerChoice = 0;
   let leafChoice = 0;
   let watering = null;
+  // 每只动物至多记一轮追加动作。具体哪一朵花、哪根枝条以最后一次指向为准。
+  let waterAgain = false;
+  let browseAgain = false;
+  let runAgain = false;
+  let lionAgain = null;
   let elephantCallAt = -Infinity;
   let hoofHeardAt = -Infinity;
   let sniffAt = -Infinity;
@@ -118,10 +126,6 @@ export function createSavanna(emit = () => {}) {
   let lionGrassAt = -Infinity;
   let lionGrassHitAt = -Infinity;
   let lionPawing = null;
-  let hoofStep = null;
-  let turnHoof = -1;
-  let turnDirection = 0;
-
   function walkRoutine(actor, route, routine, dt, ready, pace, strideSize, rest = 2.8, turnRate=5.2) {
     if (!ready || plainTime < routine.next) {
       actor.gait = mix(actor.gait, 0, Math.min(1, dt * 12));
@@ -143,7 +147,8 @@ export function createSavanna(emit = () => {}) {
   }
 
   function tapElephant() {
-    if (watering) return;
+    if (watering) { waterAgain = true; return; }
+    waterAgain = false;
     const aligned = distance(elephant, points.elephant) < .013 && Math.abs(angleDelta(elephant.yaw, 0)) < .012;
     watering = { index: flowerChoice, at: aligned ? time : null, scooped: false, sprayedAt: null, hit: false };
     hoofHeardAt = sniffAt = -Infinity;
@@ -171,9 +176,7 @@ export function createSavanna(emit = () => {}) {
     if (watering?.at === null) {
       // 取水位固定在水边；从当前站位走回去，对准水面，才开始下探长鼻。
       if (walking(elephant, points.elephant, dt, .60, .75, 3.45)) {
-        const turn = angleDelta(elephant.yaw, 0);
-        elephant.yaw += clamp(turn, -dt * 3.45, dt * 3.45);
-        if (Math.abs(turn) < .025) { elephant.yaw = 0; watering.at = time; }
+        if (pivot(elephant, 0, dt, 3.45)) { elephant.yaw = 0; watering.at = time; }
       }
     } else {
       walkRoutine(elephant, elephantWalk, elephantRoutine, dt, active && !watering && !hearing, .33, .75,2.8,2.95);
@@ -206,7 +209,7 @@ export function createSavanna(emit = () => {}) {
           action.hit = true;
           wateredAt[action.index] = time;
           emit({ type: 'water-hit', index: action.index, ...target });
-          if (active && !night && action.index === 1 && distance(zebra, target) < 1.35) {
+          if (active && !night && action.index === 1 && distance(zebra, target) < 1.83) {
             zebraListenAt = time;
             zebraWetAt = time;
             listenTarget = target;
@@ -219,7 +222,7 @@ export function createSavanna(emit = () => {}) {
         elephantRoutine.index = 0;
         elephantRoutine.next = plainTime + 2.65;
         // 第一束水仍在落下时点另一朵，先收好象鼻，再照顾最后指的那朵。
-        if(active && flowerChoice!==action.index)tapElephant();
+        if(active && waterAgain)tapElephant();
       }
     }
     const target = points.flowers[watering?.index ?? flowerChoice];
@@ -249,18 +252,21 @@ export function createSavanna(emit = () => {}) {
       emit({ type: 'giraffe-call' });
       return;
     }
-    if (browsing || !leaves[leafChoice].remaining) return;
-    // 黄叶还在飞落或被狮子拨弄时，连点只摇动枝梢，避免上一片叶中途消失。
-    if (leafChoice===1 && (fallenAt[1]!==-Infinity || lionPawing?.leaf)) return;
+    // 先收回颈部、等狮子拨完上一片落叶，或等嫩叶重长，再接着吃。
+    const leafBusy = leafChoice===1 && (fallenAt[1]!==-Infinity || lionPawing?.leaf);
+    if (browsing || !leaves[leafChoice].remaining || leafBusy) { browseAgain = true; return; }
+    browseAgain = false;
     const target = browseLeafTip(leafChoice,leaves[leafChoice].remaining-1);
     const heading = bearing(giraffe, target);
     const turn = angleDelta(giraffe.yaw, heading);
     const gap=distance(giraffe,target);
-    // 只向叶子走到颈长可及处，不从远端一律回到同一站位。
-    const stand=gap>1.34?{
-      x:target.x+(giraffe.x-target.x)*1.12/gap,
-      z:Math.min(5.43,target.z+(giraffe.z-target.z)*1.12/gap)
-    }:gap<.55?feedingStands[leafChoice]:null;
+    // 切换目标只中止巡游，脚下的位置不重置。沿树前的小径选离自己较近的觅食点。
+    giraffeWalk.interrupt();
+    // 从两侧回来时只站在两束枝条之间，给转身扫过的耳朵和角留出空间。
+    const innerX=clamp(target.x+clamp(giraffe.x-target.x,-.62,.62),points.leaves[0].x+.08,points.leaves[1].x-.08);
+    const outside=giraffe.x<points.leaves[0].x-.14||giraffe.x>points.leaves[1].x+.14;
+    const stand=outside||gap>1.30||gap<.68||Math.abs(giraffe.z-points.giraffe.z)>.04
+      ?{x:innerX,z:points.giraffe.z}:null;
     const aligned = !stand && Math.abs(turn)<.95 && gap*Math.cos(turn)>.55;
     browsing = { index: leafChoice, target, stand, at: aligned ? time : null, heading, bit: false };
     if (aligned) fixGiraffeReach(target);
@@ -271,77 +277,27 @@ export function createSavanna(emit = () => {}) {
     leafChoice = index;
     for (const leaf of leaves) leaf.selected = leaf.index === index;
     emit({ type: 'leaf-select', index, ...points.leaves[index] });
-    if (!night) {
-      if (browsing?.at === null && browsing.index !== index) browsing = null;
-      tapGiraffe();
-    }
-  }
-
-  function turnGiraffe(yaw) {
-    const c = Math.cos(yaw), sn = Math.sin(yaw);
-    let worst = 0, index = -1;
-    for (const [i, foot] of giraffe.feet.entries()) {
-      if (hoofStep?.index === i) continue;
-      const dx = foot.x - giraffe.x, dz = foot.z - giraffe.z;
-      const x = dx * c - dz * sn, z = dx * sn + dz * c;
-      const side = Math.sign(giraffeHoofStance[i].x);
-      const gap = Math.min(side * x - .088, i % 2 === 0 ? z - .09 : -.34 - z);
-      if (gap < worst) { index = i; worst = gap; }
-    }
-    if (index >= 0) {
-      turnHoof = index;
-      turnDirection = Math.sign(angleDelta(giraffe.yaw, yaw));
-      return false;
-    }
-    giraffe.yaw = yaw;
-    return true;
-  }
-
-  function walkGiraffeTo(target,dt,pace){
-    const gap = distance(giraffe, target);
-    if(gap<.013)return true;
-    const heading=bearing(giraffe,target);
-    const turn = angleDelta(giraffe.yaw, heading);
-    const turned=turnGiraffe(giraffe.yaw+clamp(turn,-dt*2.8,dt*2.8));
-    const speed=turned&&Math.abs(turn)<.26?Math.min(pace,Math.max(.10,gap*3.4)):0;
-    const travel = Math.min(gap, speed*dt);
-    giraffe.x = mix(giraffe.x, target.x, travel / gap);
-    giraffe.z = mix(giraffe.z, target.z, travel / gap);
-    giraffe.stride += travel * Math.PI * 2 / .95;
-    giraffe.gait = mix(giraffe.gait,speed/pace,Math.min(1,dt*12));
-    return false;
-  }
-  function strollGiraffe(dt, ready) {
-    if (!ready || plainTime < giraffeRoutine.next) {
-      giraffe.gait = mix(giraffe.gait, 0, Math.min(1, dt * 12));
-      return;
-    }
-    if(walkGiraffeTo(giraffeWalk[giraffeRoutine.index],dt,.46)){
-      giraffeRoutine.index=(giraffeRoutine.index+1)%giraffeWalk.length;
-      giraffeRoutine.next=plainTime+idleDelay(2.8);
-    }
+    if (!night) tapGiraffe();
   }
 
   function stepGiraffe(dt, active) {
     giraffe.browse = giraffe.chew = 0;
-    turnHoof = -1;
-    turnDirection = 0;
-    if (!browsing || browsing.at !== null) strollGiraffe(dt, active && !browsing);
+    if (active && browseAgain && !browsing) tapGiraffe();
+    if (active && !browsing && !browseAgain && plainTime >= giraffeRoutine.next) {
+      if(giraffeWalk.stroll(dt))giraffeRoutine.next=plainTime+idleDelay(2.1);
+    }
     if (!browsing) return;
     const action = browsing;
     if (action.at === null) {
       // 远枝先走到树侧；够得到时稳住四蹄转向，避免伸颈穿过远处树干。
       if(action.stand){
-        if(!walkGiraffeTo(action.stand,dt,.76))return;
-        action.stand=null;action.heading=bearing(giraffe,action.target);
+        if(!giraffeWalk.approach(action.stand,dt))return;
+        action.stand=null;
+        const toward=bearing(giraffe,action.target);
+        // 斜着走到枝下时用脖子补足小角度，不必在最后一步再停下转一圈。
+        action.heading=toward-clamp(angleDelta(giraffe.yaw,toward),-.74,.74);
       }
-      const remaining = angleDelta(giraffe.yaw, action.heading);
-      const turned = clamp(remaining, -dt * 3.8, dt * 3.8);
-      if (!turnGiraffe(giraffe.yaw + turned)) return;
-      giraffe.stride += Math.abs(turned) * 2.6;
-      giraffe.gait = mix(giraffe.gait, .32 * clamp(Math.abs(remaining) / .60), Math.min(1, dt * 14));
-      if (Math.abs(remaining - turned) > .025) return;
-      if (!turnGiraffe(action.heading)) return;
+      if(!giraffeWalk.face(action.heading,dt))return;
       fixGiraffeReach(action.target);
       action.at = time;
     }
@@ -360,42 +316,6 @@ export function createSavanna(emit = () => {}) {
     }
     if (action.bit) giraffe.chew = pulse((time - bittenAt[action.index]) / .61);
     if (age >= 1.17) { browsing = null; giraffeRoutine.next = plainTime + 2.7; }
-  }
-
-  function stepGiraffeFeet(before, dt) {
-    const ideal = giraffeHoofStance.map(stance => footOnGround(giraffe, stance));
-    if (!hoofStep) {
-      let index = turnHoof, largest = giraffe.gait > .06 ? .11 : .045;
-      for (const [i, foot] of giraffe.feet.entries()) {
-        if (turnHoof >= 0) break;
-        const drift = distance(foot, ideal[i]);
-        if (drift > largest) { largest = drift; index = i; }
-      }
-      if (index < 0) return;
-      hoofStep = { index, from: position(giraffe.feet[index]), at: time };
-    }
-    // 起蹄前，其他三只蹄固定在世界坐标。抬起的一只略向前预留下一次落脚。
-    const progress = clamp((time - hoofStep.at + dt) / .102), travel = ease(progress);
-    const deltaYaw = angleDelta(before.yaw, giraffe.yaw);
-    const projected = {
-      x: giraffe.x + 4 * (giraffe.x - before.x), z: giraffe.z + 4 * (giraffe.z - before.z),
-      yaw: giraffe.yaw + 2 * deltaYaw + .11 * turnDirection
-    };
-    const to = footOnGround(projected, giraffeHoofStance[hoofStep.index]);
-    const foot = giraffe.feet[hoofStep.index];
-    foot.x = mix(hoofStep.from.x, to.x, travel);
-    foot.z = mix(hoofStep.from.z, to.z, travel);
-    foot.y = points.floor + .105 * pulse(progress);
-    // 只绕开已经落地的鞋底，站着的三只脚始终不被挤开。
-    for (const [index, other] of giraffe.feet.entries()) {
-      if (index === hoofStep.index) continue;
-      const gap = distance(foot, other);
-      if (gap > .001 && gap < .23) {
-        foot.x = other.x + (foot.x - other.x) * .23 / gap;
-        foot.z = other.z + (foot.z - other.z) * .23 / gap;
-      }
-    }
-    if (progress === 1) hoofStep = null;
   }
 
   function stepLeaves(active) {
@@ -424,16 +344,17 @@ export function createSavanna(emit = () => {}) {
       emit({ type: 'sleep', animal: 'zebra' });
       return;
     }
-    if (zebraRun) return;
+    if (zebraRun) { runAgain = true; return; }
+    runAgain = false;
     const to = zebraAtSecondStop ? points.zebra : points.zebraRun;
-    zebraRun = { from: position(zebra), to, at: time, heard: false };
+    zebraRun = { from: position(zebra), to, at: null, duration: distance(zebra, to) / 1.86, heard: false };
     zebraCallAt = time;
     emit({ type: 'zebra-call' });
   }
 
   function markHoof(side, front) {
     const x = side * .20;
-    const z = front ? .32 : -.31;
+    const z = (front ? .268 : -.414) + Math.PI / 20 * zebra.gait;
     const c = Math.cos(zebra.yaw);
     const s = Math.sin(zebra.yaw);
     const foot = (front ? 'front-' : 'hind-') + (side < 0 ? 'left' : 'right');
@@ -445,18 +366,28 @@ export function createSavanna(emit = () => {}) {
     const wet = time-zebraWetAt;
     zebra.shake = wet>.17 && wet<1.07 ? pulse((wet-.17)/.9)*Math.sin((wet-.17)*17) : 0;
     zebra.call = night ? 0 : pulse((time - zebraCallAt) / .60);
+    zebra.sleep = sleepStep(zebra.sleep, night && !zebraRun, dt);
+    const listening = night ? 0 : pulse((time - zebraListenAt) / .86);
+    const sign = listening ? clamp(angleDelta(zebra.yaw, bearing(zebra, listenTarget)) / 1.2, -1, 1) : 0;
+    zebra.listen = sign * listening;
+    zebra.notice = listening;
     if (zebraRun) {
       const face = bearing(zebraRun.from, zebraRun.to);
-      zebra.yaw += angleDelta(zebra.yaw, face) * Math.min(1, dt * 14);
+      // 返程转身时先换脚，计时从转完开始。跑道变长后按距离定时，蹄印只在前进时留下。
+      if (zebraRun.at === null) {
+        if (!pivot(zebra, face, dt, 5.6)) return;
+        zebra.yaw += angleDelta(zebra.yaw, face);
+        zebraRun.at = time;
+      }
       const { from, to, at } = zebraRun;
-      const progress = clamp((time - at - .10) / .73);
+      const progress = clamp((time - at) / zebraRun.duration);
       const travel = ease(progress);
       const previous = position(zebra);
       zebra.x = mix(from.x, to.x, travel);
       zebra.z = mix(from.z, to.z, travel);
-      zebra.gait = pulse(progress);
+      zebra.gait = Math.min(1, progress * 6, (1 - progress) * 6);
       const oldBeat = Math.floor(zebra.stride / Math.PI);
-      zebra.stride += distance(previous, zebra) * 16;
+      zebra.stride += distance(previous, zebra) * 10;
       const beat = Math.floor(zebra.stride / Math.PI);
       // 每越过一次小跑节拍，才投放当下斜对角两只落地的蹄印。
       if (beat > oldBeat) {
@@ -476,31 +407,32 @@ export function createSavanna(emit = () => {}) {
         zebraAtSecondStop = !zebraAtSecondStop;
         zebraRoutine.index = 0;
         zebraRoutine.next = plainTime + 2.55;
+        if(active && runAgain && !night)tapZebra();
       }
     } else if (active) {
       const center = zebraAtSecondStop ? points.zebraRun : points.zebra;
-      const near = { x: center.x - .17, z: center.z + (zebraAtSecondStop ? -.39 : .37) };
+      const near = { x: center.x + (zebraAtSecondStop ? -.36 : .38), z: center.z + (zebraAtSecondStop ? -.54 : .55) };
       walkRoutine(zebra, [near, center], zebraRoutine, dt,
         !night && zebra.sleep < .20 && time - zebraListenAt > .86, .51, .65);
     } else {
       zebra.gait = 0;
       zebra.yaw += angleDelta(zebra.yaw, restYaw) * Math.min(1, dt * 4);
     }
-    const listening = night ? 0 : pulse((time - zebraListenAt) / .86);
-    const sign = listening ? clamp(angleDelta(zebra.yaw, bearing(zebra, listenTarget)) / 1.2, -1, 1) : 0;
-    zebra.listen = sign * listening;
-    zebra.notice = listening;
-    zebra.sleep = sleepStep(zebra.sleep, night && !zebraRun, dt);
   }
 
   function tapLion() {
+    if (time - lionRoarAt < .84) { lionAgain = tapLion; return; }
+    lionAgain = null;
     lionPawing = null;
+    lionStretchAt = -Infinity;
     lionRoarAt = time;
     lionRoutine.next = plainTime + 3.0;
     emit({ type: 'lion-call' });
   }
 
   function tapRock() {
+    if (time - lionStretchAt < 1.25) { lionAgain = tapRock; return; }
+    lionAgain = null;
     lionPawing = null;
     lionRoarAt = -Infinity;
     lionStretchAt = time;
@@ -511,7 +443,8 @@ export function createSavanna(emit = () => {}) {
   function tapLionGrass() {
     lionGrassAt = time;
     emit({ type: 'lion-grass-touch', ...points.lionGrass });
-    if (lionPawing && !lionPawing.leaf) return;
+    if (lionPawing && !lionPawing.leaf) { lionAgain = tapLionGrass; return; }
+    lionAgain = null;
     lionRoarAt = lionStretchAt = -Infinity;
     lionRoutine.next = plainTime + 3.0;
     startPaw(points.lionGrass,false);
@@ -524,6 +457,7 @@ export function createSavanna(emit = () => {}) {
 
   function tapSeedPod() {
     if (seedPod.phase !== 'ready') return;
+    lionAgain = null;
     seedPod.phase = 'incoming';
     podPhaseAt = time;
     podReachTime = 0;
@@ -602,13 +536,7 @@ export function createSavanna(emit = () => {}) {
     lion.podFocus = returning ? 1 - ease((age - .20) / .58) : Math.min(1, lion.podFocus + dt * 4);
     lion.attention = lion.podFocus;
     if (!returning) {
-      const beforeYaw = lion.yaw;
-      if (!walking(lion, catchingStand, dt, .82, .55, 4.8)) {
-        const pivot = Math.abs(angleDelta(beforeYaw, lion.yaw));
-        lion.stride += pivot * 2.1;
-        if (dt > 0) lion.gait = Math.max(lion.gait, Math.min(.36, pivot / dt * .10));
-        return;
-      }
+      if (!walking(lion, catchingStand, dt, .82, .55, 4.8)) return;
     }
     const heading = bearing(lion, points.podAtRock) - .24;
     const turn = angleDelta(lion.yaw, heading);
@@ -648,6 +576,7 @@ export function createSavanna(emit = () => {}) {
   }
 
   function stepLion(dt, active) {
+    if (active && lionAgain && !lionPawing && time - lionRoarAt >= .84 && time - lionStretchAt >= 1.25) lionAgain();
     lion.roar = pulse((time - lionRoarAt) / .84);
     lion.stretch = pulse((time - lionStretchAt) / 1.25);
     lionGrass.cue = pulse((time - lionGrassAt) / .52);
@@ -691,6 +620,7 @@ export function createSavanna(emit = () => {}) {
   function setNight(value) {
     night = Boolean(value);
     if (night) {
+      runAgain = browseAgain = false;
       zebraCallAt=zebraListenAt=zebraWetAt=hoofHeardAt=sniffAt=-Infinity;
       if(lionPawing?.leaf)lionPawing=null;
     }
@@ -698,13 +628,17 @@ export function createSavanna(emit = () => {}) {
 
   function step(dt, active = false) {
     dt = clamp(dt, 0, .05);
+    if (!active) {
+      waterAgain = browseAgain = runAgain = false;
+      lionAgain = null;
+    }
     time += dt;
     if (active) plainTime += dt * idleClockRate;
     elephant.time = giraffe.time = zebra.time = lion.time = time;
     stepElephant(dt, active);
     const before = { ...position(giraffe), yaw: giraffe.yaw };
     stepGiraffe(dt, active);
-    stepGiraffeFeet(before, dt);
+    giraffeWalk.feet(before, dt);
     stepZebra(dt, active);
     stepLeaves(active);
     stepLion(dt, active);

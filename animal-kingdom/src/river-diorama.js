@@ -269,8 +269,8 @@ export function makeRiverDiorama(scene,points,groundAt){
   return stoneRay.intersectObject(baskingRock,false)[0]?.point.y??-Infinity;
  }
  // 岸草留在两侧，中间空出完整水面。
- for(const [i,[x,z,r]] of [[23.75,9.52,.23],[24.03,9.64,.14],[24.83,6.11,.25],
-  [25.13,6.04,.14],[30.72,9.47,.23],[30.98,9.59,.16],[31.89,7.77,.20]].entries()){
+ for(const [i,[x,z,r]] of [[23.38,9.60,.23],[23.74,9.74,.14],[24.31,6.11,.25],
+  [24.65,6.04,.14],[30.72,9.47,.23],[30.98,9.59,.16],[31.89,7.77,.20]].entries()){
   const y=groundAt(x,z);
   const rock=object(root,stone,sandstones[i%4],x,y+.034,z,[r,r*.48,r*.74]);
   rock.rotation.y=i*.54;
@@ -297,10 +297,10 @@ export function makeRiverDiorama(scene,points,groundAt){
  const water=surface(root,points);
  const perch=points.birdPerch;
  const lip=perch.y-.113;
- const twig=branch(root,[[24.74,groundAt(24.74,6.28)-.065,6.28],
-  [24.91,.92,6.40],[25.09,lip-.026,6.50],[perch.x,lip,perch.z+.016],[25.60,lip+.004,6.53]],.142,.093);
+ const twig=branch(root,[[perch.x-.56,groundAt(perch.x-.56,6.28)-.065,6.28],
+  [perch.x-.39,.92,6.40],[perch.x-.21,lip-.026,6.50],[perch.x,lip,perch.z+.016],[perch.x+.30,lip+.004,6.53]],.142,.093);
  twig.name='岸边栖鸟枯枝';
- branch(root,[[24.92,.91,6.40],[24.80,1.01,6.39],[24.72,1.07,6.42]],.047,.014);
+ branch(root,[[perch.x-.38,.91,6.40],[perch.x-.50,1.01,6.39],[perch.x-.58,1.07,6.42]],.047,.014);
  const dental=hippoToothbrush(root,points.toothbrush);
  const foam=Array.from({length:8},(_,i)=>{
   const droplet=object(root,blade,mat(i%2?'#93c8bd':'#c8e3d4'),0,0,0,[.026,.039,.026],false);

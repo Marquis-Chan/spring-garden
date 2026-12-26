@@ -108,7 +108,7 @@ test('十二只动物都可点。睡稳后夜间十一只只回应 Zzz，小狗�
  assert.ok(!events.some(e=>e.type==='ranch-call'));assert.ok(events.some(e=>e.type==='ranch-dog-watch'));
  const resting=asleep.map(position);let min=dog.x,max=dog.x;
  for(let i=0;i<1500;i++){r.step(dt,true,true);min=Math.min(dog.x,min);max=Math.max(dog.x,max);}
- assert.deepEqual(asleep.map(position),resting);assert.ok(max-min>5.8);assert.equal(dog.sleep,0);
+ assert.deepEqual(asleep.map(position),resting);assert.ok(max-min>8.1);assert.equal(dog.sleep,0);
 });
 
 test('场外也会归位入睡；刚醒时记住点按，切走或再次入夜立即取消',()=>{

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeSnowGuest} from './snow-guest.js';
 import {createPlayKeys} from './play-keys.js';
 import {makePlaySound,playSounds} from './play-sounds.js';
 import {groundHeight,makeDiorama} from './diorama.js';
@@ -278,7 +279,10 @@ function setup(renderer){
   ...ducklings.map(actor=>actor.root),...tadpoles.map(actor=>actor.root),...orchardRabbits.map(actor=>actor.root));
  const outlines=makeInteractionOutline(renderer,scene);
  const modelRoots=actors=>actors.map(actor=>actor.root);
+ const snowGuest=makeSnowGuest(scene);
+ let snowTarget=null;
  const soloHints={
+  'snow-guest':snowGuest.body,
   'cat-toy':garden.hintNodes.catToy,'cat-toy-rest':garden.hintNodes.catToyNest,
   'cat-hide-bush':garden.hintNodes.catHideBush,'lion-seed-pod':grassland.hintNodes.seedPod,
   ...gumView.hintNodes,...bambooView.hintNodes,croc:crocView.hintNode,macaw:macawView.bird,
@@ -430,7 +434,7 @@ function setup(renderer){
  const pondYoung=createPondYoung(event=>{
   rememberPondEvent(event);
   if(event.type==='duck-call')quack('pond',event.index);
-  if(event.type==='duck-ripple')pondRipple(event.x,event.z,event.strength);
+  if(event.type==='duck-ripple')diorama.ripple(event.x,event.z,pond.time,event.strength,event.speed);
   if(event.type==='tadpole-scatter'&&event.cause==='tap')pondRipple(event.x,event.z,.64);
   if(event.type==='tadpoles-met'){
    pond.noticeTadpoles(event);
@@ -579,7 +583,7 @@ function setup(renderer){
   rainforestEvents.push({...event,time:rainforest.time});
   if(rainforestEvents.length>90)rainforestEvents.shift();
   if(event.type.endsWith('-call'))playHere('rainforest',event.type.slice(0,-5));
-  if(event.reason==='slide-land')effectHere('rainforest','rustle');
+  if(event.reason==='slide-land'||event.type==='banana-peel'||event.type==='ground-monkey-peel')effectHere('rainforest','rustle');
   if(event.type==='berry-pick')notes.textContent=event.animal==='sloth'?'树懒接到了果实':'巨嘴鸟叼到了果实';
   if(event.type==='sleep'){
    sleepAt=pond.time;sleeper=event.animal;
@@ -623,6 +627,7 @@ function setup(renderer){
  function chooseWeather(kind){
   audio.wake();
   if(!climate.select(kind))return;
+  snowGuest.reset();snowTarget=null;
   ranch.setWeather(kind);
   root.dataset.weather=kind;weatherFocusUntil=0;weatherDemo=kind!=='clear';
   skyUI.update(mode,atlasFocus,!!nightGoal,kind,0,quiet.matches);
@@ -660,7 +665,9 @@ function setup(renderer){
   refreshAtlas();
   updateMapButtons();
   if(ready&&!travel)settleViewCloud();
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(width,playHeight,false);
+  // 高分屏限制额外的超采样，保留至少一个物理像素对应一个画布像素。
+  const sampleLimit=Math.max(1,Math.sqrt(3_800_000/(width*playHeight)));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,sampleLimit));renderer.setSize(width,playHeight,false);
   outlines.resize(width,playHeight);
  }
  const observer=new ResizeObserver(resize);
@@ -711,6 +718,8 @@ function setup(renderer){
   hoverPoint=null;hintIdleAt=pond.time;updateCursor(null);
   wakeTap=null;
   const fromMode=mode;
+  snowGuest.enter(fromMode,next,air.kind);
+  snowTarget=null;
   weatherFocusUntil=0;weatherDemo=false;
   if(next!==fromMode){playKeys.reset();audio.clear();duckVoiceScene=null;sleepAt=-Infinity;}
   if(fromMode==='overview'&&next==='overview')atlasPosition=null;
@@ -788,7 +797,8 @@ function setup(renderer){
  // 两个目标的边缘可以重合，点在中心时优先触发孩子指到的那个。
  function nearestTarget(x,y,targets){
   let closest=null,minimum=1;
-  for(const {screen,w,h,...intent} of targets){
+  for(const intent of targets){
+   const {screen,w,h}=intent;
    const distance=Math.hypot((x-screen.x)/w,(y-screen.y)/h);
    if(distance<minimum){minimum=distance;closest=intent;}
   }
@@ -798,7 +808,10 @@ function setup(renderer){
  const slopeScreen=i=>{const p=rampPoint(i);return point(p.x,coastGroundHeight(p.z)+.012,p.z);};
  const stoneScreen=i=>{const p=shoreStone(i);return point(p.x,coastGroundHeight(p.z)+.19,p.z);};
  function sceneTargets(){
-  return mode==='overview'?atlasVisible.flatMap(habitatTargets):habitatTargets(mode);
+  if(mode==='overview')return atlasVisible.flatMap(habitatTargets);
+  const targets=habitatTargets(mode);
+  if(snowTarget)targets.push(snowTarget);
+  return targets;
  }
  function habitatTargets(name){
   const px=width/(camera.right-camera.left),targets=[];
@@ -934,7 +947,8 @@ function setup(renderer){
    if(savanna.seedPod.phase==='ready')add('lion-seed-pod',worldScreen(savanna.seedPod),.34,.31,26,25);
    add('lion-grass',worldScreen(savannaPoints.lionGrass),.20,.29,21,22);
    add('elephant',pos(e,1.02,.25),1,1.02,32,32);
-   add('giraffe',pos(n,1.78),.53,1.48,28,27);
+   add('giraffe',pos(n,1.65),.66,1.42,28,27);
+   add('giraffe',nodeScreen(giraffe.mouth.parent),.33,.32,23,23,undefined,false);
    add('savanna-rock',pos(rock,.21,.68),.62,.17,24,19);
    add('zebra',pos(z,.66),.49,.64,25,24);
    add('zebra',nodeScreen(zebra.head),.25,.23,22,22,undefined,false);
@@ -1151,6 +1165,11 @@ function setup(renderer){
   }
  }
  function playIntent(intent){
+  if(intent?.kind==='snow-guest'){
+   audio.wake();
+   if(snowGuest.greet())effectHere(mode,'rustle');
+   return;
+  }
   playKeys.select(null);
   if(!intent)return;
   audio.wake();wakeTap=null;
@@ -1621,12 +1640,14 @@ function setup(renderer){
   key.target.position.x=Math.max(4.8,rig.x-2.75);
   key.position.x=key.target.position.x-3.3;
   const f=pond.frog,g=pond.fish,h=grove.rabbit,b=grove.bird;
-  frog.root.position.set(f.x,f.y,f.z);frog.root.rotation.y=f.yaw;
-  frog.pose({...f,time:pond.time});
-  fish.root.position.set(g.x,g.y,g.z);fish.root.rotation.y=g.yaw;
-  fish.pose({tail:g.tail,dive:g.dive,time:pond.time});
+  const seePond=onStage('pond'),seeWood=onStage('grove');
+  if(seePond){
+   frog.root.position.set(f.x,f.y,f.z);frog.root.rotation.y=f.yaw;
+   frog.pose({...f,time:pond.time});
+   fish.root.position.set(g.x,g.y,g.z);fish.root.rotation.y=g.yaw;
+   fish.pose({tail:g.tail,dive:g.dive,time:pond.time});
+  }
   movePondNeighbors();
-  const seePond=onStage('pond');
   frog.root.visible=fish.root.visible=seePond;
   for(const [models,states] of [[ducklings,pondYoung.ducks],[tadpoles,pondYoung.tadpoles]]){
    models.forEach((model,i)=>{
@@ -1638,7 +1659,10 @@ function setup(renderer){
     model.pose(models===ducklings?{...actor,call:duckVoiceScene==='pond'?audio.voiceLevel('duckling',i):0}:actor);
    });
   }
-  rabbit.root.position.set(h.x,h.y,h.z);rabbit.root.rotation.y=h.yaw;rabbit.pose(h);
+  if(seeWood){
+   rabbit.root.position.set(h.x,h.y,h.z);rabbit.root.rotation.y=h.yaw;rabbit.pose(h);
+   bird.root.position.set(b.x,b.y,b.z);bird.root.rotation.y=b.yaw;bird.pose(b);
+  }
   orchardRabbits.forEach((model,index)=>{
    model.root.visible=seeOrchardRabbits;
    if(!seeOrchardRabbits)return;
@@ -1648,7 +1672,6 @@ function setup(renderer){
    model.root.scale.setScalar(actor.scale);
    model.pose(actor);
   });
-  bird.root.position.set(b.x,b.y,b.z);bird.root.rotation.y=b.yaw;bird.pose(b);
   for(const [actor,state] of [[dog,orchard.dog],[cat,orchard.cat],[butterfly,orchard.butterfly],...bees.map((bee,i)=>[bee,orchard.bees[i]])]){
    actor.root.visible=onStage('orchard')&&state.visible!==false;
    if(!actor.root.visible)continue;
@@ -1670,15 +1693,16 @@ function setup(renderer){
   iceView.root.visible=onStage('ice');
   iceView.setMapMode(mapLayer);coastView.setMapMode(mapLayer);oceanView.setMapMode(mapLayer);
   if(iceView.root.visible)iceView.tick(ice,night,shade,audio.voiceLevel('polar-bear'));
-  // 走进树林的近景时，草原与河岸的前景树留在取景之外。
-  grassland.root.visible=mapLayer?seeGrassland:!seeContinuousGround&&!seeAsia&&!seeRainforest&&!seeCoast&&!seeOcean&&mode!=='ice';
-  bank.root.visible=mapLayer?seeRiver:grassland.root.visible;
-  thicket.root.visible=seeAsia||(!mapLayer&&mode==='grove'&&(travel?.from.x??0)<16);
+  // 只绘制镜头附近的布景，同一片池水仍从果园和树林远景可见。
+  diorama.root.visible=seePond||seeOrchardRabbits||seeWood;
+  grassland.root.visible=seeGrassland;
+  bank.root.visible=seeRiver;
+  thicket.root.visible=seeAsia;
   canopy.root.visible=seeRainforest;
   coastView.root.visible=seeCoast;
   oceanView.root.visible=seeOcean;
   diorama.land.visible=!seeContinuousGround&&!mapLayer&&mode!=='ice'&&(!seeCoast||rig.x<32.4||rig.z<9.6)&&(!seeOcean||rig.x<44);
-  key.target.position.z=seeContinuousGround||mapLayer||seeCoast||seeOcean||mode==='ice'?rig.z:0;
+  key.target.position.z=rig.z;
   key.position.z=4.2+key.target.position.z;
   for(const [name,actor] of Object.entries(largeAnimals)){
    actor.root.visible=seeGrassland;
@@ -1711,8 +1735,7 @@ function setup(renderer){
    placeRiver(actor,{...state,present:state.surface>.005,dive:state.dive*.45});
    if(actor.root.visible)for(const material of actor.waterMaterials)material.opacity=state.surface;
   });
-  const seeWood=onStage('grove');
-  garden.root.visible=onStage('orchard');
+  garden.root.visible=seeOrchardRabbits;
   forest.root.visible=timber.root.visible=seeWood;
   rabbit.root.visible=bird.root.visible=seeWood;
   for(const [name,actor] of Object.entries(woodlandAnimals)){
@@ -1773,6 +1796,7 @@ function setup(renderer){
   const a=pond.time-padAt;
   diorama.touch(lastActive,lastActive===pond.frog.site&&!pond.busy?0:Math.sin(a*13)*Math.max(0,1-a*2.8));
   // 角色游过光标时同样更新提示，悬停和点按共享命中区域。
+  snowTarget=travel?null:snowGuest.tick(dt,camera,sceneTargets,width,playTop,playHeight,quiet.matches);
   const targets=travel?[]:sceneTargets();
   const hover=pointer===null&&hoverPoint?resolve(...hoverPoint,targets):null;
   bubbles.tick(pond.bubble,pond.time,mode==='pond'&&!travel,quiet.matches,hover?.kind==='frog-bubble');
@@ -1781,9 +1805,9 @@ function setup(renderer){
   const glow=cursor==='leaf' ? .28 : idleHint;
   leafGlow=quiet.matches?glow:mix(leafGlow,glow,Math.min(1,dt*12));
   diorama.leafHint(leafGlow);
-  diorama.tick(pond.time,night,shade,quiet.matches);
-  forest.tick(grove.time,hover?.kind==='grass'?hover.index:null,dt,quiet.matches);
-  garden.tick(orchard,hover?.kind==='apple'?hover.index:null,family);
+  if(diorama.root.visible)diorama.tick(pond.time,night,shade,quiet.matches);
+  if(seeWood)forest.tick(grove.time,hover?.kind==='grass'?hover.index:null,dt,quiet.matches);
+  if(seeOrchardRabbits)garden.tick(orchard,hover?.kind==='apple'?hover.index:null,family);
   const focalPoint=air.kind==='clear'?null:stories.focus()?.point??localWeather.targets(mode)[0]?.point;
   weatherWorld.update({view:mode,rig,weather:air,dt,frameSeconds:elapsed,night,shade,windowAge,reduced:quiet.matches,travel:!!travel,focus:focalPoint,targets,width,playTop,playHeight});
   restShadows.tick(onStage);
@@ -1804,6 +1828,7 @@ function setup(renderer){
   };
   return {
    ready,frames,width,height,playTop,playHeight,time:pond.time,night,shade,cover,cloud:{x:cloudX,y:cloudY,pin},
+   snowGuest:snowGuest.inspect(),
    weather:{...air,snowStyle:snowStyle(mode==='overview'?atlasFocus:mode),world:weatherWorld.inspect(),stories:stories.inspect?.(),local:localWeather.inspect?.(),
     focus:focus?describe(focus):null,targets:[...localTargets,...stories.targets()].map(describe)},
    frog:{...f,screen:point(f.x,f.y+.47,f.z)},fish:{...g,screen:point(g.x,g.y+.02,g.z)},

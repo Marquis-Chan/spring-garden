@@ -1,9 +1,10 @@
 import {sleepStep,  clamp, ease, idleClockRate, idleTravelRate, mix } from './state.js';
 
-const residentLane = {x:27.36,z:9.32,rx:.26,rz:.14};
+// 小鸭沿前岸游，经过河马身前时保留一条可见的水带，西端避开晒龟石。
+const residentLane = {x:27.06,z:9.51,rx:.43,rz:.14};
 export const duckCove = {x:29.80,z:8.82,lipX:29.34};
 // 访客停在岸洞前方，留出浅滩水道。
-const meeting = {x:29.05,z:9.00};
+const meeting = {x:28.92,z:8.90};
 const pulse = progress => progress > 0 && progress < 1 ? Math.sin(Math.PI * progress) : 0;
 const bearing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const turning = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -17,14 +18,14 @@ function onLane(angle) {
 }
 
 export function createRiverNeighbors(emit, {waterY}) {
-  let angle=.56, time=0, night=false, duckCall=null;
+  let angle=-.54, time=0, night=false, duckCall=null;
   const ducks = [onLane(angle),{x:duckCove.x,z:duckCove.z,yaw:-Math.PI/2}].map((start,index)=>({
     ...start, y:waterY+.021,index,present:index===0,interactive:index===0,
     time:0,swim:0,paddle:0,sleep:0,headUp:0,call:0,followLook:0,wing:0
   }));
   const [resident, guest]=ducks;
   const replies=[null,null];
-  let progress=0, visiting=false, rest=0, wait=27;
+  let progress=0, visiting=false, rest=0, wait=25.5;
 
   function invite() {
     if (!visiting) {
@@ -72,12 +73,12 @@ export function createRiverNeighbors(emit, {waterY}) {
     const facing=visiting ? bearing(duckCove,meeting) : bearing(meeting,duckCove);
     const destination=visiting?1:0;
     const targetYaw=visiting&&progress>=1 ? bearing(guest,resident) : facing;
-    if (Math.abs(turning(guest.yaw,facing))<.46) {
-      progress=clamp(progress+Math.sign(destination-progress)*dt/(visiting?1.95:2.45));
-    }
+    // 回洞途中再被唤回时，随转向逐渐加速，不在某个角度突然横移。
+    const alignment=Math.max(0,Math.cos(turning(guest.yaw,facing)));
+    progress=clamp(progress+Math.sign(destination-progress)*dt*alignment**5/(visiting?1.95:2.45));
     if (progress===0 && !visiting) {
       guest.present=false;
-      wait=32;
+      wait=27;
     }
     const along=ease(progress);
     const x=mix(duckCove.x,meeting.x,along);

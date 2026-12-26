@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {bounds,sites,frogBank} from './state.js';
+import {bounds,sites,frogBank,pondCove,pondReed} from './state.js';
 import {riverPoints} from './river-state.js';
 
 const TAU=Math.PI*2;
@@ -58,9 +58,12 @@ function bank(scene){
    const r=limit<.48?.001+1.159*limit/.48:
     1.16+T.MathUtils.lerp(4.55+eastReach,.18,far)*((limit-.48)/.52)**1.32;
    const rough=r>T.MathUtils.lerp(.98,1.07,Math.sin(a*4)*.5+.5)?1+.009*Math.sin(a*17)+.012*Math.cos(a*6):1;
-   const x=Math.cos(a)*bounds.x*r*rough,z=bounds.cz+Math.sin(a)*bounds.z*r*rough;
+   // 只有近岸随池塘扩宽，外圈仍接原来的山脊，避免挡住河岸和草原的天空。
+   const outer=T.MathUtils.smoothstep(r,1.42,3.15);
+   const x=Math.cos(a)*T.MathUtils.lerp(bounds.x,4.53,outer)*r*rough;
+   const z=bounds.cz+Math.sin(a)*T.MathUtils.lerp(bounds.z,3.13,outer)*r*rough;
    const skyline=T.MathUtils.smoothstep(limit,.71,1)*far;
-   vertices.push(x,bankHeight(r,a)+skyline*(.10+.10*Math.cos(a*8)),z);
+   vertices.push(x,(outer?groundHeight(x,z):bankHeight(r,a))+skyline*(.10+.10*Math.cos(a*8)),z);
    const blend=.52+.26*Math.sin(a*3+.6)+.13*Math.sin(2*x+.75*z)+.09*Math.cos(1.65*z-x);
    const n=T.MathUtils.clamp(blend*4,0,3.999);
    const color=groundColors[Math.floor(n)].clone().lerp(groundColors[Math.ceil(n)],n%1);
@@ -219,9 +222,10 @@ const waterFragment=`
  precision highp float;
  uniform float time,night,shade;
  uniform vec4 waves[10];
+ uniform float speeds[10];
  varying vec2 world;
  void main(){
-  vec2 uv=(world-vec2(0.,.34))/vec2(4.53,3.13);
+  vec2 uv=(world-vec2(0.,${bounds.cz}))/vec2(${bounds.x},${bounds.z});
   float edge=length(uv);
   if(edge>1.003)discard;
   float a=sin(world.y*17.+world.x*1.03+sin(world.x*2.3+time*.54)*1.1-time*.71);
@@ -237,7 +241,7 @@ const waterFragment=`
   for(int i=0;i<10;i++){
    float age=time-waves[i].z;
    float d=length(world-waves[i].xy);
-   float r=.10+age*(.60+.24*waves[i].w);
+   float r=.10+age*speeds[i];
    float d1=(d-r)/.044,d2=(d-r+.135)/.031;
    float band=exp(-d1*d1);
    float echo=exp(-d2*d2)*.33;
@@ -254,19 +258,21 @@ const waterFragment=`
   #include <colorspace_fragment>
  }
 `;
-export function makeDiorama(scene){
- const land=bank(scene);
+export function makeDiorama(world){
+ const land=bank(world);
+ // 池塘近景和大地分层，远处的场景不用为荷叶和水草重复计算投影。
+ const scene=new T.Group();world.add(scene);
  for(let i=0;i<20;i++){
   const theta=random()*TAU,r=.59+random()*.28;
   const [x,y,z]=shoreline(theta,r);
   stone(scene,x,y+.01,z,.075+random()*.19,.034+random()*.057,.09+random()*.16,i%5,theta);
  }
- const waves=Array.from({length:10},()=>new T.Vector4(0,0,-99,0));
+ const waves=Array.from({length:10},()=>new T.Vector4(0,0,-99,0)),speeds=new Float32Array(waves.length);
  const water=new T.ShaderMaterial({
   transparent:true,depthWrite:false,vertexShader:waterVertex,fragmentShader:waterFragment,
-  uniforms:{time:{value:0},night:{value:0},shade:{value:0},waves:{value:waves}}
+  uniforms:{time:{value:0},night:{value:0},shade:{value:0},waves:{value:waves},speeds:{value:speeds}}
  });
- const surface=add(scene,new T.PlaneGeometry(9.13,6.34),water,0,.012,bounds.cz,false);
+ const surface=add(scene,new T.PlaneGeometry(2*bounds.x+.08,2*bounds.z+.08),water,0,.012,bounds.cz,false);
  surface.rotation.x=-Math.PI/2;surface.renderOrder=4;
  const rocks=new T.Group();scene.add(rocks);
  const a=sites[0];
@@ -278,12 +284,12 @@ export function makeDiorama(scene){
  const leafMaterial=mainPad.children[0].material;
  leafMaterial.emissive.set('#bfce66');
  lily(mainPad,-.56,-.31,.64);
- const lilies=pad(scene,-2.9,.018,1.38,.69,.47,2);
+ const lilies=pad(scene,-3.53,.018,1.45,.69,.47,2);
  lily(lilies,-.10,-.06,.55);
- const nearLily=pad(scene,2.86,.023,-.95,.50,2.3,1);
+ const nearLily=pad(scene,3.51,.023,-.98,.50,2.3,1);
  lily(nearLily,-.07,.04,.50);
- pad(scene,3.19,.024,-.52,.39,1.21,2);
- pad(scene,-3.24,.027,1.83,.36,3.7,1);
+ pad(scene,3.89,.024,-.55,.39,1.21,2);
+ pad(scene,-3.91,.027,1.91,.36,3.7,1);
  const plants=greenery(scene);
  // 叶口在真正的岸上，踏石接到岸边的倒木。叶身呈拱形，前方留出能看到眼睛的缝。
  const refuge=new T.Group(),reed=new T.Group(),cove=new T.Group(),rainDrop=new T.Group(),reedSnow=new T.Group();
@@ -334,7 +340,7 @@ export function makeDiorama(scene){
   vein([[-.08,t],[side*.31,t+.045],[side*.56,t+.105],[side*.78,t+.155]],.010);
  }
  stalk(curled,[leafPoint(-.09,0),[-.22,1.08,-1.10],[-.32,1.14,-1.30]],bark,.025);
- reed.position.set(-1.55,.025,.72);
+ reed.position.set(pondReed.x,.025,pondReed.z);
  for(const [i,d] of [-.16,0,.15].entries()){
   stalk(reed,[[d*.42,-.12,0],[d,.43,.015],[d*1.8,.75-.1*i,.07]],stemColors[0],.022);
   const tip=add(reed,new T.CapsuleGeometry(.047,.13,4,8),cattail,d*1.8,.76-.1*i,.07);
@@ -344,7 +350,7 @@ export function makeDiorama(scene){
  reed.add(reedSnow);
  const white=mat('#ecf3ef');
  for(let i=0;i<3;i++)add(reedSnow,sphere,white,(i-1)*.28,.86-i*.099,.077,false).scale.set(.072,.043,.061);
- cove.position.set(2.13,.035,-1.31);
+ cove.position.set(pondCove.x-.02,.035,pondCove.z-.01);
  for(const [i,p] of [[-.22,-.02],[.21,0],[.11,-.19]].entries()){
   const pebble=add(cove,sphere,stoneMaterials[i],p[0],.003,p[1]);pebble.scale.set(.115,.05,.077);
  }
@@ -378,7 +384,7 @@ export function makeDiorama(scene){
     rainDrop.scale.set(.087,.114,.087);
    }
   },
-  land,surface,tick(time,night,shade,quiet){
+  root:scene,land,surface,tick(time,night,shade,quiet){
    water.uniforms.time.value=time;water.uniforms.night.value=night;water.uniforms.shade.value=shade;
    if(!quiet){for(const [i,p] of plants.entries())p.rotation.z=Math.sin(time*.85+i*1.77)*.035;}
    const age=time-splashAt;
@@ -389,7 +395,10 @@ export function makeDiorama(scene){
     m.scale.set(size,size*(1.28+age),size);
    }}
   },
-  ripple(x,z,time,strength=1){waves[w%waves.length].set(x,z,time,strength);w++;},
+  ripple(x,z,time,strength=1,speed=.60+.24*strength){
+   const slot=w++%waves.length;
+   waves[slot].set(x,z,time,strength);speeds[slot]=speed;
+  },
   splash(x,z,time){sprayGroup.position.set(x,0,z);splashAt=time;},
   touch(site,amount){mainPad.rotation.z=site===1?amount*.072:0;},
   leafHint(amount){leafMaterial.emissiveIntensity=amount;}

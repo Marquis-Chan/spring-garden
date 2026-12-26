@@ -16,15 +16,15 @@ export const asiaPoints = {
   peacockSeedStone: { x: 23.53, y: .49, z: 1.83 },
   peacockSeeds: [{ x: 23.47, y: .530, z: 1.79 }, { x: 23.58, y: .527, z: 1.87 }],
   peacockPerch: { x: 23.78, y: 1.76, z: -1.02 },
-  owlPerches: [{ x: 20.64, y: 2.35, z: -2.80 }, { x: 22.39, y: 2.53, z: -2.75 }]
+  owlPerches: [{ x: 20.16, y: 2.35, z: -2.80 }, { x: 22.76, y: 2.53, z: -2.75 }]
 };
 
 const bearRange = 1.42;
 const gravity = 12.2;
 const peacockFlightTime = .86;
-const owlFlightTime = .81;
+const owlFlightTime = .95;
 const feedWalkTime = .46;
-const peacockWalkStops = [{ x: 23.18, z: .96 }, { x: 23.69, z: .80 }];
+const peacockWalkStops = [{ x: 23.32, z: 1.19 }, { x: 23.91, z: .09 }];
 const feedBeat = .40;
 const featherShakeTime = .90;
 const tigerNoticeDuration = 1.24;
@@ -34,9 +34,10 @@ const grassLookRange = 1.79;
 const sharedFruitWait = { x: 18.99, z: .57 };
 const sharedFruitPickup = { x: 19.13, z: .98 };
 const sharedTigerStop = { x: 20.42, z: .78 };
-const bearHabit = [{ x: 18.18, z: .29 }, { x: 18.51, z: .10 }];
+// 左边保留取叶的停点，回程走到林荫下。两头都能看到近果落地。
+const bearHabit = [{ x: 18.03, z: .46 }, { x: 18.55, z: -.78 }];
 // 虎转身时，尾巴也要留在孔雀开屏的扇面之外。
-const tigerHabit = [{ x: 20.76, z: -.12 }, { x: 20.47, z: .22 }];
+const tigerHabit = [{ x: 20.91, z: -.77 }, { x: 20.56, z: 1.14 }];
 
 const position = ({ x, y, z }) => ({ x, y, z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -187,17 +188,19 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       }
     }
     if (!sharedDuel && sharedFruit.phase==='ground' && !bearAction && !tigerWalk) {
-      sharedDuel = { at:time, bearStart:position(bear), tigerStart:position(tiger), touched:false };
+      // 在林道远端接到落果时，延长靠近这一段。碰果、拾起、发声都跟着真实抵达时间走。
+      const extra=Math.max(0,distance(tiger,sharedTigerStop)/1.44-.48,distance(bear,sharedFruitWait)/1.28-.61);
+      sharedDuel = { at:time, extra, bearStart:position(bear), tigerStart:position(tiger), touched:false };
       tigerTapAt = -Infinity;
     }
     if (!sharedDuel) return false;
-    const action=sharedDuel, age=time-action.at;
+    const action=sharedDuel, age=time-action.at-action.extra;
     bear.stand = bear.reach = bear.chew = bear.hold = bear.bring = bear.gait = 0;
     tiger.look = tiger.stretch = tiger.paw = tiger.call = tiger.roar = tiger.notice = tiger.gait = tiger.fruitReach = 0;
     tiger.ears = .77 * pulse(age/.94);
     tiger.sniff = .89 * pulse((age-.48)/.53);
-    const retreat = clamp((age-.99)/.54);
-    if(age<.99)sharedWalk(tiger,action.tigerStart,sharedTigerStop,clamp(age/.48),16);
+    const retreat = clamp((age-.99)/(.54+action.extra));
+    if(age<.99)sharedWalk(tiger,action.tigerStart,sharedTigerStop,clamp((age+action.extra)/(.48+action.extra)),16);
     else sharedWalk(tiger,sharedTigerStop,action.tigerStart,retreat,16,true);
     tiger.yaw += turn(tiger.yaw,bearing(tiger,landing))*Math.min(1,dt*15);
 
@@ -215,7 +218,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     }
     sampleTigerFeet();
 
-    if(age<1.00)sharedWalk(bear,action.bearStart,sharedFruitWait,clamp(age/.61),15);
+    if(age<1.00)sharedWalk(bear,action.bearStart,sharedFruitWait,clamp((age+action.extra)/(.61+action.extra)),15);
     else sharedWalk(bear,sharedFruitWait,sharedFruitPickup,clamp((age-1)/.38),15);
     aimBear(landing,dt);
     bear.reach=ease((age-1.38)/.18)*(1-ease((age-1.61)/.15));
@@ -327,7 +330,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     if(leafWanted&&leaf.phase==='branch'&&!bearAction){leafWanted=false;tapBear();}
     if (!bearAction) fetchFruit();
     if (!bearAction) {
-      if (active) forestPatrol(bear,bearRoutine,bearHabit,dt,.50,15,2.68);
+      if (active) forestPatrol(bear,bearRoutine,bearHabit,dt,.50,15,2.36);
       return;
     }
     if (active) bearRoutine.next=routineTime+2.18;
@@ -395,7 +398,8 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     emit({ type: 'tuft-touch', ...position(tuft) });
     if (tigerWalk) return;
     tigerWalk = { from: position(tiger), at: time,
-      duration: distance(tiger, points.tigerStop) > .04 ? .49 : 0, stopped: false, sniffed: false };
+      duration: distance(tiger,points.tigerStop) > .04 ? Math.max(.49,distance(tiger,points.tigerStop)/1.82) : 0,
+      stopped: false, sniffed: false };
   }
 
   function sampleTigerFeet() {
@@ -449,7 +453,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
         if (arrived >= .78) tigerWalk = null;
       }
     } else if (active && touchAge>1.00 && time-tigerGlanceAt>tigerNoticeDuration+.10) {
-      forestPatrol(tiger,tigerRoutine,tigerHabit,dt,.52,16,2.6);
+      forestPatrol(tiger,tigerRoutine,tigerHabit,dt,.52,16,2.29);
     }
     tiger.look = tiger.ears * clamp(turn(tiger.yaw, bearing(tiger, tuft)) / 1.2, -1, 1);
     const attentive = night || tiger.gait > 0 || tiger.sniff > .25 || tiger.paw > .25
@@ -536,7 +540,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
         feed.at = time;
         return heading;
       }
-      const progress = clamp(age/feedWalkTime);
+      const progress = clamp(age/Math.max(feedWalkTime,distance(feed.from,stop)/1.05));
       walkPeacock(feed.from,stop,progress);
       if (progress < 1) return heading;
       if (back) peacockFeed = null;
@@ -626,12 +630,16 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     }
     if (peacockWalk) {
       const { from, to, at } = peacockWalk;
-      const progress = clamp((time - at) / 1.05);
-      walkPeacock(from, to, progress);
-      yaw = progress === 1 ? .35 : bearing(from, to);
+      const heading = bearing(from,to);
+      // 尾屏收拢、朝向林道再迈步，长段沿用短段的步速。
+      const duration = Math.max(1.05,distance(from,to)/.53);
+      const progress = clamp((time - at) / duration);
+      if (Math.abs(turn(peacock.yaw,heading)) > .57) peacockWalk.at = time;
+      else walkPeacock(from, to, progress);
+      yaw = progress === 1 ? .35 : heading;
       if (progress === 1) {
         peacockWalk = null;
-        nextPeacock = routineTime + idleDelay(4.7);
+        nextPeacock = routineTime + idleDelay(4.15);
       }
     }
     if (peacockMove) {
@@ -686,7 +694,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
     }
     if (active && night && !owlMove && owlVoiceAt === null && owl.sleep < .08 && routineTime >= owlNext) {
       owlMove = { from: position(owl), at: time, index: 1 - owl.site, quiet: true };
-      owlNext = routineTime + idleDelay(12.2);
+      owlNext = routineTime + idleDelay(9.85);
       emit({ type: 'owl-routine-takeoff', index: owlMove.index, ...position(owl) });
     }
     let yaw = .23;
