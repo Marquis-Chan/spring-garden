@@ -10,7 +10,8 @@ const poses={
 };
 
 export function createCatToy(cat,emit){
- const toy={...catToyRest,phase:'rest',shake:0,contact:0,yaw:0,tilt:0};
+ const toy={...catToyRest,phase:'rest',shake:0,contact:0,yaw:0,tilt:0,plays:0};
+ let lastCatch=null;
  let age=0,side=.31,height=.49,source=point(toy),facing=0,nextPlay=0,action=null;
  let sourceTilt=0,sourceYaw=0,lastPaw=-1;
  const smooth=(a,b,dt,speed)=>mix(a,b,1-Math.exp(-dt*speed));
@@ -23,12 +24,14 @@ export function createCatToy(cat,emit){
   if(toy.phase==='carry')putDown();
   else if(toy.phase==='rest'){
    facing=yaw;side=.31;height=.49;nextPlay=.43;begin('carry');
+   toy.plays=0;lastCatch=null;
   }
  }
  function guide(x,y){
   if(toy.phase!=='carry')return;
   const nextX=clamp(x,-1,1),nextY=clamp(y);
   if(Math.hypot(nextX-side,nextY-height)>.055)toy.shake=1;
+  if(lastCatch&&Math.hypot(nextX-lastCatch.x,nextY-lastCatch.y)>.09)lastCatch=null;
   side=nextX;height=nextY;
  }
  function resetPose(dt){
@@ -90,7 +93,10 @@ export function createCatToy(cat,emit){
    const dx=toy.x-cat.x,dz=toy.z-cat.z;
    const distance=Math.hypot(cos*dx-sin*dz-a.x,toy.y-cat.y-a.y,sin*dx+cos*dz-a.z);
    if(distance<.065){
-    toy.contact=1;emit({type:'cat-toy-touch',move:a.move,...point(toy)});
+    // 鼠标静止时猫还会自己轻拍，但只在孩子换了位置且真实碰到穗尖后记下一次。
+    const played=!lastCatch;
+    if(played){lastCatch={x:side,y:height};toy.plays++;}
+    toy.contact=1;emit({type:'cat-toy-touch',move:a.move,...point(toy),played,plays:toy.plays});
    }
   }
   if(t>=timing.end){action=null;nextPlay=age+.52;}

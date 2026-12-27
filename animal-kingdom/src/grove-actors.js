@@ -1,3 +1,5 @@
+import {eye} from './savanna-actors.js';
+
 function rig(T, parent, name, x = 0, y = 0, z = 0) {
   const node = new T.Group();
   node.name = name;
@@ -407,12 +409,11 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
   return { root, pose, mouth };
 }
 
-export function makeBird(T) {
+export function makeBird(T, { silvereye = false } = {}) {
   const root = rig(T, null, 'Woodland songbird');
   const body = rig(T, root, 'Bird chest', 0, 0.314, -0.02);
   const head = rig(T, body, 'Bird head', 0, 0.216, 0.146);
   const tail = rig(T, body, 'Bird tail', 0, -0.020, -0.257);
-  const sphere = new T.SphereGeometry(1, 20, 14);
   const detail = new T.SphereGeometry(1, 14, 10);
   const painted = clay(T, '#ffffff', 0.68, true);
   const wingTone = clay(T, '#ffffff', 0.76, true);
@@ -421,10 +422,8 @@ export function makeBird(T) {
   const leg = clay(T, '#a57a57', 0.72);
   const claw = clay(T, '#70523d', 0.75);
   const pupil = clay(T, '#352d26', 0.37);
-  const rim = clay(T, '#a57349', 0.57);
+  const rim = clay(T, '#90512e', 0.57);
   const glint = clay(T, '#fff0d1', 0.46);
-  const eyelidSkin = clay(T, '#bb905f', 0.71);
-  const eyelidFold = clay(T, '#745746', 0.72);
   const back = new T.Color('#86735b');
   const down = new T.Color('#eee0be');
   const ginger = new T.Color('#d68052');
@@ -465,7 +464,7 @@ export function makeBird(T) {
     [0.221, 0, 0.016, 0.103, 0.119], [0.262, 0, 0.032, 0.044, 0.062],
     [0.272, 0, 0.038, 0.008, 0.013],
   ], 28, breastPaint), painted);
-  mesh(T, head, 'Rounded bird face', sculpt(T, [
+  const face = mesh(T, head, 'Rounded bird face', sculpt(T, [
     [-0.165, 0, -0.017, 0.013, 0.015], [-0.147, 0, -0.010, 0.079, 0.087],
     [-0.095, 0, 0.004, 0.123, 0.133], [-0.023, 0, 0.008, 0.151, 0.149],
     [0.047, 0, 0.007, 0.146, 0.140], [0.111, 0, -0.007, 0.123, 0.112],
@@ -503,21 +502,10 @@ export function makeBird(T) {
   const eyes = [];
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    const eye = rig(T, head, side + ' bird eye', sign * 0.127, 0.024, 0.081);
-    eye.rotation.set(-0.26, sign * 1.00, 0);
-    const opening = rig(T, eye, side + ' bird eye opening');
-    mesh(T, opening, 'Eye socket', detail, rim, [0, 0, 0], [0.048, 0.046, 0.027]);
-    const iris = rig(T, opening, side + ' blinking eye', 0, 0.001, 0.015);
-    mesh(T, iris, 'Glossy bird eye', sphere, pupil, [0, 0, 0], [0.039, 0.039, 0.022]);
-    mesh(T, iris, 'Pin of light', detail, glint, [-0.013, 0.011, 0.020], [0.009, 0.008, 0.005]);
-    const closedLid = rig(T, eye, side + ' bird closed eyelid');
-    mesh(T, closedLid, 'Resting eyelid', detail, eyelidSkin, [0, 0, 0.003], [0.051, 0.044, 0.024]);
-    const fold = cord(T, closedLid, 'Closed eyelid fold', [
-      [-0.038, 0.008, 0.021], [-0.020, -0.006, 0.026],
-      [0, -0.011, 0.028], [0.020, -0.006, 0.026], [0.038, 0.008, 0.021],
-    ], 0.0037, eyelidFold);
-    fold.castShadow = false;
-    eyes.push({ opening, iris, closedLid });
+    // 眼圈沿头骨曲面长，保留银眼鸟特有的白色眼缘。
+    eyes.push(eye(T, head, side + ' bird eye', detail, [sign * .092, .028, .116], sign * .65,
+      rim, pupil, glint, { face, rx: silvereye ? .046 : .041, ry: silvereye ? .047 : .042,
+        depth: .010, tilt: -.17, ring: silvereye ? glint.color : undefined }));
 
     cord(T, head, side + ' beak seam', [
       [sign * 0.047, -0.041, 0.190], [sign * 0.034, -0.049, 0.230],
@@ -586,13 +574,7 @@ export function makeBird(T) {
 
     const blink = (time + 1.1) % 4.8;
     const blinkHeight = blink > 4.66 ? 1 - 0.94 * Math.sin(Math.PI * (blink - 4.66) / 0.14) : 1;
-    for (const { opening, iris, closedLid } of eyes) {
-      opening.scale.y = Math.max(0.012, 1 - resting);
-      opening.visible = resting < 0.98;
-      iris.scale.y = blinkHeight;
-      closedLid.visible = resting > 0.40;
-      closedLid.scale.y = 0.48 + 0.52 * s(resting, 0.40, 0.98);
-    }
+    for (const setEye of eyes) setEye(blinkHeight, resting, look * .61 + scan * .29, -dip);
   }
 
   pose();

@@ -45,7 +45,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     emit(event);
   });
   const hippo = { ...points.hippo, yaw: 0, time: 0, lift: 0, gape: 0, sink: 0, gait: 0, stride: 0, brushing: 0 };
-  const toothbrush = { phase: 'rest', u: 0, v: 0, amount: 0, open: 0, stroke: 0, strokes: 0 };
+  const toothbrush = { phase: 'rest', u: 0, v: 0, amount: 0, open: 0, stroke: 0, strokes: 0, sweeps: 0 };
   const turtle = {
     ...points.turtleSites[0], yaw: .38, time: 0, site: 0, reach: 1, tuck: 0, swim: 0, paddle: 0, gait: 0,
     stride: 0, bask: 0, look: 0, listen: 0, sleep: 0
@@ -86,6 +86,7 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   let brushMovedAt = -Infinity;
   let brushTravel = 0;
   let keyStroke = null;
+  let sweep = null;
 
   function alongPath(actor, routine, path, dt, ready, pace, strideSize, pause) {
     if (!ready || bankTime < routine.next) return 0;
@@ -121,7 +122,8 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     if (toothbrush.phase !== 'rest') return;
     toothbrush.phase = 'opening';
     toothbrush.u = toothbrush.v = toothbrush.stroke = 0;
-    toothbrush.strokes = brushTravel = 0;
+    toothbrush.sweeps = toothbrush.strokes = brushTravel = 0;
+    sweep = { u: 0, v: 0, du: 0, dv: 0 };
     brushAt = null;
     emit({ type: 'hippo-brush-start' });
   }
@@ -137,14 +139,33 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
   }
 
   function moveToothbrush(u, v = 0) {
+    if (toothbrush.phase !== 'active' || !Number.isFinite(u) || !Number.isFinite(v)) return;
+    if (keyStroke) sweep = { u: toothbrush.u, v: toothbrush.v, du: 0, dv: 0 };
     keyStroke = null;
     brushAtTeeth(u,v);
+    // 刷子出界后从重新碰到牙面的地方开始，跨过整个屏幕不算刷了一次。
+    if (Math.abs(u)>1.33 || Math.abs(v)>1.22) { sweep = null; return; }
+    const { u:x, v:y } = toothbrush;
+    if (!sweep) { sweep = { u:x, v:y, du:0, dv:0 }; return; }
+    // 泡泡随小幅移动产生，开心的次数则按单程。沿原方向继续刷只延长这一趟。
+    const du=x-sweep.u, dv=(y-sweep.v)*.32;
+    if (du*sweep.du+dv*sweep.dv>0) { sweep.u=x; sweep.v=y; }
+    else if (Math.hypot(du,dv)>=.36) {
+      sweep = { u:x, v:y, du, dv };
+      finishSweep();
+    }
+  }
+
+  function finishSweep() {
+    toothbrush.sweeps++;
+    emit({ type: 'hippo-brush-sweep', sweeps: toothbrush.sweeps });
   }
 
   function strokeWithKey(){
-    if(toothbrush.phase!=='active')return;
-    const to=keyStroke?-keyStroke.to:toothbrush.u>0?-.76:.76;
+    if(toothbrush.phase!=='active'||keyStroke)return false;
+    const to=toothbrush.u>0?-.76:.76;
     keyStroke={from:toothbrush.u,fromV:toothbrush.v,to,at:time};
+    return true;
   }
 
   // 鼠标和空格走同一条牙列，只有刷头真正移动才累积泡泡。
@@ -203,7 +224,11 @@ export function createRiver(emit = () => {}, { groundAt = defaultGroundAt } = {}
     if(keyStroke){
       const t=clamp((time-keyStroke.at)/.42),p=ease(t);
       brushAtTeeth(mix(keyStroke.from,keyStroke.to,p),mix(keyStroke.fromV,0,p));
-      if(t===1)keyStroke=null;
+      if(t===1){
+        sweep={u:keyStroke.to,v:0,du:keyStroke.to-keyStroke.from,dv:0};
+        keyStroke=null;
+        finishSweep();
+      }
     }
     toothbrush.stroke = pulse((time - brushMovedAt) / .40);
     hippo.lift = hippo.gape = hippo.brushing = toothbrush.open;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {group,mesh,paintSphere,tube} from './savanna-actors.js';
+import {eye,group,mesh,paintSphere,tube} from './savanna-actors.js';
 import {clamp,ease,mix} from './state.js';
 import {bambooOrigin,hillHeight} from './bamboo-state.js';
 
@@ -13,7 +13,7 @@ const coat=new T.Color('#f1e7d2'),light=new T.Color('#f7efe0'),shadow=new T.Colo
 const faceGeo=paintSphere(T,(x,y,z)=>{
  const oval=((Math.abs(x)-(.425-.38*y))/.249)**2+((y-.014)/.395)**2;
  return ink.copy(coat).lerp(light,clamp(.4+y)).lerp(shadow,(1-T.MathUtils.smoothstep(oval,.80,1.18))*T.MathUtils.smoothstep(z,.40,.55));
-},72,50);
+},92,62);
 const bodyGeo=paintSphere(T,(x,y,z)=>{
  const upper=.89+.09*z,lower=.22+.14*z+.065*Math.cos(x*3);
  return ink.copy(coat).lerp(light,clamp(.62+z*.35)).lerp(shadow,
@@ -43,24 +43,22 @@ export function makePanda(parent,index){
  const belly=egg(body,'奶油色肚皮与绕肩的深色毛带',vert,[0,-.015,0],[index===1?.461:.442,.566,index===1?.403:.374],bodyGeo);
  egg(body,'短短的白尾巴',ivory,[0,-.30,-.34],[.13,.13,.125]);
  const head=group(T,body,'宽脸和圆耳朵',[0,.48,.075]);
- egg(head,'眼圈长在脸上',vert,[0,0,0],[index===1?.516:.49,.409,.384],faceGeo);
+ const face=egg(head,'眼圈长在脸上',vert,[0,0,0],[index===1?.516:.49,.409,.384],faceGeo);
  const eyes=[],ears=[];
  for(const side of [-1,1]){
   const ear=group(T,head,'毛茸茸的黑耳',[side*.328,.31,-.013]);
   ear.rotation.z=side*-.18;ears.push(ear);
   egg(ear,'圆耳外缘',black,[0,.043,-.016],[index===1?.157:.141,index===2?.151:.139,.096]);
   egg(ear,'耳窝',charcoal,[0,.044,.057],[.086,.087,.037]);
-  const eye=group(T,head,'眼窝',[side*.178,.052,.352]);
-  eye.rotation.y=side*.32;
-  oval(eye,'深棕眼珠',amber,[0,0,0],[.044,.046,.027]);
-  oval(eye,'瞳仁',noseMat,[0,0,.017],[.034,.038,.018]);
-  oval(eye,'眼神光',glint,[-.008,.014,.035],[.011,.012,.005]);
-  const shut=tube(T,head,'睡着的眼线',[[side*.121,.054,.355],[side*.168,.041,.354],[side*.219,.055,.336]],.009,black,6);
-  eyes.push({eye,shut});
+  eyes.push(eye(T,head,'眼窝',sphere,[side*.182,.061,.352],side*.32,amber,noseMat,glint,
+   {face,rx:.062,ry:.070,depth:.018,ring:new T.Color('#89664b')}));
+  tube(T,head,'微翘的嘴角',[[0,-.112,.445],[side*.044,-.133,.444],[side*.079,-.135,.446],
+   [side*.115,-.116,.450]],.007,charcoal,8);
   egg(head,'吻部绒毛',ivory,[side*.077,-.088,.344],[.130,.104,.110]);
  }
  const chin=egg(head,'会张合的下巴',ivory,[0,-.157,.342],[.098,.049,.080]);
  const mouth=oval(head,'张口时露出的口腔',charcoal,[0,-.149,.402],[.071,.034,.021]);
+ mouth.visible=false;
  egg(head,'宽圆的黑鼻头',noseMat,[0,-.033,.427],[.091,.054,.046]);
  tube(T,head,'人中',[[0,-.069,.427],[0,-.090,.443],[0,-.110,.445]],.0066,charcoal,5);
  const lips=group(T,head,'唇边嫩叶接触点',[0,-.119,.445]);
@@ -167,9 +165,9 @@ export function makePanda(parent,index){
   chin.position.y=-.157-.057*b.voice-.030*b.nibble;
   mouth.visible=b.voice>.045;mouth.scale.y=.034*b.voice;
   mouth.position.y=-.148-.017*b.voice;
-  const blink=b.sleep+Math.max(0,1-Math.abs((time+index*1.7)%5.7-.095)/.095);
-  for(const [i,{eye,shut}] of eyes.entries()){
-   eye.scale.y=Math.max(.08,1-blink);eye.visible=blink<.89;shut.visible=!eye.visible;
+  const blink=Math.min(1,Math.abs((time+index*1.7)%5.7-.095)/.095);
+  for(const [i,set] of eyes.entries()){
+   set(blink,rest,b.look*1.4,b.attention-b.nibble-b.tuck);
    ears[i].rotation.z=(i?1:-1)*(-.18-.175*b.ear+.16*b.sleep+.12*b.attention);
   }
   for(const {hip,side} of legs){

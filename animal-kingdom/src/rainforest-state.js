@@ -517,6 +517,7 @@ export function createRainforest(emit = () => {}, { groundAt = () => .38, soundC
         actor.reachZ /= groundMonkeyScale;
       }
       if (eatBanana(actor, dropBanana, groundFoodAt, true)) {
+        if (active && !night) emit({type:'ground-monkey-fed'});
         groundFoodAt = null;
         groundRevealYaw = null;
         groundReturnAt = time + .34;

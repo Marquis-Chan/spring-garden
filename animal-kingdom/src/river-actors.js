@@ -1,4 +1,4 @@
-import { legPart, makeLeg } from './savanna-actors.js';
+import { eye, legPart, makeLeg } from './savanna-actors.js';
 import { riverPoints } from './river-state.js';
 
 function group(T, parent, name, position = [0, 0, 0]) {
@@ -69,28 +69,6 @@ function sculpt(T, rings, sides, paint) {
   shape.setIndex(faces);
   shape.computeVertexNormals();
   return shape;
-}
-
-function eyes(T, parent, name, position, yaw, iris, pupil, light, size = 1) {
-  const geometry = new T.SphereGeometry(1, 14, 10);
-  const eye = group(T, parent, name, position);
-  eye.rotation.set(-0.26, yaw, 0);
-  eye.scale.setScalar(size);
-  const aperture = group(T, eye, name + ' aperture');
-  mesh(T, aperture, 'Iris border', geometry, iris, [0, 0, 0], [0.072, 0.062, 0.031]);
-  mesh(T, aperture, 'Dark eye surface', geometry, pupil, [0, 0.003, 0.022], [0.055, 0.052, 0.027]);
-  mesh(T, aperture, 'Tiny catchlight', geometry, light, [-0.018, 0.018, 0.044], [0.013, 0.012, 0.006]);
-  const lid = cord(T, eye, 'Closed eye seam', [
-    [-0.052, 0.004, 0.018], [-0.021, -0.011, 0.029], [0, -0.014, 0.032],
-    [0.021, -0.011, 0.029], [0.052, 0.004, 0.018],
-  ], 0.006, pupil, 7);
-  lid.castShadow = false;
-
-  return (blink, sleep = 0) => {
-    aperture.scale.y = Math.max(0.018, blink * (1 - sleep));
-    aperture.visible = sleep < 0.98;
-    lid.visible = sleep > 0.65;
-  };
 }
 
 function blinkAt(time, period) {
@@ -169,10 +147,10 @@ export function makeHippo(T, groundAt = () => 0.19) {
     const x=Math.abs(surface.getX(i)), y=surface.getY(i), z=surface.getZ(i);
     const ridge=(cx,cz,rx,rz)=>Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));
     const top=s(y,-.005,.14);
-    surface.setY(i,y+top*(.105*ridge(.245,.095,.16,.16)+.059*ridge(.21,.50,.13,.09)));
+    surface.setY(i,y+top*(.166*ridge(.215,.128,.18,.129)+.059*ridge(.21,.50,.13,.09)));
   }
   skull.computeVertexNormals();
-  mesh(T, head, 'Wide hippo skull', skull, painted);
+  const face=mesh(T, head, 'Wide hippo skull', skull, painted);
   mesh(T, jaw, 'Hippopotamus soft lower jaw', sphere, lip, [0, -0.051, 0.201], [0.381, 0.116, 0.302]);
   const throat = mesh(T, head, 'Hippo inner mouth', sphere, throatShade);
   const tongueTip = mesh(T, jaw, 'Hippo tongue', sphere, tongue,
@@ -198,8 +176,8 @@ export function makeHippo(T, groundAt = () => 0.19) {
     outer.rotation.z = inside.rotation.z = sign * -0.26;
     ears.push({ sign, ear });
 
-    lids.push(eyes(T, head, side + ' hippo eye', [sign * 0.250, 0.245, 0.206],
-      sign * 0.42, amber, pupil, glint, 1.06));
+    lids.push(eye(T,head,side+' hippo eye',detail,[sign*.209,.247,.211],sign*.16,amber,pupil,glint,
+      {face,rx:.074,ry:.084,depth:.019,tilt:-.59}));
     const nostril = mesh(T, head, side + ' hippo nostril', detail, noseShade,
       [sign * 0.204, 0.162, 0.535], [0.056, 0.015, 0.035]);
     nostril.rotation.set(.47, sign * 0.26, sign * -.20);
@@ -285,7 +263,7 @@ export function makeHippo(T, groundAt = () => 0.19) {
     throat.scale.z *= 1 - brushing * .64;
     throat.visible = tongueTip.visible = open > 0.057;
     for (const tooth of teeth) tooth.visible = open > 0.115;
-    for (const setEye of lids) setEye(blinkAt(time + 1.21, 5.2));
+    for (const setEye of lids) setEye(blinkAt(time + 1.21, 5.2),0,Math.sin(time*1.6)*.37*(1-brushing),rise-open-brushing);
     for (const { sign, ear } of ears) {
       ear.rotation.set(0.019 - rise * 0.101-earFlick*.24, sign * (0.23 + open * 0.13+earFlick*.29),
         sign * (0.046 + Math.sin(time * 3.5 + sign) * 0.072+earFlick*.30));
@@ -423,7 +401,7 @@ export function makeTurtle(T, stoneTopAt) {
   mesh(T, torso, 'Dark space under front lip', small, shadow,
     [0, 0.125, 0.332], [0.107, 0.052, 0.069]);
   mesh(T, neck, 'Flexible turtle throat', sphere, moss, [0, 0, 0], [0.055, 0.047, 0.14]);
-  mesh(T, head, 'Rounded olive turtle head', sculpt(T, [
+  const face=mesh(T, head, 'Rounded olive turtle head', sculpt(T, [
     [-0.104, -0.003, 0.007, 0.009], [-0.087, 0.006, 0.052, 0.047],
     [-0.038, 0.010, 0.082, 0.065], [0.013, 0.005, 0.089, 0.066],
     [0.054, -0.001, 0.079, 0.055], [0.084, -0.004, 0.060, 0.039],
@@ -444,10 +422,11 @@ export function makeTurtle(T, stoneTopAt) {
 
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    mesh(T, head, side + ' turtle cheek stripe', small, pale, [sign * 0.067, 0.009, 0.009],
-      [0.020, 0.031, 0.058]).rotation.y = sign * -0.26;
-    eyelids.push(eyes(T, head, side + ' turtle eye', [sign * 0.065, 0.027, 0.043],
-      sign * 0.81, amber, pupil, glint, 0.35));
+    const stripe=mesh(T, head, side + ' turtle cheek stripe', small, pale, [sign * 0.067, 0.009, 0.009],
+      [0.020, 0.031, 0.058]);
+    stripe.rotation.y = sign * -0.26;
+    eyelids.push(eye(T,head,side+' turtle eye',small,[sign*.052,.021,.068],sign*.75,amber,pupil,glint,
+      {face:[face,stripe],rx:.021,ry:.022,depth:.006,tilt:-.44}));
     mesh(T, head, side + ' tiny turtle nostril', small, mouth, [sign * 0.027, 0.011, 0.104],
       [0.008, 0.005, 0.004]);
 
@@ -508,7 +487,7 @@ export function makeTurtle(T, stoneTopAt) {
     neck.position.set(glance * 0.011, 0.132 + extend * 0.021, 0.264 + extend * 0.099);
     neck.scale.z = 0.61 + extend * 0.40;
     tail.rotation.y = Math.sin(time * 5.8) * (0.067 + swim * 0.173) * (1 - rest);
-    for (const setEye of eyelids) setEye(blinkAt(time + 0.42, 5.1), rest);
+    for (const setEye of eyelids) setEye(blinkAt(time + 0.42, 5.1),rest,glance+looking*.44,extend*.51);
 
     for (const { sign, front, arm, foot } of limbs) {
       const phase = stride + ((sign < 0) === front ? 0 : Math.PI);

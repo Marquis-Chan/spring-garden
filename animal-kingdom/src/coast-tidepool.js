@@ -115,7 +115,8 @@ function batchFixed(group){
 function makeCrab(root){
  const actor=new T.Group();root.add(actor);
  const carapace=oval(actor,shell,red,0,.147,0,.24,.12,.16);
- const legs=[],claws=[];
+ const legs=[],claws=[],stalks=[];
+ const gleam=new T.MeshBasicMaterial({color:'#fff4cf'});
  for(const sign of [-1,1]){
   for(let i=0;i<4;i++){
    const z=-.105+.064*i,length=.30+.07*Math.sin((i+.3)*.81);
@@ -129,14 +130,21 @@ function makeCrab(root){
   limb(claw,[[sign*.18,.079,.14],[sign*.19,.134,.145],[sign*.166,.167,.148]],.036,.009,tip);
   limb(claw,[[sign*.136,.076,.14],[sign*.121,.117,.152],[sign*.141,.145,.15]],.027,.006,tip);
   claws.push({claw,sign});
-  limb(actor,[[sign*.096,.20,.072],[sign*.115,.25,.085],[sign*.115,.274,.097]],.015,.014,red);
-  oval(actor,bud,dark,sign*.115,.275,.10,.026,.026,.024);
-  oval(actor,bud,tip,sign*.11,.284,.120,.008,.008,.004);
+  const stalk=new T.Group();actor.add(stalk);stalk.position.set(sign*.091,.21,.077);
+  limb(stalk,[[0,0,0],[sign*.009,.052,.016],[sign*.01,.078,.021]],.019,.015,red);
+  oval(stalk,shell,rust,sign*.01,.079,.021,.043,.045,.038);
+  oval(stalk,shell,dark,sign*.01,.083,.033,.039,.040,.034);
+  oval(stalk,bud,gleam,sign*.01-.01,.096,.063,.009,.009,.005);
+  stalks.push({stalk,sign});
   for(let j=0;j<3;j++)oval(actor,bud,rust,sign*(.07+.045*j),.23-j*.013,-.041,.016,.007,.015);
  }
  return {root:actor,pose(crab){
   actor.position.set(crab.x,crab.y,crab.z);actor.rotation.y=-.19;
   carapace.position.y=.147+.014*crab.gait*Math.cos(crab.stride*2);
+  for(const {stalk,sign} of stalks){
+   stalk.rotation.z=-sign*.17+.21*Math.sin(crab.stride)*crab.gait+sign*.31*crab.claw;
+   stalk.position.y=carapace.position.y+.063;
+  }
   for(const {leg,i,sign} of legs){
    const beat=crab.stride+i*Math.PI+sign*.72;
    leg.rotation.z=sign*Math.max(0,Math.sin(beat))*.34*crab.gait;
@@ -173,7 +181,8 @@ export function makeSilverFry(root,index,{backColour='#577f80',bellyColour='#d2d
  const back=new T.Color(backColour),silver=new T.Color(bellyColour),c=new T.Color();
  fish.root.traverse(item=>{
   const geometry=item.geometry;
-  if(!geometry?.attributes.color)return;
+  // 银鱼只换鳞片和鳍的颜色。虹膜也有顶点色，不能跟着刷成银白。
+  if(!item.material?.userData.fishTint||!geometry?.attributes.color)return;
   const pigment=geometry.attributes.color,p=geometry.attributes.position;
   const lowest=new T.Box3().setFromBufferAttribute(p);
   for(let i=0;i<pigment.count;i++){

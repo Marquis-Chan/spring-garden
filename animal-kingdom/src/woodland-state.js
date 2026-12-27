@@ -129,7 +129,10 @@ export function createWoodland(emit = () => {}, { groundAt = () => .38 } = {}) {
       }
     }else if(job.phase==='chew'){
       squirrel.chew=Math.sin(Math.PI*job.age*2.4)**2;
-      if(job.age>=1.65)setCachePhase('lower');
+      if(job.age>=1.65){
+        if(job.notify&&!night&&weather==='snow')emit({type:'squirrel-taste'});
+        setCachePhase('lower');
+      }
     }else if(job.phase==='settle'&&job.age>.26){
       cacheJob=null;snowSettled=false;
       if(weather==='snow'||night)shelterPerch();

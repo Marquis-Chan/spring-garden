@@ -153,23 +153,115 @@ function bendable(T, root, name, material, knots, radius, paint, rows = 27, side
   return { points, update };
 }
 
-export function eye(T, parent, name, sphere, position, yaw, iris, pupil, white) {
-  const socket = group(T, parent, name, position);
-  socket.rotation.set(-0.20, yaw, 0);
-  const aperture = group(T, socket, name + ' aperture');
-  mesh(T, aperture, 'Warm iris rim', sphere, iris, [0, 0, 0], [0.060, 0.050, 0.032]);
-  mesh(T, aperture, 'Dark pupil', sphere, pupil, [0, 0.001, 0.025], [0.045, 0.043, 0.024]);
-  mesh(T, aperture, 'Soft pinpoint of light', sphere, white, [-0.014, 0.016, 0.043], [0.013, 0.011, 0.007]);
-  const fold = tube(T, socket, name + ' folded lid', [
-    [-0.050, 0.003, 0.022], [-0.022, -0.010, 0.032], [0, -0.014, 0.035],
-    [0.022, -0.010, 0.032], [0.050, 0.003, 0.022],
-  ], 0.005, pupil);
-  fold.castShadow = false;
-  return (blink, sleep = 0) => {
-    aperture.visible = sleep < 0.98;
-    aperture.scale.y = Math.max(0.02, blink * (1 - sleep));
-    fold.visible = sleep > 0.65;
+// 把眼窝附近的头部三角面投影到眼睛的局部坐标，按弧面贴合。
+// 初始化时只取一次附近的三角形，眨眼时会重新沿脸颊收拢，不把眼睛压进脸里。
+function eyeSurface(T, socket, face, rx, ry, depth) {
+  const cuts = [];
+  socket.updateWorldMatrix(true, false);
+  const inverse = socket.matrixWorld.clone().invert();
+  for (const part of [face].flat()) {
+    if (!part) continue;
+    part.updateWorldMatrix(true, false);
+    const transform = inverse.clone().multiply(part.matrixWorld);
+    const { index, attributes: { position } } = part.geometry;
+    const vertices = Array.from({length:position.count}, (_,i) =>
+      new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(transform));
+    const vertex = i => vertices[index ? index.getX(i) : i];
+    for (let i=0; i<(index?.count ?? position.count); i+=3) {
+      const a=vertex(i), b=vertex(i+1), c=vertex(i+2);
+      const left=Math.min(a.x,b.x,c.x), right=Math.max(a.x,b.x,c.x);
+      const low=Math.min(a.y,b.y,c.y), high=Math.max(a.y,b.y,c.y);
+      if (left>rx || right<-rx || low>ry || high<-ry) continue;
+      const u=b.clone().sub(a), v=c.clone().sub(a), det=u.x*v.y-u.y*v.x;
+      if (Math.abs(det)>1e-11) cuts.push({a,u,v,det,left,right,low,high});
+    }
+  }
+  return (x,y) => {
+    let z=-Infinity;
+    for (const t of cuts) {
+      if (x<t.left || x>t.right || y<t.low || y>t.high) continue;
+      const dx=x-t.a.x, dy=y-t.a.y;
+      const p=(dx*t.v.y-dy*t.v.x)/t.det, q=(t.u.x*dy-t.u.y*dx)/t.det;
+      if (p>=-1e-6 && q>=-1e-6 && p+q<=1.000001) z=Math.max(z,t.a.z+p*t.u.z+q*t.v.z);
+    }
+    return Number.isFinite(z) ? z : depth;
   };
+}
+
+export function eye(T, parent, name, sphere, position, yaw, iris, pupil, white,
+  {rx=.060, ry=.055, depth=.018, tilt=-.20, face, ring, slit=1}={}) {
+  const socket = group(T, parent, name, position);
+  socket.rotation.set(tilt, yaw, 0);
+  const aperture = group(T, socket, name + ' aperture');
+  const surface = eyeSurface(T, socket, face, rx, ry, depth);
+  const s=T.MathUtils.smoothstep, width=Math.min(rx,ry);
+  const geo=new T.BufferGeometry(), base=[], indices=[], colors=[];
+  const dark=pupil.color.clone().lerp(new T.Color('#24151d'),.60), color=new T.Color();
+  // 虹膜下沿透暖色，上缘较深。瞳孔和反光一起轻微转向，眼圈留在原位。
+  const rings=8, sides=24;
+  for (let r=0;r<=rings;r++) for (let j=0;j<sides;j++) {
+    const a=2*Math.PI*j/sides, radius=r/rings;
+    const x=radius*Math.cos(a), y=radius*Math.sin(a);
+    base.push([x,y,1-s(radius,.49,1)]);
+    color.copy(dark).lerp(iris.color,s(Math.hypot(x/slit,y-.13),.56,.91)*(.82-.61*s(y,-.55,.33)))
+      .lerp(dark,s(radius,.83,1));
+    if (ring) color.lerp(ring,s(radius,.76,.89));
+    colors.push(color.r,color.g,color.b);
+    if (r<rings) {
+      const i=r*sides+j, k=r*sides+(j+1)%sides;
+      indices.push(i,i+sides,k,k,i+sides,k+sides);
+    }
+  }
+  const points=new T.Float32BufferAttribute(new Float32Array(base.length*3),3);
+  geo.setAttribute('position',points);
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  const lens=mesh(T,aperture,'Warm iris rim',geo,clay(T,'#fff',.40,true));
+  lens.castShadow=false;
+  if (iris.emissive) lens.material.emissive.copy(iris.emissive);
+  const point=new T.Vector3();
+  const shine=new T.MeshBasicMaterial({color:white.color.clone().lerp(new T.Color('#fffaf0'),.77)});
+  const glints=[[-.24,.38,.226],[.34,-.19,.096]].map(([x,y,r],i)=>{
+    const d=width*r;
+    const light=mesh(T,aperture,i?'Lower glimmer':'Soft pinpoint of light',sphere,shine,[0,0,0],[d,d,d*.54]);
+    light.castShadow=false;
+    return {x,y,light};
+  });
+  const lid=Array.from({length:9},(_,i)=>{
+    const u=(i-4)/4, x=u*rx*.89, y=ry*(.36*u*u-.24);
+    return [x,y,surface(x,y)+width*.072];
+  });
+  const fold=tube(T,socket,name+' folded lid',lid,width*.119,pupil,10);
+  fold.castShadow=false;
+  let lastOpen,lastX,lastY;
+  function setEye(blink,sleep=0,gazeX=0,gazeY=0) {
+    const open=Math.round(T.MathUtils.clamp(blink*(1-sleep),0,1)*40)/40;
+    aperture.visible=open>.16;
+    fold.visible=!aperture.visible;
+    if (!aperture.visible) return;
+    // 猫头鹰回应时金色虹膜稍亮，其他动物的虹膜没有自发光。
+    lens.material.emissiveIntensity=(iris.emissiveIntensity??0)*.16;
+    const dx=Math.round(T.MathUtils.clamp(gazeX,-1,1)*12)*.016;
+    const dy=Math.round(T.MathUtils.clamp(gazeY,-1,1)*12)*.014;
+    if (open===lastOpen && dx===lastX && dy===lastY) return;
+    lastOpen=open; lastX=dx; lastY=dy;
+    function place(node,x,y,offset=0) {
+      const z=surface(x*rx,y*ry*open)+width*.078+depth*(1-x*x-y*y)*open+offset;
+      node.set(x*rx,y*ry*open,z);
+    }
+    base.forEach(([x,y,w],i)=>{
+      place(point,x+dx*w,y+dy*w);
+      points.setXYZ(i,point.x,point.y,point.z);
+    });
+    points.needsUpdate=true;
+    geo.computeVertexNormals();
+    for (const {x,y,light} of glints) {
+      light.visible=open>.50;
+      place(light.position,x+dx,y+dy,width*.038);
+    }
+  }
+  setEye(1);
+  return setEye;
 }
 
 export function blink(time, period) {
@@ -259,7 +351,7 @@ export function makeElephant(T) {
     [.17,.019,.575,.588],[.35,.049,.539,.556],[.51,.075,.495,.495],
     [.66,.088,.427,.423],[.79,.081,.311,.340],[.88,.073,.157,.192],[.91,.071,.028,.037]
   ],40,skinPaint),mixed);
-  mesh(T,head,'Broad forehead and cheeks',closedShape(T,[
+  const face=mesh(T,head,'Broad forehead and cheeks',closedShape(T,[
     [-.414,.037,.016,.022],[-.386,.036,.179,.177],[-.308,.045,.318,.295],
     [-.185,.037,.414,.387],[-.039,.024,.455,.429],[.087,.017,.442,.422],
     [.201,.009,.402,.373],[.283,-.015,.335,.319],[.342,-.040,.262,.251],
@@ -306,8 +398,8 @@ export function makeElephant(T) {
     mesh(T, ear, 'Curved elephant ear', earOuter, mixed).scale.x = sign;
     ears.push({ sign, ear });
 
-    eyes.push(eye(T, head, label + ' elephant eye', small, [sign * 0.313, 0.093, 0.278],
-      sign * 0.83, iris, pupil, white));
+    eyes.push(eye(T, head, label + ' elephant eye', small, [sign * .287, .088, .294],
+      sign * 0.78, iris, pupil, white, {face,rx:.092,ry:.101,depth:.024}));
     const tooth = mesh(T, head, label + ' small ivory tusk', tusk, ivory,
       [sign * 0.234, -0.201, 0.223]);
     tooth.scale.x = sign;
@@ -368,7 +460,7 @@ export function makeElephant(T) {
       ear.rotation.set(-0.06-listen*.16, sign * (0.16 + sway * 0.052 + call * 0.10 + rising * 0.09 + listen*.45),
         sign * (-0.12 + look * 0.042 + listen*.27));
     }
-    for (const setEye of eyes) setEye(blink(time + 0.8, 5.4));
+    for (const setEye of eyes) setEye(blink(time + 0.8, 5.4),0,sniffSide*smelling+look*.6,rising-sip);
     for (const { sign, front, foot, post, z } of legs) {
       const { travel, lift: stepUp } = footfall(stride, (sign > 0 ? 0.5 : 0) - (front ? 0.24 : 0), 0.70);
       const slide = travel * walk * 0.263;
@@ -467,8 +559,8 @@ export function makeGiraffe(T) {
     return color.copy(pale).lerp(hide, s(y, -0.267, 0.835) * 0.66)
       .lerp(ochre, shortPatch * (1 - s(z, 0.08, 0.72)) * 0.72);
   });
-  mesh(T, head, 'Giraffe eye ridge and brow', face, painted, [0, 0.014, -0.057], [0.225, 0.219, 0.270]);
-  mesh(T, head, 'Long giraffe muzzle', medium, sand, [0, -0.072, 0.148], [0.165, 0.139, 0.218]);
+  const brow=mesh(T, head, 'Giraffe eye ridge and brow', face, painted, [0, 0.014, -0.057], [0.225, 0.219, 0.270]);
+  const bridge=mesh(T, head, 'Long giraffe muzzle', medium, sand, [0, -0.072, 0.148], [0.165, 0.139, 0.218]);
   mesh(T, head, 'Soft giraffe nose', detail, nose, [0, -0.065, 0.290], [0.128, 0.086, 0.083]);
   mesh(T, jaw, 'Rounded lower muzzle', medium, sand, [0, -0.069, 0.139], [0.136, 0.066, 0.181]);
   tube(T, jaw, 'Lip line', [[-0.108, -0.063, 0.218], [-0.063, -0.073, 0.268],
@@ -482,8 +574,8 @@ export function makeGiraffe(T) {
 
   for (const sign of [-1, 1]) {
     const label = sign < 0 ? 'Left' : 'Right';
-    eyes.push(eye(T, head, label + ' giraffe eye', detail, [sign * 0.175, 0.055, 0.086],
-      sign * 0.91, gold, pupil, white));
+    eyes.push(eye(T, head, label + ' giraffe eye', detail, [sign * .163, .063, .110],
+      sign * .91, gold, pupil, white, {face:[brow,bridge],rx:.061,ry:.062,depth:.016}));
     mesh(T, head, label + ' giraffe nostril', detail, crease,
       [sign * 0.067, -0.034, 0.351], [0.018, 0.012, 0.008]);
     const ear = group(T, head, label + ' giraffe ear', [sign * 0.145, 0.136, -0.129]);
@@ -556,7 +648,7 @@ export function makeGiraffe(T) {
     for (const { sign, ear } of ears) {
       ear.rotation.z = sign * (Math.sin(time * 2.9 + sign) * 0.069 - reach * 0.045);
     }
-    for (const setEye of eyes) setEye(blink(time + 0.31, 5.1));
+    for (const setEye of eyes) setEye(blink(time + 0.31, 5.1),0,reach*reachX,reach*.68);
     const c = Math.cos(yaw);
     const sn = Math.sin(yaw);
     for (const [index, { sign, front, leg, x, y, z }] of legs.entries()) {
@@ -625,15 +717,25 @@ export function makeZebra(T) {
   ]),40,(x,y,z)=>stripes(z*44+Math.sin(y*9+x*4)*1.32,1-s(z,-.14,.17)));
   const neck=mesh(T,neckFrame,'Striped uphill neck',neckShape,painted);
   neck.rotation.x=-Math.PI/2;
-  const headShape = closedShape(T, [
+  const headShape = closedShape(T, denseRings(T, [
     [-0.185, 0.002, 0.011, 0.015], [-0.164, 0.018, 0.075, 0.086],
     [-0.125, 0.023, 0.124, 0.122], [-0.073, 0.018, 0.146, 0.138],
     [-0.022, 0.009, 0.151, 0.136], [0.035, -0.018, 0.145, 0.130],
     [0.091, -0.044, 0.132, 0.114], [0.153, -0.070, 0.114, 0.104],
     [0.206, -0.091, 0.103, 0.094], [0.253, -0.107, 0.085, 0.079],
     [0.277, -0.107, 0.052, 0.054], [0.289, -0.108, 0.008, 0.013],
-  ], 36, (x, y, z) => stripes(z * 46 + Math.sin(y * 17) * 0.9 + x * 4.5, 0.27));
-  mesh(T, head, 'Sculpted striped head', headShape, painted);
+  ]), 72, (x,y,z) => {
+    // 鼻梁条纹向额头收拢，眼眶保留浅毛，正脸不会被一整条黑纹横穿。
+    const side=Math.abs(x);
+    const cheek=stripes(z*52+Math.sin(y*15)*1.12+side*10,.27);
+    const ridge=side*93-z*5+.73;
+    const brow=s(Math.sin(ridge),-.12,.64);
+    const mask=s(z,-.072,-.010)*(1-s(z,.165,.224))*s(y,-.069,.016)*(1-s(side,.065,.112));
+    cheek.lerp(lightHide,mask).lerp(stripe,brow*mask*.91);
+    const eyeMask=1-s(Math.hypot((z-.083)/.090,(y-.016)/.076),.62,1.04);
+    return cheek.lerp(lightHide,.82*eyeMask*s(side,.046,.086));
+  });
+  const face=mesh(T, head, 'Sculpted striped head', headShape, painted);
   mesh(T, head, 'Round gray muzzle', sphere, muzzle, [0, -0.107, 0.218], [0.103, 0.080, 0.103]);
   mesh(T, jaw, 'Small lower zebra lip', small, ink, [0, -0.085, 0.101], [0.089, 0.056, 0.109]);
 
@@ -668,8 +770,8 @@ export function makeZebra(T) {
       [sign * 0.012, 0.080, 0.022], [0.024, 0.057, 0.013]);
     lining.rotation.z = sign * -0.12;
     ears.push({ sign, ear });
-    eyes.push(eye(T, head, label + ' zebra eye', small, [sign * 0.118, 0.022, 0.060],
-      sign * 0.94, iris, pupil, light));
+    eyes.push(eye(T, head, label + ' zebra eye', small, [sign * .103, .014, .086],
+      sign * .99, iris, pupil, light, {face,rx:.042,ry:.047,depth:.011,tilt:-.41}));
     mesh(T, head, label + ' zebra nostril', small, nostril, [sign * 0.058, -0.085, 0.289],
       [0.020, 0.010, 0.012]);
     for (const front of [true, false]) {
@@ -697,7 +799,7 @@ export function makeZebra(T) {
       ear.rotation.set(-0.025 - rest * 0.19 - glance * 0.13, sign * 0.13 + aware * 0.31,
         sign * (-0.13 + 0.07 * Math.sin(time * 2.2 + sign) * (1 - rest)));
     }
-    for (const setEye of eyes) setEye(blink(time + 0.64, 4.9), rest);
+    for (const setEye of eyes) setEye(blink(time + 0.64, 4.9),rest,aware,-glance);
 
     for (const { sign, front, leg } of legs) {
       const phase = (stride + ((sign < 0) === front ? 0 : Math.PI)) % (Math.PI * 2);
@@ -773,8 +875,8 @@ export function makeLion(T) {
   const maneGroup = group(T, head, 'Lion mane', [0, -0.011, -0.050]);
   mesh(T,maneGroup,'Lion shoulder ruff',maneCore,polished);
 
-  mesh(T, head, 'Broad golden lion face', fur, polished, [0, 0.014, 0.125], [0.263, 0.226, 0.234]);
-  mesh(T, head, 'Lion bridge of nose', sphere, sand, [0, -0.025, 0.268], [0.170, 0.114, 0.105]);
+  const face=mesh(T, head, 'Broad golden lion face', fur, polished, [0, 0.014, 0.125], [0.263, 0.226, 0.234]);
+  const bridge=mesh(T, head, 'Lion bridge of nose', sphere, sand, [0, -0.025, 0.268], [0.170, 0.114, 0.105]);
   mesh(T, head, 'Rounded dark nose', small, nose, [0, -0.045, 0.363], [0.077, 0.042, 0.038]);
   mesh(T, jaw, 'Lion chin', sphere, cream, [0, -0.046, 0.059], [0.149, 0.061, 0.170]);
   const throat = mesh(T, head, 'Warm mouth interior', sphere, mouth);
@@ -794,10 +896,12 @@ export function makeLion(T) {
     const ear = group(T, head, label + ' round lion ear', [sign * 0.249, 0.267, 0.024]);
     mesh(T, ear, 'Golden ear rim', small, golden, [0, 0.018, 0], [0.097, 0.090, 0.057]);
     mesh(T, ear, 'Lion inner ear', small, blush, [0, 0.017, 0.048], [0.064, 0.057, 0.022]);
-    eyes.push(eye(T, head, label + ' lion eye', small, [sign * 0.149, 0.059, 0.272],
-      sign * 0.53, iris, pupil, light));
+    eyes.push(eye(T, head, label + ' lion eye', small, [sign * .129, .067, .299],
+      sign * .52, iris, pupil, light, {face:[face,bridge],rx:.062,ry:.067,depth:.016}));
     mesh(T, head, label + ' pale muzzle pad', sphere, cream, [sign * 0.087, -0.083, 0.323],
       [0.112, 0.069, 0.076]);
+    tube(T,head,'Lion mouth corner',[[0,-.072,.378],[sign*.043,-.109,.390],
+      [sign*.083,-.122,.390],[sign*.121,-.107,.390]],.0049,mouth);
     for (const [x, y, z] of [[0.104, -0.070, 0.396], [0.142, -0.078, 0.385], [0.119, -0.098, 0.394]]) {
       mesh(T, head, 'Fine muzzle marking', small, nose, [sign * x, y, z], [0.008, 0.007, 0.005]);
     }
@@ -847,7 +951,7 @@ export function makeLion(T) {
     for (const fang of fangs) fang.visible = voice > 0.091;
     tail.rotation.set(reaching * -0.093, Math.sin(time * 2.21) * (0.175 + reaching * 0.095) - weight * 0.16,
       reaching * -0.08);
-    for (const setEye of eyes) setEye(blink(time + 1.4, 5.5) * (1 - voice * 0.26));
+    for (const setEye of eyes) setEye(blink(time + 1.4, 5.5)*(1-voice*.26),0,attention+podPeek,podPeek-podFocus);
 
     for (const { sign, front, leg } of legs) {
       const x = sign * (front ? 0.221 : 0.229);

@@ -570,9 +570,10 @@ export function createSavanna(emit = () => {}) {
       lion.podPeek = ease(age / .22) * (1 - ease((age - .41) / .27));
       return;
     }
+    const trick = seedPod.phase === 'holding';
     seedPod.phase = 'returning';
     podPhaseAt = time;
-    emit({ type: 'lion-returns-pod', ...position(seedPod) });
+    emit({ type: 'lion-returns-pod', ...position(seedPod), trick });
   }
 
   function stepLion(dt, active) {

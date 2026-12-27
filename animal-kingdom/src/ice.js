@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {blink,closedShape,group,mesh,tube} from './savanna-actors.js';
+import {blink,eye,closedShape,group,mesh,tube} from './savanna-actors.js';
 import {clamp,ease,idleClockRate,mix,sleepStep} from './state.js';
 import {makeSilverFry} from './coast-tidepool.js';
 import {createPawWalk,polarBearLegs} from './paw-walk.js';
@@ -237,8 +237,8 @@ function polarBear(root){
  const profile=[
   [-1.055,.79,.025,.032],[-1.0,.77,.22,.24],[-.82,.79,.36,.36],[-.57,.79,.405,.42],
   [-.30,.77,.416,.434],[-.08,.79,.40,.43],[.16,.83,.382,.438],[.38,.885,.359,.414],
-  [.57,.93,.304,.350],[.705,.985,.272,.285],[.84,1.035,.302,.279],[.972,1.040,.286,.259],
-  [1.088,1.008,.241,.212],[1.18,.962,.204,.156],[1.29,.944,.149,.108],[1.352,.94,.089,.070],[1.372,.943,.028,.025]
+  [.57,.93,.304,.350],[.705,.985,.272,.285],[.84,1.035,.325,.301],[.972,1.040,.308,.284],
+  [1.088,1.008,.257,.228],[1.18,.962,.204,.156],[1.29,.944,.149,.108],[1.352,.94,.089,.070],[1.372,.943,.028,.025]
  ];
  const geometry=closedShape(T,profile,40,furColour),positions=geometry.attributes.position;
  const weights=[],indices=[];
@@ -254,21 +254,28 @@ function polarBear(root){
  const face=group(T,neck,'前额与五官',[0,-.94,-.57]);
  const eyes=[];
  for(const side of [-1,1]){
-  const ear=group(T,face,'圆耳',[side*.206,1.240,.808]);ear.rotation.z=-side*.27;
-  oval(ear,'厚耳缘',white,0,.033,0,.099,.100,.062);
+  const ear=group(T,face,'圆耳',[side*.224,1.253,.831]);ear.rotation.z=-side*.27;
+  oval(ear,'厚耳缘',white,0,.033,0,.107,.110,.062);
   oval(ear,'耳窝',earInside,side*.005,.039,.051,.062,.066,.018);
-  const eye=group(T,face,'杏形眼',[side*.220,1.088,1.074]);eye.rotation.y=side*.61;
-  oval(eye,'深褐眼',coal,0,0,0,.047,.046,.030);oval(eye,'眼神光',light,-.011,.014,.025,.011,.011,.006);
-  const lid=tube(T,face,'合眼的弧线',[[side*.177,1.088,1.100],[side*.220,1.076,1.107],[side*.254,1.089,1.070]],.006,coal,8);
-  eyes.push({eye,lid});
-  tube(T,face,'口角',[[side*.08,.915,1.335],[side*.15,.902,1.246],[side*.187,.916,1.18]],.009,earInside,8);
+  // 眼睛和嘴角都随颈骨转动。探身捞鱼时，目光先落在水面再跟着前掌抬起。
+  const gaze=eye(T,face,'杏形眼',sphere,[side*.187,1.086,1.12],side*.65,
+   earInside,coal,light,{rx:.055,ry:.053,depth:.010,tilt:-.32,face:body});
+  eyes.push({gaze,ear,side});
+  // 从中线到上翘的嘴角，用口鼻相同的椭圆截面求接触点。
+  const lip=profile.slice(-3).reverse().map(([z,y,w,h],i)=>{
+   const height=[.919,.902,.919][i];
+   return [side*w*Math.sqrt(1-((height-y)/h)**2),height,z];
+  });
+  lip.unshift([0,.919,1.373]);
+  tube(T,face,'口角',lip,.0065,coal,14);
  }
- oval(face,'宽黑鼻',nose,0,.967,1.341,.128,.077,.073);
+ oval(face,'宽黑鼻',nose,0,.967,1.341,.114,.072,.071);
+ tube(T,face,'唇中线',[[0,.937,1.397],[0,.925,1.379],[0,.919,1.373]],.008,coal,6);
  const jaw=group(T,face,'活动下颌',[0,.905,1.092]);
  oval(jaw,'下颌毛皮',white,0,-.025,.123,.117,.044,.17);
  oval(jaw,'嘴唇内侧',earInside,0,.001,.142,.099,.026,.131);
  const lips=group(T,jaw,'鱼头接触嘴唇的位置',[-.092,.006,.236]);
- for(const side of [-1,1])oval(face,'鼻孔',coal,side*.062,.968,1.390,.023,.014,.009);
+ for(const side of [-1,1])oval(face,'鼻孔',coal,side*.054,.961,1.402,.020,.012,.007);
  oval(pelvis,'小尾巴',white,0,.785,-1.011,.129,.127,.116);
  const legs=[];
  for(const {x,z,side,front} of polarBearLegs){
@@ -313,8 +320,9 @@ function polarBear(root){
    // 靠近鱼鳃处托起，鱼头与嘴接触时前掌自然折回胸前。
    foodAtLips.x-=.27*s.mealScale;
   }
-  for(const {eye,lid} of eyes){
-   eye.scale.y=Math.max(.035,blink(s.time+.55,4.7)*(1-s.sleep));eye.visible=s.sleep<.92;lid.visible=!eye.visible;
+  for(const {gaze,ear,side} of eyes){
+   gaze(blink(s.time+.55,4.7),rest,s.look*2.1-.48*s.offer,.54*s.sniff-.85*lean);
+   ear.rotation.z=-side*(.23+.23*rest-.13*s.sniff+.064*shake);
   }
   for(const [i,{side,front,skin,paw,pts,rings,segments}] of legs.entries()){
    const foot=s.feet[i],{x:rootX,z:rootZ}=polarBearLegs[i];

@@ -26,9 +26,11 @@ export function makeMoonBear(T,groundAt){
  const patch=new T.BufferGeometry();
  patch.setAttribute('position',new T.Float32BufferAttribute(patchPositions,3));patch.setIndex(patchIndex);patch.computeVertexNormals();
  mesh(T,trunk,'胸口月牙',patch,white);
- mesh(T,head,'后脑与脸',shade,skin,[0,.008,.028],[.255,.216,.227]);
- mesh(T,head,'短鼻吻',sphere,muzzle,[0,-.064,.205],[.166,.113,.143]);
+ const face=mesh(T,head,'后脑与脸',shade,skin,[0,.008,.028],[.255,.216,.227]);
+ const snout=mesh(T,head,'短鼻吻',sphere,muzzle,[0,-.064,.205],[.166,.113,.143]);
  mesh(T,head,'熊鼻',small,nose,[0,-.016,.310],[.095,.048,.044]);
+ tube(T,head,'熊的嘴角',[[-.077,-.089,.332],[-.04,-.102,.341],[0,-.107,.341],
+   [.04,-.102,.341],[.077,-.089,.332]],.0054,nose);
  const jaw=group(T,head,'咀嚼下颌',[0,-.091,.16]);
  mesh(T,jaw,'熊下巴',small,muzzle,[0,-.050,.079],[.138,.061,.099]);
  const mouth=group(T,head,'嘴边食物接触点',[0,-.133,.305]);
@@ -38,7 +40,8 @@ export function makeMoonBear(T,groundAt){
   const ear=group(T,head,'圆耳',[side*.186,.135,-.009]);
   mesh(T,ear,'耳壳',sphere,fur,[0,.027,0],[.100,.102,.054]);
   mesh(T,ear,'耳心',small,coat,[side*.009,.034,.040],[.070,.070,.024]);
-  eyes.push(eye(T,head,'熊眼',small,[side*.138,.022,.187],side*.52,muzzle,nose,white));
+  eyes.push(eye(T,head,'熊眼',small,[side*.124,.056,.216],side*.52,muzzle,nose,white,
+    {face:[face,snout],rx:.054,ry:.055,depth:.015,ring:new T.Color('#89664d')}));
   for(const front of [true,false]){
    const leg=makeLeg(T,root,front?'前掌':'后足',legPart(T),fur,paws,'掌',[.089,.076,.128]);
    if(front){
@@ -64,7 +67,7 @@ export function makeMoonBear(T,groundAt){
   head.rotation.y=idle*.153;
   head.rotation.z=.038*stand*Math.cos(time*2.4)+idle*.033;
   jaw.rotation.x=.23*chew*(.57+.43*Math.sin(time*21));
-  for(const close of eyes)close(blink(time,4.8));
+  for(const close of eyes)close(blink(time,4.8),0,reachX*reach+idle*.44,pluck-forage-bring);
   head.updateMatrix();trunk.updateMatrix();
   toMouth.copy(mouth.position).applyMatrix4(head.matrix).applyMatrix4(trunk.matrix);
   const c=Math.cos(yaw),d=Math.sin(yaw);
@@ -109,7 +112,7 @@ export function makeScopsOwl(T,owlTopAt){
  const sphere=new T.SphereGeometry(1,25,16),small=new T.SphereGeometry(1,14,10);
  const brow=clay(T,'#8f775e',.88),light=clay(T,'#cbb090',.91),dark=clay(T,'#4c453e',.87);
  const lip=clay(T,'#ac9a73'),gold=clay(T,'#ceab51',.57),shine=clay(T,'#fff1ca',.47);
- gold.emissive.set('#ac8640');
+ gold.emissive.set('#ac8640');gold.emissiveIntensity=.055;
  const patterns=clay(T,'#ffffff',.82,true);
  const cream=new T.Color('#c5a889'),rust=new T.Color('#8f7564'),line=new T.Color('#705748');
  const streak=(x,y,z)=>{
@@ -131,7 +134,8 @@ export function makeScopsOwl(T,owlTopAt){
   ear.rotation.z=-side*.19;
   const disk=mesh(T,head,'面盘',sphere,light,[side*.095,.001,.136],[.126,.141,.062]);
   disk.rotation.y=side*.24;
-  lids.push(eye(T,head,'琥珀眼',sphere,[side*.093,.001,.186],side*.23,gold,dark,shine));
+  lids.push(eye(T,head,'琥珀眼',sphere,[side*.093,.001,.186],side*.23,gold,dark,shine,
+    {face:disk,rx:.080,ry:.082,depth:.022,tilt:-.05,ring:gold.color}));
   const wing=group(T,body,'翼根',[side*.147,.059,-.036]);
   mesh(T,wing,'翼肘',shaped,patterns,[side*.144,-.054,-.043],[.214,.068,.112]);
   for(let i=0;i<7;i++){
@@ -159,7 +163,7 @@ export function makeScopsOwl(T,owlTopAt){
   jaw.rotation.x=call*.56;
   throat.visible=call>.12;throat.scale.y=.017+.023*call;
   gold.emissiveIntensity=.055+.24*call;
-  for(const set of lids)set(blink(time+1,4.7),rest);
+  for(const set of lids)set(blink(time+1,4.7),rest,look+idle*.55,call-.36*settle);
   for(const {wing,side} of wings)wing.rotation.set(-soar*.13,side*.35*(1-soar),side*(-1.16*(1-soar)+soar*(flap*.86+.08)));
   const right=Math.cos(yaw),forward=Math.sin(yaw);
   for(const {foot,shin,side} of feet){

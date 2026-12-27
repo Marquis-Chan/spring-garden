@@ -146,7 +146,6 @@ export function makeRhino(T,groundAt) {
   for(const side of [-1,1]) {
     const ear=group(T,head,'耳根',local(side*.166,1.018,.718));
     earCup(T,ear,hide);ears.push({ear,side});
-    eyes.push(eye(T,head,'眼',small,local(side*.255,.802,.888),side*1.12,iris,pupil,white));
     const nostril=mesh(T,head,'鼻孔',small,dark,local(side*.179,.665,1.309),[.048,.024,.014]);
     nostril.rotation.set(-.20,side*.65,side*.30);
     tube(T,head,'唇边',[
@@ -168,6 +167,9 @@ export function makeRhino(T,groundAt) {
   sculpt.name='连续的犀牛皮肤';sculpt.castShadow=sculpt.receiveShadow=true;sculpt.frustumCulled=false;
   root.add(sculpt);root.updateMatrixWorld(true);
   sculpt.bind(new T.Skeleton([body,head,...feet.map(({foot})=>foot)]));
+  // 在骨骼的初始姿势上贴合眼圈，之后直接跟随头骨点头和转向。
+  for(const side of [-1,1])eyes.push(eye(T,head,'眼',small,local(side*.254,.802,.888),side*1.12,iris,pupil,white,
+    {face:sculpt,rx:.065,ry:.061,depth:.017,tilt:-.35}));
   for(const [z,y,h,r] of [[1.164,.720,.465,.122],[.911,.866,.241,.092]]) {
     const geo=closedShape(T,[
       [0,0,r,r],[h*.13,-.003,r*.91,r*.90],[h*.39,-.012,r*.62,r*.66],
@@ -208,7 +210,7 @@ export function makeRhino(T,groundAt) {
       ear.rotation.y=side*(.48-(near?.85:.40)*listenEar);
       ear.rotation.x=-.08-.22*listenEar;
     }
-    for(const open of eyes)open(blink(time,4.5));
+    for(const open of eyes)open(blink(time,4.5),0,lift*towardViewer,attention-sniff);
     const cos=Math.cos(yaw),sin=Math.sin(yaw);
     for(const {foot,side,front} of feet) {
       const phase=stride+((front?side:-side)>0?Math.PI:0);

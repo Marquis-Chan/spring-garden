@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {group,mesh,clay,closedShape,paintSphere} from './savanna-actors.js';
+import {blink,eye,group,mesh,clay,closedShape,paintSphere} from './savanna-actors.js';
 import {forageDistance,grazingTuft,hedgehogDoor} from './gum-ground-state.js';
 import {forwardStep} from './state.js';
 
@@ -8,7 +8,7 @@ const tau=Math.PI*2;
 const pelt=clay(T,'#ffffff',.91,true),ink=clay(T,'#393332'),cream=clay(T,'#f1e2c6'),
  pink=clay(T,'#b98776'),darkFur=clay(T,'#786350'),nose=clay(T,'#393039',.61),gloss=clay(T,'#ffefce');
 const soil=clay(T,'#a08a64'),shade=clay(T,'#564635'),black=clay(T,'#433b36');
-const sphere=new T.SphereGeometry(1,18,13);
+const sphere=new T.SphereGeometry(1,18,13),amber=clay(T,'#8e5945',.47);
 const band=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
 function coat(base,warm,light,chest){
  const a=new T.Color(base),b=new T.Color(warm),c=new T.Color(light),mix=new T.Color();
@@ -38,18 +38,26 @@ function longEar(head,sign,small){
 }
 function wallabyHead(root,small=false){
  const h=group(T,root,small?'小袋鼠的脑袋':'妈妈的头');
- profile(h,'长额和细口鼻',[[-.145,.008,.029,.049],[-.10,.023,.113,.117],[-.034,.035,.145,.141],
+ const face=profile(h,'长额和细口鼻',[[-.145,.008,.029,.049],[-.10,.023,.113,.117],[-.034,.035,.145,.141],
   [.038,.024,.146,.137],[.115,.002,.114,.096],[.205,-.024,.085,.059],[.238,-.030,.062,.044]],
- coat(small?'#b79a78':'#90785f',small?'#ccb390':'#c39d77','#ecdbc0',(x,y,z,a)=>.70*band(.12,.94,-Math.cos(a))));
+ coat(small?'#b79a78':'#90785f',small?'#ccb390':'#c39d77','#ecdbc0',(x,y,z,a)=>{
+  // 沿着脸长出的浅色颊纹，转头时不会像贴上去的两颗豆子。
+  const chin=.75*band(.07,.85,-Math.cos(a));
+  const streak=.81*band(.02,.11,z)*band(-.63,-.08,Math.cos(a))*(1-band(-.16,.18,Math.cos(a)));
+  return Math.max(chin,streak);
+ }));
  oval(h,'乌黑鼻尖',nose,0,-.014,.238,.066,.044,.043);
- const ears=[];
+ const ears=[],eyes=[];
  for(const s of [-1,1]){
-  const patch=furry(h,'淡色颊纹',chin,s*.114,-.013,.079,.023,.030,.086);patch.rotation.x=-.20;
-  oval(h,'湿润眼珠',ink,s*.131,.057,.061,.027,.030,.025);
-  oval(h,'眼光',gloss,s*.147,.069,.077,.0067,.0072,.0062);
+  eyes.push(eye(T,h,'湿润眼珠',sphere,[s*.103,.048,.103],s*.55,amber,ink,gloss,
+   {face,rx:small?.039:.035,ry:small?.039:.035,depth:.008,tilt:-.074}));
   ears.push(longEar(h,s,small));
  }
- return {head:h,ears};
+ return {head:h,ears,look(t,yaw,lift){
+  // 母子错开眨眼。妈妈低头看袋口时，幼崽抬眼回看。
+  const open=blink(t+(small?1.26:.55),small?3.87:5.1);
+  for(const aim of eyes)aim(open,0,yaw,lift);
+ }};
 }
 function wallabyModel(parent){
  const root=group(T,parent,'红颈沙袋鼠妈妈'),back=group(T,root,'随髋起落的躯干');
@@ -107,6 +115,8 @@ function wallabyModel(parent){
   upper.rotation.y=.13*l;
   adult.head.rotation.x=.28*peek-.16*l-.20*f;
   adult.head.rotation.y=.34*l-.30*peek;
+  adult.head.rotation.z=-.092*peek+.061*l;
+  adult.look(t,.6*l-.43*peek,.49*l-.65*peek-.49*f);
   for(const [i,e] of adult.ears.entries()){
    const sign=i?1:-1;e.rotation.z=-sign*(.22+.31*s.ears);
    e.rotation.x=-.17-.14*s.tuck+.1*Math.sin(t*.91+i)*(.3+.7*l);
@@ -115,7 +125,9 @@ function wallabyModel(parent){
   // 只有耳尖越过袋口后幼崽才可见，俯身前会先缩进袋里。
   holder.visible=peek>.08;holder.position.set(0,-.142+.334*peek,-.008+.065*peek);
   holder.scale.setScalar(.58+.42*peek);
-  joey.head.rotation.x=-.26*l;joey.head.rotation.y=.30*l-.23;
+  joey.head.rotation.x=-.26*l-.15*peek;joey.head.rotation.y=.30*l-.23;
+  joey.head.rotation.z=.135*peek*Math.sin(t*2);
+  joey.look(t,.53*l-.32*peek,.67*peek);
   joey.ears.forEach((e,i)=>{e.rotation.z=(i?-1:1)*(.31+.09*Math.sin(t*3+i));});
   for(const [i,leg] of legs.entries()){
    leg.rotation.x=-.74*s.tuck;
@@ -158,15 +170,16 @@ function hedgehogModel(parent){
  oval(trunk,'背刺下的栗色绒毛',darkFur,0,.194,-.085,.222,.178,.322);
  spineCoat(trunk);
  const head=group(T,trunk,'贴地探闻的尖脸',[0,.176,.165]);
- profile(head,'由脸颊渐细到鼻尖',[[-.095,.01,.135,.124],[-.03,.017,.155,.128],[.055,.005,.139,.116],
+ const face=profile(head,'由脸颊渐细到鼻尖',[[-.095,.01,.135,.124],[-.03,.017,.155,.128],[.055,.005,.139,.116],
   [.133,-.003,.105,.083],[.198,-.020,.072,.060],[.260,-.026,.030,.032]],
-  coat('#ab8b71','#d3b18b','#ead7b5',(x,y,z,a)=>.68*band(.12,.88,-Math.cos(a))));
+  coat('#a67e63','#d3b18b','#f3dab3',(x,y,z,a)=>.73*band(-.21,.52,-Math.cos(a))));
+ const eyes=[];
  const snout=oval(head,'湿亮的小鼻尖',nose,0,-.022,.263,.037,.031,.028);
  for(const side of [-1,1]){
   oval(head,'短圆绒耳',darkFur,side*.113,.106,-.006,.047,.050,.028);
   oval(head,'耳窝',pink,side*.120,.109,.012,.029,.032,.014);
-  oval(head,'黑亮的小眼睛',ink,side*.117,.047,.099,.023,.023,.021);
-  oval(head,'眼光',gloss,side*.131,.055,.111,.006,.006,.005);
+  eyes.push(eye(T,head,'黑亮的小眼睛',sphere,[side*.094,.031,.124],side*.57,amber,ink,gloss,
+   {face,rx:.032,ry:.032,depth:.007,tilt:-.045}));
  }
  const legs=[];
  for(const side of [-1,1])for(const z of [-.245,.116]){
@@ -183,6 +196,8 @@ function hedgehogModel(parent){
   trunk.position.y=.006*walk*Math.abs(Math.sin(s.feet))+.003*(1-walk)*Math.sin(t*1.2);
   head.rotation.x=s.bite*(.45+.025*Math.sin(t*8))-(s.action==='peek'?.12:0);
   head.rotation.y=(s.action==='peek'?.25:.24*s.bite)*Math.sin(t*2.2);
+  head.rotation.z=s.action==='peek'?.13*Math.sin(t*1.66):0;
+  for(const aim of eyes)aim(blink(t+1.12,3.7),0,head.rotation.y*2,-s.bite);
   snout.position.y=-.022+.006*Math.sin(t*12);
   legs.forEach(({shin,paw,side},i)=>{
    const phase=s.feet+(i===0||i===3?0:Math.PI);

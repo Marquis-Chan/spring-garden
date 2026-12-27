@@ -1,4 +1,4 @@
-import {blink,clay,closedShape,group,mesh,paintSphere,tube} from './savanna-actors.js';
+import {blink,eye,clay,closedShape,group,mesh,paintSphere,tube} from './savanna-actors.js';
 
 const s = (value, a=0, b=1) => {
   const u = Math.min(1, Math.max(0,(value-a)/(b-a)));
@@ -16,7 +16,7 @@ export function makePenguin(T,{scale=1,speckled=false}={}) {
   const coat=clay(T,'#ffffff',.78,true), slate=clay(T,'#485258',.77);
   const dark=clay(T,'#303a40',.71), ivory=clay(T,'#f2eada',.82);
   const warm=clay(T,'#ad7e68',.81), web=clay(T,'#987767',.82);
-  const throat=clay(T,'#616261',.81), toe=clay(T,'#4b4945',.72);
+  const throat=clay(T,'#c58045',.81), toe=clay(T,'#4b4945',.72);
   const pupil=clay(T,'#282529',.41), glint=clay(T,'#fff2d8',.58);
   const back=new T.Color('#3d454c'), edge=new T.Color('#6e7778');
   const bellyWhite=new T.Color('#f0e5ce'), white=new T.Color('#fff0d9');
@@ -57,12 +57,13 @@ export function makePenguin(T,{scale=1,speckled=false}={}) {
   rudder.rotation.x=.48;
 
   const headVolume=paintSphere(T,(x,y,z)=>{
-    const face=Math.max(0,1-Math.hypot((Math.abs(x)-.64)/.66,(y+.16)/.63)) * s(z,.08,.28);
-    const cheek=s(face,.12,.26);
-    color.copy(headDark).lerp(nape,.23+.35*s(z,-.38,.20)+.17*s(y,.12,.80));
-    return color.lerp(pale,cheek*.96).multiplyScalar(.98+.025*Math.sin(z*13+x*7));
-  },30,19);
-  mesh(T,head,'Penguin charcoal hood with cheek stripe',headVolume,coat,[0,.096,.013],[.151,.141,.148]);
+    // 奶白面罩从两颊包到眉弓，正面也能看清眼睛，额心留一束深色羽毛。
+    const mask=Math.hypot((Math.abs(x)-.51)/.575,(y+.17)/.78);
+    const cheek=(1-s(mask,.78,.99))*s(z,.05,.39);
+    color.copy(headDark).lerp(nape,.13+.19*s(z,-.38,.20)+.12*s(y,.12,.80));
+    return color.lerp(pale,cheek*.99).multiplyScalar(.98+.025*Math.sin(z*13+x*7));
+  },52,33);
+  const hood=mesh(T,head,'Penguin charcoal hood with cheek stripe',headVolume,coat,[0,.1,.013],[.176,.158,.164]);
   mesh(T,head,'Short lower throat',sphere,ivory,[0,-.015,.088],[.109,.073,.072]);
   const upperBill=closedShape(T,[
     [.118,.040,.033,.034],[.145,.040,.041,.038],[.181,.041,.039,.032],
@@ -91,17 +92,8 @@ export function makePenguin(T,{scale=1,speckled=false}={}) {
 
   for (const side of [-1,1]) {
     const name=side<0?'Left':'Right';
-    const eye=group(T,head,name+' penguin eye',[side*.098,.110,.101]);
-    eye.rotation.y=side*.67;
-    const opening=group(T,eye,name+' penguin eye aperture');
-    mesh(T,opening,'Sienna penguin eye rim',small,warm,[0,0,.005],[.035,.032,.014]);
-    mesh(T,opening,'Glossy penguin eye',small,pupil,[0,0,.016],[.026,.027,.016]);
-    mesh(T,opening,'Eye catchlight',small,glint,[-.008,.008,.028],[.008,.008,.007]);
-    const lid=tube(T,eye,name+' penguin eye closed lid',[
-      [-.032,.003,.011],[-.016,-.004,.019],[0,-.009,.022],[.016,-.004,.019],[.032,.003,.011],
-    ],.0042,pupil,7);
-    lid.castShadow=false;
-    eyes.push({opening,lid});
+    eyes.push(eye(T,head,name+' penguin eye',small,[side*.086,.112,.155],side*.5,
+      warm,pupil,glint,{rx:.038,ry:.041,depth:.008,tilt:-.10,face:hood}));
 
     const flipper=group(T,trunk,name+' penguin flipper',[side*.158,.600,-.013]);
     mesh(T,flipper,'Tapered flipper',fin,coat,undefined,[.57,1,1.73]);
@@ -159,17 +151,14 @@ export function makePenguin(T,{scale=1,speckled=false}={}) {
     trunk.updateMatrix();
 
     const curiosity=(state.inspectCrab??0)*(1-sleepy);
-    head.rotation.set(-(.79+.36*shoreLift)*low+.24*sleepy-.112*call+Math.sin(time*2.3)*.017*rest+.11*attention+.43*curiosity,
+    head.rotation.set(-(.79+.36*shoreLift)*low+.24*sleepy-.112*call+Math.sin(time*2.3)*.017*rest+.11*attention+.43*curiosity-.143*idle*(1-curiosity),
       (.42+.22*attention)*look*(1-.72*low)+.14*attention*facing+.13*glance*(1-attention),
-      -(.042+.057*attention)*look+.043*sleepy-.052*glance*(1-attention)-.21*curiosity);
+      -(.042+.057*attention)*look+.043*sleepy-.104*glance*(1-attention)-.21*curiosity);
     jaw.rotation.x=.72*call*(1-sleepy)*(1-.78*low);
     rudder.rotation.x=.48+low*.25 + beat*.13*paddle;
-    for(const {opening,lid} of eyes) {
-      const open=blink(time,4.73)*(1-sleepy);
-      opening.visible=sleepy<.90 && open>.10;
-      opening.scale.y=Math.max(.12,open);
-      lid.visible=sleepy>.35 || open<=.10;
-    }
+    // 先看一眼伙伴再摆头，两只错开眨眼。
+    const open=blink(time+(speckled?1.93:.46),4.73);
+    for (const gaze of eyes) gaze(open,sleepy,.57*glance+.67*look,.45*call-.92*curiosity);
 
     const spread=Math.max(display*(1-.68*reply),low*.76,crouch*.38,land*.30)*(1-.75*sleepy);
     for (const {side,flipper} of flippers) {

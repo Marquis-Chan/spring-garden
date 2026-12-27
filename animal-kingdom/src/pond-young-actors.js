@@ -1,4 +1,4 @@
-import { blink, clay, closedShape, group, mesh, tube } from './savanna-actors.js';
+import { blink, eye, clay, closedShape, group, mesh, tube } from './savanna-actors.js';
 
 const circle = Math.PI * 2;
 
@@ -43,12 +43,18 @@ export function makeDuckling(T, { scale = 1, adult = false, feather = '#eec665' 
     [.204, .044, .130, .106], [.248, .056, .056, .056], [.263, .058, .008, .013],
   ], 32, downColor), velvet);
   mesh(T, torso, '鸭颈', sphere, down, [0, .123, .125], [.111, .131, .106]);
-  mesh(T, head, '带脸颊的圆头', closedShape(T, [
+  // 过眼纹直接染在头部羽毛上，转头和睡觉时不会像独立小棍一样浮在外面。
+  function cheekTint(x,y,z){
+    const c=downColor(x,y,z);
+    const stripe=adult?(1-s(Math.abs(y-.041+.054*z),.006,.022))*s(z,-.128,-.074)*(1-s(z,.096,.112)):0;
+    return c.lerp(dark.color,.76*stripe);
+  }
+  const cheeks=mesh(T, head, '带脸颊的圆头', closedShape(T, [
     [-.141, -.003, .008, .010], [-.126, .006, .088, .092],
     [-.074, .008, .143, .143], [-.008, .009, .160, .160],
     [.064, -.003, .152, .144], [.111, -.019, .112, .105],
     [.143, -.023, .061, .069], [.157, -.026, .011, .015],
-  ], 30, downColor), velvet);
+  ], adult?68:36, cheekTint), velvet);
   if(!adult){
     for (const [x, y, z, tip] of [[-.028,.149,-.045,.29],[.009,.155,-.062,.39],[.042,.139,-.055,.42]]) {
       mesh(T, head, '小撮绒羽', detail, down, [x,y,z], [.035,.052,.024]).rotation.x = tip;
@@ -69,18 +75,8 @@ export function makeDuckling(T, { scale = 1, adult = false, feather = '#eec665' 
   ], 22, downColor);
   const flippers = [], eyes = [], legs = [];
   for (const side of [-1, 1]) {
-    if(adult){
-      tube(T,head,'褐色过眼纹',[[side*.097,.041,.100],[side*.138,.048,.048],
-        [side*.154,.048,-.012],[side*.133,.046,-.068],[side*.097,.047,-.100]],.010,dark,12);
-    }
-    const eye = group(T, head, '眼睑', [side * .123, .039, .069]);
-    eye.rotation.y = side * .80;
-    const open = group(T, eye, '睁眼');
-    mesh(T, open, '深褐眼睛', detail, dark, [0, 0, 0], [.027,.029,.016]);
-    mesh(T, open, '眼睛里的光', detail, glint, [-.008,.010,.013], [.007,.007,.005]);
-    const seam = tube(T, eye, '合眼的弧线', [[-.026,.001,.010],[-.009,-.009,.014],
-      [.010,-.009,.014],[.026,.002,.010]], .0045, eyelid, 9);
-    eyes.push({ open, seam });
+    eyes.push(eye(T,head,side<0?'左鸭眼':'右鸭眼',detail,[side*.101,.032,.093],side*.78,eyelid,dark,glint,
+      {rx:adult?.027:.034,ry:adult?.028:.036,depth:.007,tilt:-.2,face:cheeks}));
     mesh(T, bill, '一侧鼻孔', detail, toeMark, [side*.032,.024,.059], [.009,.003,.012]);
 
     const wing = group(T, torso, '肩部连着的翅膀', [side * .162,.041,.059]);
@@ -125,16 +121,12 @@ export function makeDuckling(T, { scale = 1, adult = false, feather = '#eec665' 
     head.position.set(.016*rest, .195 + .062*headUp*(1-rest) - downLook*.215 - rest*.026,
       .151 + .046*downLook - .104*rest);
     head.rotation.set(downLook*.72 - .26*headUp*(1-rest) - .13*voice + rest*.19,
-      followLook*(1-rest) + rest*1.29 + Math.sin(time*18)*shake*.12*(1-rest), rest*-.19);
+      followLook*(1-rest) + rest*1.29 + Math.sin(time*18)*shake*.12*(1-rest), rest*-.19-(1-rest)*(.12*followLook+.048*Math.sin(time*1.79)*(1-downLook)));
     jaw.rotation.x = voice*.42;
     gap.visible = voice > .09;
     tail.rotation.set(-rowing*.15+downLook*.25, roll*.144, 0);
-    const eyeOpen = blink(time + .34,4.6) * (1 - rest);
-    for (const { open, seam } of eyes) {
-      open.scale.y = Math.max(.035,eyeOpen);
-      open.visible = eyeOpen > .075;
-      seam.visible = eyeOpen < .26;
-    }
+    const eyeOpen = blink(time+(adult?1.9:.34),4.6);
+    for (const gaze of eyes) gaze(eyeOpen,rest,.68*followLook,.47*headUp-.77*dip);
     for (const {side,wing: featherWing} of flippers) {
       const fan = .55+.45*Math.sin(time*16+side*.39);
       featherWing.rotation.set(.06+flutter*.13*fan,-side*flutter*.69*fan,side*(.14+flutter*.63*fan));
@@ -163,7 +155,7 @@ export function makeTadpole(T, { scale = 1, tint = '#514435' } = {}) {
   root.scale.setScalar(scale);
   const body = group(T, root, '头和摆动尾连在一起');
   const skin = clay(T, '#fff', .70, true);
-  const eye = clay(T, '#2d2624', .50);
+  const dark = clay(T, '#2d2624', .50), amber=clay(T,'#816141');
   const light = clay(T, '#ad9472', .60);
   const start = new T.Color(tint), pale = new T.Color('#9f7956'), ink = new T.Color('#382e2a');
   const color = new T.Color(), s = T.MathUtils.smoothstep;
@@ -171,11 +163,11 @@ export function makeTadpole(T, { scale = 1, tint = '#514435' } = {}) {
     [-.070,-.002,.010,.012],[-.055,0,.032,.027],[-.018,.006,.054,.044],
     [.026,.004,.069,.053],[.069,.001,.059,.042],[.099,-.003,.035,.024],[.113,-.005,.007,.006],
   ], 22, (x,y,z) => color.copy(start).lerp(pale,(1-s(y,-.038,.04))*.28).lerp(ink,s(z,.05,.113)*.14));
-  mesh(T, body, '蝌蚪的大圆头', bulb, skin);
+  const face=mesh(T, body, '蝌蚪的大圆头', bulb, skin);
   const tiny = new T.SphereGeometry(1,10,7);
   for (const side of [-1,1]) {
-    mesh(T, body, '黑褐小眼睛', tiny, eye, [side*.049,.023,.071], [.013,.012,.009]);
-    mesh(T, body, '眼睛浅光', tiny, light, [side*.049,.027,.077], [.0037,.0032,.0027]);
+    eye(T,body,'黑褐小眼睛',tiny,[side*.043,.024,.072],side*.8,amber,dark,light,
+      {rx:.013,ry:.013,depth:.003,tilt:-.52,face});
   }
   const rings = Array.from({length: 18}, (_,i) => {
     const t=i/17;

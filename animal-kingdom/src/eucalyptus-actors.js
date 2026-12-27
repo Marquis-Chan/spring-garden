@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {makeBird} from './grove-actors.js';
-import {clay,group,mesh,paintSphere,tube} from './savanna-actors.js';
+import {clay,eye,group,mesh,paintSphere,tube} from './savanna-actors.js';
 
 const sphere=new T.SphereGeometry(1,26,19);
 const skin=clay(T,'#ffffff',.91,true),nose=clay(T,'#363937',.58),ink=clay(T,'#252a28',.40);
@@ -17,6 +17,12 @@ const chest=paintSphere(T,(x,y,z)=>{
  const white=T.MathUtils.smoothstep(z-.36*Math.abs(x)+.19*y,.51,.87);
  return fur(x,y,z).lerp(cream,white);
 });
+const iris=clay(T,'#946849',.44),blush=new T.Color('#ed9a85');
+const cheekFur=paintSphere(T,(x,y,z)=>{
+ const milk=T.MathUtils.smoothstep(z-.34*Math.abs(x)-y*.31,.41,.93);
+ const pinkCheek=T.MathUtils.smoothstep(.32-Math.hypot((Math.abs(x)-.57)*.84,y+.18),0,.31);
+ return fur(x,y,z).lerp(cream,milk*.75).lerp(blush,pinkCheek*.42);
+},44,29);
 const earFur=paintSphere(T,(x,y,z)=>tint.copy(ash).lerp(cream,.26+.51*Math.abs(x)+.13*y));
 // 起伏直接长在耳缘上，转耳时灰色绒毛与耳窝会一起动。
 {
@@ -87,7 +93,7 @@ export function makeKoala(parent){
   }
  }
  const neck=group(T,upper,'能循声转动的头',[0,.81,.024]);
- furry(neck,'宽颊前额',[0,.08,.027],[.412,.339,.329],chest);
+ const skull=furry(neck,'宽颊前额',[0,.08,.027],[.412,.339,.329],cheekFur);
  const ears=[],eyes=[];
  for(const side of [-1,1]){
   const ear=group(T,neck,'绒毛圆耳',[side*.341,.164,-.048]);
@@ -95,17 +101,23 @@ export function makeKoala(parent){
   const cup=round(ear,'凹耳窝',pink,[side*.115,.032,.083],[.107,.116,.024]);
   cup.rotation.z=-side*.19;
   ears.push(ear);
-  const eye=group(T,neck,'小而明亮的眼',[side*.175,.125,.306]);
-  eye.rotation.y=side*.38;
-  round(eye,'深棕眼',ink,[0,0,0],[.042,.047,.032]);
-  round(eye,'眼中光点',glint,[-.012,.014,.029],[.008,.009,.005]);eyes.push(eye);
-  round(neck,'浅灰口鼻垫',muzzle,[side*.064,-.057,.323],[.104,.058,.070]);
+  eyes.push(eye(T,neck,'小而明亮的眼',sphere,[side*.169,.12,.319],side*.38,
+   iris,ink,glint,{face:skull,rx:.051,ry:.057,depth:.013,tilt:-.11}));
+  round(neck,'浅灰口鼻垫',muzzle,[side*.058,-.057,.323],[.104,.058,.070]);
  }
  const snout=round(neck,'宽长的黑鼻镜',nose,[0,.060,.347],[.091,.143,.080]);snout.rotation.x=.11;
  for(const s of [-1,1])round(neck,'鼻孔',ink,[s*.050,-.009,.407],[.017,.013,.009]);
  const jaw=group(T,neck,'张合下颌',[0,-.104,.257]);
  round(jaw,'下唇',chin,[0,-.003,.063],[.086,.039,.078]);
- round(jaw,'口缝',nose,[0,.014,.082],[.057,.019,.054]);
+ const mouth=round(jaw,'口缝',nose,[0,.014,.082],[.057,.019,.054]);
+ // 微笑沿两侧嘴垫和下巴的外表面绘制，张嘴时让位给活动下颌。
+ const lipLine=Array.from({length:17},(_,i)=>{
+  const t=i/8-1,x=t*.091,y=-.111+.031*t*t;
+  const chinZ=.320+.078*Math.sqrt(Math.max(0,1-(x/.086)**2-((y+.107)/.039)**2));
+  const padZ=.323+.070*Math.sqrt(Math.max(0,1-((Math.abs(x)-.058)/.104)**2-((y+.057)/.058)**2));
+  return [x,y,Math.max(chinZ,padZ)+.003];
+ });
+ const smile=tube(T,neck,'弯弯的嘴角',lipLine,.007,nose,20);
  const lips=group(T,jaw,'叶尖抵住的嘴角',[.050,.018,.122]);
  const face=group(T,neck,'脸部点击位置',[0,.077,.251]);
  const arms=[arm(root,-1),arm(root,1)];
@@ -124,8 +136,9 @@ export function makeKoala(parent){
    ear.rotation.set(.15*k.sleep,sign*(.15-.23*k.ears),sign*(.08+.17*k.ears-.20*k.sleep));
   }
   jaw.rotation.x=.85*k.call+.38*k.chew;
+  mouth.visible=jaw.rotation.x>.062;smile.visible=!mouth.visible;
   const blink=Math.pow(Math.max(0,Math.cos(t*1.4+1.08)),125);
-  for(const eye of eyes)eye.scale.y=Math.max(.04,1-k.sleep-.94*blink);
+  for(const look of eyes)look(1-.94*blink,k.sleep,k.watch*.5+k.pull*.7,k.watch*.67-k.pull*.54);
   root.worldToLocal(lips.getWorldPosition(bite));
   // 手指抓住叶柄，叶片还要有一段长度才抵到侧嘴角。
   leafGrip.set(.947,.74,.30);
@@ -143,17 +156,15 @@ export function makeKoala(parent){
 }
 
 export function makeSilvereye(root){
- const bird=makeBird(T),olive=new T.Color('#758344'),saffron=new T.Color('#b7b958'),
+ const bird=makeBird(T,{silvereye:true}),olive=new T.Color('#758344'),saffron=new T.Color('#b7b958'),
   grey=new T.Color('#a5a99b'),ivory=new T.Color('#d9d3b1');
  bird.root.name='银眼鸟';root.add(bird.root);bird.root.scale.setScalar(.92);
  const visited=new Set();
  bird.root.traverse(part=>{
   if(!part.isMesh)return;
   if(part.name==='Short copper bill')part.material.color.set('#47463e');
-  if(part.name==='Eye socket'){part.material.color.set('#fbf5d8');part.scale.x*=1.21;part.scale.y*=1.19;}
-  if(part.name==='Resting eyelid')part.material.color.set('#8d955a');
   const g=part.geometry,col=g.attributes.color;
-  if(!col||visited.has(g))return;
+  if(!col||visited.has(g)||part.parent.name.includes('eye'))return;
   visited.add(g);const pos=g.attributes.position,box=new T.Box3().setFromBufferAttribute(pos);
   for(let i=0;i<pos.count;i++){
    const h=T.MathUtils.inverseLerp(box.min.y,box.max.y,pos.getY(i));

@@ -33,9 +33,10 @@ export function makeToucan(T,toucanTopAt){
  }
  const eyes=[],wings=[],feet=[];
  for(const side of [-1,1]){
-  const ring=mesh(T,head,'蓝色眼周',small,rim,[side*.098,.046,.075],[.050,.050,.032]);
-  ring.rotation.y=side*.68;
-  eyes.push(eye(T,head,'巨嘴鸟眼',small,[side*.114,.047,.089],side*.58,iris,dark,cream));
+  const ring=mesh(T,head,'蓝色眼周',small,rim,[side*.118,.043,.057],[.048,.052,.028]);
+  ring.rotation.y=side*.89;
+  eyes.push(eye(T,head,'巨嘴鸟眼',small,[side*.128,.044,.070],side*.89,iris,dark,cream,
+   {face:ring,rx:.035,ry:.037,depth:.010}));
   const wing=group(T,body,'翼肩',[side*.126,.059,-.045]);
   mesh(T,wing,'翼尖覆羽',feather,skin,[side*.142,-.034,-.052],[.207,.061,.100]);
   for(let i=0;i<7;i++){
@@ -72,7 +73,7 @@ export function makeToucan(T,toucanTopAt){
   offset.copy(beak.position).applyEuler(head.rotation);
   head.position.copy(target).sub(offset);
   jaw.rotation.x=.43*beakOpen+.20*call;
-  for(const set of eyes)set(blink(time,4.25)*(1-drowsy));
+  for(const set of eyes)set(blink(time,4.25),drowsy,look,-reach+call);
   for(const {wing,side} of wings)wing.rotation.set(open*.23,side*.36*(1-open),side*(-1.28*(1-open)+open*(flap*.96+.09)));
   const right=Math.cos(yaw),forward=Math.sin(yaw);
   for(const {grip,side,shin} of feet){

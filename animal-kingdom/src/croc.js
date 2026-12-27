@@ -2,7 +2,7 @@ import * as T from 'three';
 import {groundHeight} from './diorama.js';
 import {riverPoints} from './river-state.js';
 import {clamp, ease, forwardStep, mix} from './state.js';
-import {closedShape,group,mesh} from './savanna-actors.js';
+import {closedShape,eye,group,mesh} from './savanna-actors.js';
 
 const water=riverPoints.waterY;
 // 这一圈只占河湾前沿。往返走不同的弯道，长尾能跟着身体转弯。
@@ -125,11 +125,9 @@ export function makeCrocView(scene){
  oval(head,'上唇内沿',mouth,0,-.039,.235,.101,.018,.172);
  const eyes=[];
  for(const sign of [-1,1]){
-  oval(head,'抬高的眉弓',moss,sign*.112,.093,.078,.057,.053,.087);
-  const lid=group(T,head,'金棕色的小眼睛',[sign*.146,.098,.110]);
-  oval(lid,'虹膜',amber,0,0,0,.028,.033,.032);
-  oval(lid,'竖瞳',umber,sign*.021,.001,.012,.008,.026,.013);
-  oval(lid,'眼睛高光',pearl,sign*.023,.014,.020,.006,.006,.006);eyes.push(lid);
+  const brow=oval(head,'抬高的眉弓',moss,sign*.093,.111,.105,.062,.058,.084);
+  eyes.push(eye(T,head,'金棕色的小眼睛',ball,[sign*.107,.123,.175],sign*.46,amber,umber,pearl,
+   {face:brow,rx:.032,ry:.033,depth:.008,tilt:-.33,ring:amber.color,slit:.64}));
   oval(head,'鼻端隆起',moss,sign*.048,.031,.397,.032,.026,.046);
   oval(head,'鼻孔',umber,sign*.052,.051,.410,.013,.006,.018);
   for(let j=0;j<3;j++){
@@ -215,7 +213,7 @@ export function makeCrocView(scene){
   const climb=ground(snout.x,snout.z)-ground(nape.x,nape.z);
   head.rotation.x-=Math.atan2(climb,.46);
   jaw.rotation.x=.45*s.gape;
-  for(const eye of eyes)eye.scale.y=1-.93*pulse(((s.time+.54)%5.4)/.18);
+  for(const set of eyes)set(1-.93*pulse(((s.time+.54)%5.4)/.18),0,0,s.lift);
   for(const {sign,fore,thigh,shank,foot} of legs){
    const phase=s.stride+(sign>0?Math.PI:0)+(fore?0:Math.PI);
    const z=fore?.124:-.274,back=fore?-.06:.057;

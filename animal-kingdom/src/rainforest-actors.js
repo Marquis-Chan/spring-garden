@@ -1,4 +1,4 @@
-import {blink,clay,closedShape,group,mesh,paintSphere,tube} from './savanna-actors.js';
+import {blink,clay,closedShape,eye,group,mesh,paintSphere,tube} from './savanna-actors.js';
 import {groundMonkeyFoot,rainPoints} from './rainforest-state.js';
 import {makeBananaGrip} from './rainforest-banana.js';
 import {slideYaw} from './rainforest-slide.js';
@@ -7,25 +7,6 @@ const smooth = (value, low = 0, high = 1) => {
   const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
   return t * t * (3 - 2 * t);
 };
-
-function eyelid(T, parent, name, sphere, position, yaw, eye, white) {
-  const socket = group(T, parent, name, position);
-  socket.rotation.y = yaw;
-  const aperture = group(T, socket, name + ' aperture');
-  mesh(T, aperture, 'Dark bead eye', sphere, eye, [0, 0, .010], [.033, .037, .022]);
-  mesh(T, aperture, 'Eye highlight', sphere, white, [-.009, .012, .024], [.009, .009, .006]);
-  const closed = tube(T, socket, name + ' closed lid', [
-    [-.038, .003, .006], [-.019, -.005, .018], [0, -.011, .020],
-    [.019, -.005, .018], [.038, .003, .006],
-  ], .0047, eye, 8);
-  closed.castShadow = false;
-  return (time, sleep) => {
-    const open = blink(time, 4.6) * (1 - sleep);
-    aperture.visible = sleep < .90 && open > .10;
-    aperture.scale.y = Math.max(.12, open);
-    closed.visible = sleep > .35 || open <= .10;
-  };
-}
 
 function jointedArm(T, root, name, sphere, upper, lower, widths, lengths) {
   const shoulder = mesh(T, root, name + ' upper', sphere, upper);
@@ -131,12 +112,15 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
   mesh(T, torso, 'Arched capuchin back', back, coat, [0, -.021, -.035], [.164, .228, .148]);
   mesh(T, torso, 'Cream bib', sphere, lightFur, [0, .072, .088], [.137, .177, .090]);
   mesh(T, head, 'Rounded brown capuchin cap', back, coat, [0, .054, -.011], [.177, .172, .154]);
-  mesh(T, head, 'Pale heart-shaped facial mask', sphere, face, [0, .005, .098], [.137, .138, .082]);
-  mesh(T, head, 'Shallow short muzzle', small, muzzle, [0, -.071, .152], [.090, .061, .059]);
-  mesh(T, head, 'Pale forehead', small, lightFur, [0, .084, .097], [.119, .065, .066]);
+  const mask=mesh(T, head, 'Pale heart-shaped facial mask', sphere, face, [0, .005, .098], [.137, .138, .082]);
+  const snout=mesh(T, head, 'Shallow short muzzle', small, muzzle, [0, -.071, .152], [.090, .061, .059]);
+  const brow=mesh(T, head, 'Pale forehead', small, face, [0, .084, .097], [.110, .065, .056]);
   const jaw = group(T, head, 'Chewing capuchin jaw', [0, -.105, .135]);
-  mesh(T, jaw, 'Soft pale capuchin chin', small, face, [0, -.003, .037], [.073, .031, .042]);
+  mesh(T, jaw, 'Soft pale capuchin chin', small, face, [0, .001, .022], [.060, .026, .031]);
   mesh(T, head, 'Rounded capuchin nose', small, black, [0, -.045, .199], [.035, .022, .014]);
+  // 嘴角沿着短吻向外抬，中央留给剥皮后的香蕉。
+  tube(T,head,'Capuchin smile',[[-.056,-.079,.198],[-.031,-.090,.206],[0,-.094,.208],
+    [.031,-.090,.206],[.056,-.079,.198]],.0047,dark);
   const mouth = group(T, head, 'Capuchin mouth food point', [0, -.106, .220]);
   const eyes = [];
   for (const side of [-1, 1]) {
@@ -145,8 +129,8 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
       [side * .151, .023, .013], [.055, .068, .041]).rotation.z = side * -.19;
     mesh(T, head, label + ' shaded ear bowl', small, muzzle,
       [side * .159, .022, .046], [.033, .045, .014]);
-    eyes.push(eyelid(T, head, label + ' monkey eye', small, [side * .064, .015, .165],
-      side * .32, dark, glint));
+    eyes.push(eye(T,head,label+' monkey eye',small,[side*.063,.019,.165],side*.32,muzzle,dark,glint,
+      {face:[mask,brow,snout],rx:.035,ry:.040,depth:.010,tilt:-.05}));
   }
   const hand = group(T, root, 'Banana hand contact');
   const supportHand = group(T, root, 'Branch changing left palm');
@@ -217,7 +201,7 @@ export function makeMonkey(T, { ground = false, scale = 1, perchTopAt = null, su
       + watching*(.20-.11*gather+.068*chew),
       .30*reach-.18*resting+.29*look+.11*scan,.13*resting);
     jaw.rotation.x = .30 * call * (1-resting) + .18 * chew * (.56 + .44 * Math.sin(time * 18));
-    for (const close of eyes) close(time, resting);
+    for (const close of eyes) close(blink(time+(ground?1.55:0),4.6),resting,look+reach+.46*scan,alert-lookDown-watching);
     torso.updateMatrix();
     head.updateMatrix();
     target.copy(mouth.position).applyMatrix4(head.matrix).applyMatrix4(torso.matrix);
@@ -345,19 +329,21 @@ export function makeSloth(T) {
     const side=Math.abs(x),sweep=Math.hypot((side-.64)/.47,(y-(.18-.38*(side-.46)))/.31);
     return color.copy(cheekFur).lerp(eyeStripe,(1-smooth(sweep,.60,1.09))*smooth(z,-.10,.43));
   },44,28);
-  mesh(T,head,'浅色脸盘与贴着毛面的两道眼纹',facial,coat,[.029,-.066,.092],[.151,.131,.072]);
-  mesh(T,head,'Sloth round muzzle',small,ivory,[.031,-.109,.138],[.090,.067,.056]);
+  const disk=mesh(T,head,'浅色脸盘与贴着毛面的两道眼纹',facial,coat,[.029,-.066,.092],[.151,.131,.072]);
+  const snout=mesh(T,head,'Sloth round muzzle',small,ivory,[.031,-.109,.138],[.090,.067,.056]);
   mesh(T,head,'Dark sloth nose',small,coffee,[.028,-.070,.184],[.052,.031,.026]);
   const face = group(T,head,'Sloth face touch point',[.028,-.070,.208]);
   const jaw = group(T,head,'Small chewing sloth chin',[.028,-.145,.131]);
-  mesh(T,jaw,'Rounded sloth chin',small,mask,[0,-.012,.025],[.075,.031,.047]);
+  mesh(T,jaw,'Rounded sloth chin',small,mask,[0,-.005,.009],[.063,.028,.034]);
   const mouth = group(T,head,'Leaf-to-mouth contact',[.028,-.149,.188]);
   const fruitMouth = group(T,head,'Berry-to-mouth contact',[.041,-.177,.270]);
+  tube(T,head,'Sloth smile',[[-.011,-.111,.189],[.008,-.120,.194],[.030,-.123,.195],
+    [.052,-.120,.194],[.071,-.111,.189]],.0032,coffee);
   const setters = [];
   for(const side of [-1,1]){
     const label=side<0?'Left':'Right';
-    setters.push(eyelid(T,head,label+' sloth eye',small,
-      [.030+side*.067,-.042,.155],side*.22,dark,white));
+    setters.push(eye(T,head,label+' sloth eye',small,[.030+side*.073,-.043,.155],side*.27,coffee,dark,white,
+      {face:[disk,snout],rx:.031,ry:.032,depth:.009,tilt:-.08}));
   }
 
   const fixedGrip = [
@@ -400,7 +386,7 @@ export function makeSloth(T) {
       .22*gaze-.09*drowsy+.15*look-.12*stretch+.53*watch+.18*climbing*direction,
       -.12+.08*gaze-.12*drowsy+.17*stretch-.15*sway+.13*watch);
     jaw.rotation.x=.22*chew*(.54+.46*Math.sin(time*15));
-    for(const close of setters)close(time+.34,drowsy);
+    for(const close of setters)close(blink(time+.34,5.6),drowsy,gaze+watch+look,stretch-delivery-gaze*.44);
     torso.updateMatrix();
     head.updateMatrix();
     for(const [i,claw] of fixedGrip.entries()) {

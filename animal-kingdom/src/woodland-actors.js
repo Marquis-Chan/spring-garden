@@ -1,3 +1,5 @@
+import {eye, blink} from './savanna-actors.js';
+
 function group(T, parent, name, position = [0, 0, 0]) {
   const item = new T.Group();
   item.name = name;
@@ -91,31 +93,6 @@ function shadedSphere(T, paint, columns = 26, rows = 17) {
   return geometry;
 }
 
-function eye(T, parent, label, sphere, position, angle, white, dark, shine, size = 1) {
-  const socket = group(T, parent, label, position);
-  socket.rotation.set(-0.22, angle, 0);
-  socket.scale.setScalar(size);
-  const opening = group(T, socket, label + ' aperture');
-  mesh(T, opening, 'Colored eye border', sphere, white, [0, 0, 0], [0.060, 0.061, 0.030]);
-  mesh(T, opening, 'Soft dark pupil', sphere, dark, [0, 0.002, 0.020], [0.048, 0.046, 0.023]);
-  mesh(T, opening, 'Small catchlight', sphere, shine, [-0.014, 0.014, 0.039], [0.011, 0.010, 0.006]);
-  const lid = cord(T, socket, label + ' closed lid', [
-    [-0.045, 0.005, 0.017], [-0.021, -0.008, 0.027], [0, -0.011, 0.033],
-    [0.021, -0.008, 0.027], [0.045, 0.005, 0.017],
-  ], 0.004, dark);
-  lid.castShadow = false;
-  return (blink, sleep = 0) => {
-    opening.visible = sleep < 0.98;
-    opening.scale.y = Math.max(0.015, blink * (1 - sleep));
-    lid.visible = sleep > 0.65;
-  };
-}
-
-function blink(time, period) {
-  const phase = time % period;
-  return phase > period - 0.16 ? 1 - 0.94 * Math.sin(Math.PI * (phase - period + 0.16) / 0.16) : 1;
-}
-
 function alignPart(part, a, b, axis, delta, width, depth, overlap) {
   delta.subVectors(b, a);
   part.position.copy(a).lerp(b, 0.49);
@@ -139,6 +116,7 @@ export function makeSquirrel(T) {
   const softEar = clay(T, '#d29c86', 0.74);
   const nose = clay(T, '#644b40', 0.58);
   const dark = clay(T, '#46362d', 0.41);
+  const hazel = clay(T, '#9e5d37', .48);
   const crease = clay(T, '#9b6955', 0.73);
   const light = clay(T, '#fff0cd', 0.52);
   const rust = new T.Color('#b8724a');
@@ -164,11 +142,11 @@ export function makeSquirrel(T) {
   mesh(T, body, 'Rounded russet saddle and pale bib', shadedSphere(T, bodyPaint), painted,
     [0, 0.014, 0.005], [0.180, 0.289, 0.230]).rotation.x = 0.16;
   mesh(T, body, 'Rounded squirrel rump', sphere, tan, [0, -0.126, -0.087], [0.201, 0.147, 0.198]);
-  mesh(T, head, 'Rounded squirrel skull', shadedSphere(T, headPaint), painted,
+  const skull = mesh(T, head, 'Rounded squirrel skull', shadedSphere(T, headPaint), painted,
     [0, 0.015, -0.012], [0.161, 0.154, 0.166]);
-  mesh(T, head, 'Short muzzle', sphere, foxRed, [0, -0.040, 0.126], [0.119, 0.079, 0.091]);
+  const muzzle = mesh(T, head, 'Short muzzle', sphere, foxRed, [0, -0.040, 0.126], [0.119, 0.079, 0.091]);
   mesh(T, head, 'Rounded brown nose', small, nose, [0, -0.019, 0.196], [0.038, 0.029, 0.032]);
-  mesh(T, jaw, 'Pale lower lip', small, ivory, [0, -0.026, 0.051], [0.075, 0.041, 0.060]);
+  mesh(T, jaw, 'Pale lower lip', small, ivory, [0, -.037, .043], [.078, .036, .043]);
   const innerMouth = mesh(T, jaw, 'Small mouth opening', small, crease, [0, 0, 0.061],
     [0.049, 0.022, 0.043]);
   const tailGeometry = strokedShape(T, [
@@ -197,12 +175,15 @@ export function makeSquirrel(T) {
       [0.034, 0.053, 0.016]).rotation.z = sign * -0.17;
     ears.push({ sign, ear });
     eyes.push(eye(T, head, side + ' pale-ring squirrel eye', small,
-      [sign * 0.124, 0.039, 0.091], sign * 0.81, ivory, dark, light, 0.79));
-    mesh(T, head, 'Pale whisker pillow', small, ivory, [sign * 0.053, -0.061, 0.156],
-      [0.059, 0.033, 0.041]);
+      [sign * .093, .053, .117], sign * .64, hazel, dark, light,
+      {face: [skull, muzzle], rx: .045, ry: .046, depth: .011, tilt: -.22, ring: new T.Color('#ca9160')}));
+    mesh(T, head, 'Pale whisker pillow', small, ivory, [sign * .041, -.055, .177],
+      [.062, .042, .049]);
+    cord(T, head, 'Squirrel muzzle crease', [[0,-.039,.221], [sign*.013,-.062,.222],
+      [sign*.036,-.073,.223], [sign*.066,-.061,.223]], .0038, nose);
     for (const n of [-1, 0, 1]) {
       const whisker = cord(T, head, 'Fine squirrel whisker', [
-        [sign * 0.077, -0.042 + n * 0.008, 0.171],
+        [sign * 0.077, -0.046 + n * 0.008, 0.21],
         [sign * 0.121, -0.037 + n * 0.014, 0.169],
         [sign * 0.155, -0.031 + n * 0.024, 0.145],
       ], 0.002, ivory, 5);
@@ -255,7 +236,7 @@ export function makeSquirrel(T) {
     innerMouth.visible = (call > 0.092||chew>.25) && rest < 0.50;
     tail.rotation.set(-0.060 - air * 0.71 + land * 0.217 - rest * 0.617 + grip * 0.072,
       Math.sin(time * 2.22) * (0.135 + call * 0.20) * (1 - rest), rest * 0.37 + listen * 0.08);
-    for (const setEye of eyes) setEye(blink(time + 0.23, 5.3), rest);
+    for (const setEye of eyes) setEye(blink(time + 0.23, 5.3), rest, listen * .72, -grip * .7 + air * .3);
     for (const { sign, ear } of ears) {
       ear.rotation.set(-air * 0.30 - rest * 0.19, sign * 0.17 + listen * 0.23,
       sign * (-0.15 + Math.sin(time * 3 + sign) * 0.052 * (1 - rest)));
@@ -346,7 +327,7 @@ export function makeWoodpecker(T) {
 
   mesh(T, body, 'Black-backed white-bellied body', shadedSphere(T, torsoPaint), pattern,
     [0, 0.004, 0.013], [0.116, 0.192, 0.128]);
-  mesh(T, head, 'Patterned ivory cheek and black cap', shadedSphere(T, headPaint), pattern,
+  const face = mesh(T, head, 'Patterned ivory cheek and black cap', shadedSphere(T, headPaint), pattern,
     [0, 0.005, -0.013], [0.095, 0.098, 0.108]);
   mesh(T, head, 'Chisel-shaped gray bill', strokedShape(T, [
     [0, -0.020, 0.050, 0.023, 0.022], [0, -0.021, 0.080, 0.028, 0.021],
@@ -392,7 +373,8 @@ export function makeWoodpecker(T) {
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
     eyeClosers.push(eye(T, head, side + ' woodpecker eye', small,
-      [sign * 0.075, 0.014, 0.046], sign * 1.04, iris, dark, highlight, 0.57));
+      [sign * .060, .021, .068], sign * .76, iris, dark, highlight,
+      { face, rx: .027, ry: .028, depth: .007, tilt: -.14 }));
     const wing = group(T, body, side + ' woodpecker wing', [sign * 0.084, 0.083, -0.035]);
     const mirrored = group(T, wing, 'Painted feather fan');
     mirrored.scale.x = sign;
@@ -489,7 +471,7 @@ export function makeWoodpecker(T) {
       wing.rotation.set(-open * 0.12, sign * (0.42 - open * 0.30),
         sign * (-1.22 * (1 - open) + (flap * 1.03 + 0.14) * open));
     }
-    for (const close of eyeClosers) close(blink(time + 0.74, 5.37), rest);
+    for (const close of eyeClosers) close(blink(time + 0.74, 5.37), rest, .45 * scan, climbing * .75 - hit);
   }
 
   pose();

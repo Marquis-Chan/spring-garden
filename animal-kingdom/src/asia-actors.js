@@ -1,3 +1,5 @@
+import { eye, paintSphere } from './savanna-actors.js';
+
 function group(T, parent, name, position = [0, 0, 0]) {
   const node = new T.Group();
   node.name = name;
@@ -79,26 +81,6 @@ function sculpt(T, rings, sides, paint) {
   return shape;
 }
 
-function eye(T, parent, name, sphere, position, angle, amber, pupil, shine, size = 1) {
-  const socket = group(T, parent, name, position);
-  socket.rotation.set(-0.22, angle, 0);
-  socket.scale.setScalar(size);
-  const opening = group(T, socket, name + ' aperture');
-  mesh(T, opening, 'Rounded eye rim', sphere, amber, [0, 0, 0], [0.060, 0.051, 0.029]);
-  mesh(T, opening, 'Dark reflective pupil', sphere, pupil, [0, 0.001, 0.020], [0.041, 0.043, 0.021]);
-  mesh(T, opening, 'Light fleck', sphere, shine, [-0.014, 0.013, 0.038], [0.010, 0.010, 0.005]);
-  const fold = cord(T, socket, name + ' closed lid', [
-    [-0.046, 0.006, 0.016], [-0.022, -0.007, 0.025], [0, -0.012, 0.028],
-    [0.022, -0.007, 0.025], [0.046, 0.006, 0.016],
-  ], 0.0045, pupil, 7);
-  fold.castShadow = false;
-  return (blink, sleep = 0) => {
-    opening.visible = sleep < 0.98;
-    opening.scale.y = Math.max(0.015, blink * (1 - sleep));
-    fold.visible = sleep > 0.65;
-  };
-}
-
 function blinking(time, period) {
   const phase = time % period;
   return phase > period - 0.16 ? 1 - 0.94 * Math.sin(Math.PI * (phase - period + 0.16) / 0.16) : 1;
@@ -143,7 +125,15 @@ export function makeTiger(T) {
     const cheek = (1 - s(y, -0.105, -0.043)) * 0.92;
     const chest = s(Math.abs(x), 0.11, 0.23) * (1 - s(y, 0.065, 0.129)) * 0.69;
     const comma = Math.sin(Math.abs(x) * 52 + 1.92 * Math.sin(y * 14.3) + z * 12.8);
-    const ink = s(comma, 0.36, 0.79) * (1 - s(z, 0.193, 0.309));
+    // 虎纹留在额顶和两颊，避开眼眶。额纹随头面弯曲，不用悬在皮毛外的线条。
+    const side=Math.abs(x);
+    const flank=s(comma,.36,.79)*(1-s(z,.042,.154)+s(z,.042,.154)*s(side,.16,.207));
+    const ridge=z+.73*x*x;
+    const bars=Math.min(Math.abs(ridge-.073),Math.abs(ridge-.127),Math.abs(ridge-.176));
+    const brow=(1-s(bars,.005,.019))*(1-s(side,.041,.091));
+    const bridge=(1-s(side,.008,.023))*s(z,.044,.070)*(1-s(z,.177,.206));
+    const forehead=s(y,.060,.110)*(1-s(side,.101,.145))*s(z,.012,.071);
+    const ink=T.MathUtils.lerp(flank,Math.max(brow,bridge),forehead);
     return color.copy(golden).lerp(russet, s(y, 0.047, 0.204) * 0.81)
       .lerp(cream, Math.max(cheek, chest)).lerp(dark, ink * .91);
   }
@@ -157,14 +147,14 @@ export function makeTiger(T) {
     [0.607, 0.144, 0.080, 0.098], [0.628, 0.152, 0.013, 0.018],
   ]), 38, torsoColor);
   mesh(T, body, 'Continuous black and orange tiger saddle', belly, coat);
-  const skull = sculpt(T, denseRings(T, [
+  const skull = sculpt(T, denseRings(T, denseRings(T, [
     [-0.216, 0.010, 0.014, 0.019], [-0.190, 0.023, 0.121, 0.110],
     [-0.131, 0.032, 0.194, 0.174], [-0.054, 0.036, 0.231, 0.198],
     [0.041, 0.024, 0.225, 0.183], [0.127, 0.007, 0.199, 0.149],
     [0.192, -0.020, 0.160, 0.112], [0.254, -0.037, 0.107, 0.078],
     [0.287, -0.040, 0.064, 0.051], [0.306, -0.043, 0.012, 0.014],
-  ]), 32, faceColor);
-  mesh(T, head, 'Sculpted face and forehead stripes', skull, coat);
+  ])), 88, faceColor);
+  const forehead=mesh(T, head, 'Sculpted face and forehead stripes', skull, coat);
   mesh(T, head, 'Tiger dark pink nose', small, nose, [0, -0.036, 0.312], [0.057, 0.036, 0.035]);
   mesh(T, jaw, 'Warm chin', sphere, ivory, [0, -0.041, 0.092], [0.111, 0.051, 0.146]);
   const throat = mesh(T, head, 'Soft shaded mouth opening', sphere, mouth);
@@ -192,10 +182,12 @@ export function makeTiger(T) {
     mesh(T, ear, 'Pale ear center', small, earInner, [0, .035, .034], [.047, .048, .018]);
     mesh(T, ear, 'White rear ear dot', small, ivory, [0, .042, -.037], [.034, .027, .010]);
     ears.push({ sign, ear });
-    eyes.push(eye(T, head, label + ' tiger eye', small, [sign * .120, .036, .160],
-      sign * .57, amber, darkEye, glint));
+    eyes.push(eye(T, head, label + ' tiger eye', small, [sign * .110, .040, .189],
+      sign * .62, amber, darkEye, glint, {face:forehead,rx:.054,ry:.053,depth:.014,tilt:-.44}));
     mesh(T, head, 'Pale whisker pad', small, ivory, [sign * .080, -.070, .270],
       [.085, .055, .068]);
+    cord(T,head,'Tiger mouth corner',[[0,-.075,.302],[sign*.039,-.094,.323],
+      [sign*.077,-.098,.329],[sign*.105,-.088,.332]],.0044,mouth);
     for (const ray of [-1, 0, 1]) {
       const whisker = cord(T, head, 'Soft white tiger whisker', [
         [sign * .116, -.064 + ray * .009, .305], [sign * .177, -.057 + ray * .015, .298],
@@ -277,7 +269,7 @@ export function makeTiger(T) {
     throat.position.set(0, -.102 - voice * .074, .267 + voice * .028);
     throat.scale.set(.105, .014 + voice * .077, .040);
     throat.visible = tongueTip.visible = voice > .068;
-    for (const setEye of eyes) setEye(blinking(time + .40, 4.9) * (1 - voice * .17));
+    for (const setEye of eyes) setEye(blinking(time + .40, 4.9)*(1-voice*.17),0,look+survey*3,notice-scent);
     for (const { sign, ear } of ears) {
       const twitch = calm*s(Math.sin(time*2.2+sign*1.9),.89,1)*Math.sin(time*25);
       ear.rotation.set(bow * -.13 - hearing * .078 + twitch*.102, sign * .16 + look * .15 + hearing * .12,
@@ -333,7 +325,7 @@ export function makePeacock(T) {
   const sphere = new T.SphereGeometry(1, 22, 15);
   const small = new T.SphereGeometry(1, 14, 10);
   const paint = clay(T, '#fff', .59, true);
-  const white = clay(T, '#ece8d5', .71);
+  const white = new T.Color('#ece8d5');
   const eyeRim = clay(T, '#ab9981', .64);
   const pupil = clay(T, '#3d3738', .41);
   const blue = clay(T, '#2f7091', .54);
@@ -381,7 +373,13 @@ export function makePeacock(T) {
     return color.copy(deepBlue).lerp(cobalt, .52 + cool * .29).lerp(blueGreen, metallic * .62);
   }).rotateX(-Math.PI / 2);
   mesh(T, neck, 'Sculpted blue neck', neckSilhouette, paint);
-  mesh(T, head, 'Rounded cobalt head', sphere, blue, [0, .021, -.008], [.089, .092, .111]);
+  // 孔雀眼周的浅羽沿着头皮转向，正脸和侧脸都不会挡住虹膜。
+  const mask=paintSphere(T,(x,y,z)=>{
+    const cheek=Math.hypot((Math.abs(x)-.71)/.39,(y-.18)/.52);
+    return color.copy(blue.color).lerp(cobalt,.57*s(y,-.22,.63))
+      .lerp(white,(1-s(cheek,.80,1.09))*s(z,-.11,.34));
+  },60,40);
+  const crownSkin=mesh(T,head,'Rounded cobalt head',mask,paint,[0,.021,-.008],[.101,.094,.111]);
   mesh(T, head, 'Short gray-gold upper bill', sculpt(T, [
     [.062, -.013, .027, .032], [.095, -.015, .035, .032],
     [.130, -.020, .026, .022], [.168, -.025, .011, .010], [.180, -.027, .003, .004],
@@ -392,11 +390,9 @@ export function makePeacock(T) {
   const eyelids = [];
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    const mark = mesh(T, head, side + ' peafowl cheek mask', small, white,
-      [sign * .069, .026, .046], [.024, .037, .059]);
-    mark.rotation.set(-.20, sign * .29, sign * .10);
     eyelids.push(eye(T, head, side + ' peacock eye', small,
-      [sign * .075, .043, .056], sign * .92, eyeRim, pupil, light, .57));
+      [sign * .055, .041, .081], sign * .64, eyeRim, pupil, light,
+      {face:crownSkin,rx:.026,ry:.028,depth:.007,tilt:-.21}));
   }
   const crown = group(T, head, 'Upright crown quills', [0, .081, -.044]);
   for (const ray of [-2, -1, 0, 1, 2]) {
@@ -552,7 +548,7 @@ export function makePeacock(T) {
     if (taking>0) aimBill(reachX,reachY,reachZ,taking);
     bill.rotation.x = voice * .42 + taking*(1-taking)*.22;
     crown.rotation.x = Math.sin(time * 5.3) * .047 + air * -.27 + rest * -.16;
-    for (const setEye of eyelids) setEye(blinking(time + .52, 4.9), rest);
+    for (const setEye of eyelids) setEye(blinking(time + .52, 4.9),rest,look+survey*3,displayed-taking);
 
     // 先抬羽轴再展开两侧，最低羽尖在地上方通过。
     const raised = s(displayed, 0, .70);

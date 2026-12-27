@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {blink,eye} from './savanna-actors.js';
 import {poseWhale,poseSeahorse,whaleTailBase,whaleTailLift,whaleTailDrift} from './ocean-state.js';
 
 const smooth = T.MathUtils.smoothstep;
@@ -47,13 +48,18 @@ function skin(parent,sections,rows,sides,paint) {
   return on(parent,geometry,vertexSkin);
 }
 
-function eyes(parent,x,y,z,size) {
-  const brown=mat('#65524b'),ink=mat('#1d2934'),glint=mat('#fff3d8');
-  for(const side of [-1,1]){
-    oval(parent,brown,[x,y,side*z],[size*1.23,size*.93,size*.63]);
-    oval(parent,ink,[x+.003,y+.003,side*(z+size*.25)],[size,size*.85,size*.53]);
-    oval(parent,glint,[x+size*.24,y+size*.30,side*(z+size*.70)],[size*.23,size*.21,size*.13]);
-  }
+// 头部保持刚性，按身体表面安放双眼。鲸和海豚能眨眼，鱼类只随水流转动目光。
+export function seaEyes(parent,face,x,y,z,size,kind) {
+  const iris=mat(kind==='horse'||kind==='clown'?'#a55729':'#477184');
+  const pupil=mat('#182936'),glint=mat('#fff8e4'),sides=[-1,1];
+  const looks=sides.map(side=>eye(T,parent,kind+' eye',seed,[x,y,side*z],side<0?Math.PI:0,
+    iris,pupil,glint,{rx:size*1.04,ry:size*(kind==='whale'?.84:.96),depth:size*.19,tilt:0,face}));
+  return a=>{
+    const phase=a.phase??0;
+    const open=kind==='whale'?blink(phase/1.38,6.5):kind==='dolphin'?blink(phase/3.5,4.7):1;
+    const ahead=.29*Math.sin(phase*.56)+.56*(a.pose??0);
+    looks.forEach((look,i)=>look(open,0,sides[i]*ahead,.32*Math.cos(phase*.67)-.56*(a.touch??0)));
+  };
 }
 
 // 截面沿伸展方向逐渐变薄，尾鳍的后缘留缺口，左右胸鳍各长在自己的肩上。
@@ -143,7 +149,7 @@ export function blueWhale(root){
     });
     line(whale,nostril,.011,rim);
   }
-  eyes(whale,.80,-.010,surface(.80,-.010),.053);
+  const look=seaEyes(whale,hull,.825,.072,surface(.825,.072),.078,'whale');
 
   const {x,y}=whaleTailBase;
   const rear=hinge(whale,x,y,0),shoulders=[];
@@ -181,7 +187,7 @@ export function blueWhale(root){
     rear.position.y=whaleTailBase.y+lift;rear.rotation.z=-lift*1.66;
     rear.position.z=drift;rear.rotation.y=drift*1.28;
     shoulders.forEach((p,i)=>{p.rotation.x=(i?1:-1)*(.07*a.sweep+.17*a.pose);});
-    poseWhale(a,whale.rotation);
+    look(a);poseWhale(a,whale.rotation);
   }
   return {pose,hitPoints};
 }
@@ -207,7 +213,7 @@ export function linedSeahorse(root) {
   shape.name='长吻、拱颈和卷尾连成的海马';
   const lip=oval(horse,mat('#936344'),[.367,.204,0],[.014,.025,.028]);
   lip.name='海马吻端';
-  eyes(horse,.083,.371,.082,.030);
+  const look=seaEyes(horse,shape,.082,.371,.082,.037,'horse');
   const crown=mat('#dba661');
   skin(horse,[[-.084,.375,.044,.039],[-.091,.426,.046,.042],[-.087,.470,.037,.039],
     [-.097,.493,.016,.017]],11,16,()=>apricot);
@@ -225,7 +231,7 @@ export function linedSeahorse(root) {
       vertices.setXYZ(i,x-.13*reach,y-.095*reach,rest[i*3+2]);
     }
     vertices.needsUpdate=true;
-    poseSeahorse(a,horse.rotation);
+    look(a);poseSeahorse(a,horse.rotation);
     dorsal.rotation.y=.46*Math.sin(a.phase*2.1);
   };
 }

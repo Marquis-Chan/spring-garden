@@ -1,3 +1,5 @@
+import {eye as sculptEye} from './savanna-actors.js';
+
 // The two actors are modeled in local space with +Z forward and +Y up.
 // The scene controls their root positions, headings and lighting.
 
@@ -282,6 +284,7 @@ export function makeFish(THREE) {
 
   const scales = clay(THREE, '#ffffff', 0.43, true);
   const fin = clay(THREE, '#ffffff', 0.49, true);
+  scales.userData.fishTint = fin.userData.fishTint = true;
   const gill = clay(THREE, '#a65838', 0.62);
   const iris = clay(THREE, '#dc9a4e', 0.43);
   const pupil = clay(THREE, '#46362a', 0.34);
@@ -319,7 +322,7 @@ export function makeFish(THREE) {
     [0.418, 0, 0.008, 0.064, 0.056], [0.453, 0, 0.007, 0.042, 0.039],
     [0.476, 0, 0.005, 0.019, 0.020], [0.48, 0, 0.005, 0.008, 0.010],
   ];
-  solid(THREE, body, 'Shaped fish body', loft(THREE, bodyRings, 32, fishPaint), scales);
+  const trunk=solid(THREE, body, 'Shaped fish body', loft(THREE, bodyRings, 32, fishPaint), scales);
 
   solid(THREE, tailHinge, 'Flexible tail base', loft(THREE, [
     [-0.165, 0, 0, 0.013, 0.028], [-0.12, 0, 0, 0.018, 0.032],
@@ -331,18 +334,12 @@ export function makeFish(THREE) {
     [-0.097, 0, 0.106, 0.015, 0.048], [-0.012, 0, 0.126, 0.012, 0.054],
     [0.062, 0, 0.123, 0.009, 0.031], [0.137, 0, 0.109, 0.005, 0.007],
   ], 18, finPaint), fin);
-  const pectorals = [];
+  const pectorals = [],gaze=[];
 
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    const eyeSocket = group(THREE, body, side + ' fish eye', [sign * 0.073, 0.041, 0.348]);
-    eyeSocket.rotation.set(-0.39, sign * 0.94, 0);
-    solid(THREE, eyeSocket, 'Gold eye ring', eye, iris, [0, 0, 0],
-      [0.035, 0.034, 0.024]);
-    solid(THREE, eyeSocket, 'Glossy fish pupil', eye, pupil, [0, 0.002, 0.018],
-      [0.026, 0.026, 0.014]);
-    solid(THREE, eyeSocket, 'Fish eye catchlight', eye, light, [-0.008, 0.010, 0.029],
-      [0.007, 0.007, 0.005]);
+    gaze.push(sculptEye(THREE,body,side+' fish eye',eye,[sign*.072,.032,.346],sign*1.31,
+      iris,pupil,light,{rx:.033,ry:.032,depth:.007,tilt:-.42,face:trunk}));
     line(THREE, body, side + ' gill crease', [
       [sign * 0.061, 0.077, 0.275],
       [sign * 0.096, 0.040, 0.248],
@@ -383,6 +380,7 @@ export function makeFish(THREE) {
 
   function pose({ tail: stroke = 0, dive = 0, time = 0 } = {}) {
     const sway = Math.sin(time * 4.5);
+    gaze.forEach(look=>look(1,0,.32*stroke,-.8*dive));
     body.rotation.x = dive * 0.42;
     body.rotation.z = -stroke * 0.12 + sway * 0.031;
     tailHinge.rotation.y = stroke * 0.62 + sway * 0.14;

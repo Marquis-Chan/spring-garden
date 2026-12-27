@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {makeSnowGuest} from './snow-guest.js';
 import {createPlayKeys} from './play-keys.js';
+import {createPlayJoy,playJoyCue} from './play-joy.js';
 import {makePlaySound,playSounds} from './play-sounds.js';
 import {groundHeight,makeDiorama} from './diorama.js';
 import {fillWaterSpray,waterSampleRate} from './water-sound.js';
@@ -188,6 +189,7 @@ function audioPlayer(){
 }
 function setup(renderer){
  const scene=new T.Scene();
+ const joy=createPlayJoy($('habitat'));
  const camera=new T.OrthographicCamera(-7,7,4,-4,.1,55);
  const sky=new T.HemisphereLight('#f8ebc8','#679278',2.21);
  const key=new T.DirectionalLight('#ffedca',3.05);
@@ -207,6 +209,7 @@ function setup(renderer){
  const ranchEvents=[];
  let restingRanchTarget=null;
  const ranch=createRanch(event=>{
+  celebrate('ranch',event);
   ranchEvents.push({...event,time:ranch.time});if(ranchEvents.length>90)ranchEvents.shift();
   if(event.type==='ranch-call')playHere('ranch',event.kind==='dog'?'dog':'ranch-'+event.kind,event.index);
   if(event.type==='ranch-sleep'){
@@ -457,6 +460,7 @@ function setup(renderer){
   if(event.type==='hop'&&event.phase==='start'&&!event.routine)notes.textContent='兔子跳起来了';
  });
  const orchard=createOrchard(event=>{
+  celebrate('orchard',event);
   orchardEvents.push({...event,time:orchard.time});
   if(orchardEvents.length>55)orchardEvents.shift();
   garden.react(event,orchard.time);
@@ -475,6 +479,7 @@ function setup(renderer){
   if(event.type==='apple-basket')notes.textContent='苹果进篮子了';
  },{groundAt:groundHeight});
  const family=createOrchardRabbits(event=>{
+  celebrate('orchard',event);
   orchardEvents.push({...event,time:family.time});
   if(orchardEvents.length>55)orchardEvents.shift();
   garden.react(event,family.time);
@@ -485,6 +490,7 @@ function setup(renderer){
   if(event.type==='carrot-eat')notes.textContent='小兔吃到了胡萝卜，另一只凑近来看';
  },{groundAt:groundHeight});
  const savanna=createSavanna(event=>{
+  celebrate('savanna',event);
   savannaEvents.push({...event,time:savanna.time});
   if(savannaEvents.length>68)savannaEvents.shift();
   grassland.react(event,savanna.time);
@@ -499,6 +505,7 @@ function setup(renderer){
   if(event.type==='lion-returns-pod')notes.textContent='狮子把果荚拨回来了';
  });
  const river=createRiver(event=>{
+  celebrate('river',event);
   riverEvents.push({...event,time:river.time});
   if(riverEvents.length>80)riverEvents.shift();
   if(event.type==='duckling-call')quack('river',event.index);
@@ -515,6 +522,7 @@ function setup(renderer){
   if(event.type==='river-duck-ripple')bank.splash(event.x,event.z,river.time);
  },{groundAt:groundHeight});
  const woodland=createWoodland(event=>{
+  celebrate('grove',event);
   woodlandEvents.push({...event,time:woodland.time});
   if(woodlandEvents.length>80)woodlandEvents.shift();
   timber.react(event,woodland.time);
@@ -527,6 +535,7 @@ function setup(renderer){
   }
  },{groundAt:groundHeight});
  const asia=createAsia(event=>{
+  celebrate('asia',event);
   asiaEvents.push({...event,time:asia.time});
   if(asiaEvents.length>90)asiaEvents.shift();
   if(event.type.endsWith('-call'))playHere('asia',event.type.slice(0,-5));
@@ -560,6 +569,7 @@ function setup(renderer){
  });
  const bambooEvents=[];
  const bamboo=createBamboo(event=>{
+  celebrate('bamboo',event);
   bambooEvents.push({...event,time:pond.time});
   if(bambooEvents.length>75)bambooEvents.shift();
   if(event.type==='panda-call')playHere('bamboo','panda',1);
@@ -579,6 +589,7 @@ function setup(renderer){
   if(event.type==='sleep'){sleepAt=pond.time;sleeper='macaw';notes.textContent='金刚鹦鹉在枝上睡觉';}
  });
  const rainforest=createRainforest(event=>{
+  celebrate('rainforest',event);
   if(event.type==='drop-banana-drop')macaw.onBananaDrop();
   rainforestEvents.push({...event,time:rainforest.time});
   if(rainforestEvents.length>90)rainforestEvents.shift();
@@ -603,6 +614,7 @@ function setup(renderer){
  });
  const iceEvents=[];
  const ice=createIce(event=>{
+  celebrate('ice',event);
   iceEvents.push({...event,time:ice.time});
   if(iceEvents.length>40)iceEvents.shift();
   if(event.type==='polar-bear-call')playHere('ice','polar-bear');
@@ -721,7 +733,7 @@ function setup(renderer){
   snowGuest.enter(fromMode,next,air.kind);
   snowTarget=null;
   weatherFocusUntil=0;weatherDemo=false;
-  if(next!==fromMode){playKeys.reset();audio.clear();duckVoiceScene=null;sleepAt=-Infinity;}
+  if(next!==fromMode){joy.clear();playKeys.reset();audio.clear();duckVoiceScene=null;sleepAt=-Infinity;}
   if(fromMode==='overview'&&next==='overview')atlasPosition=null;
   if(fromMode==='river'&&next!=='river')river.returnToothbrush();
   if(fromMode==='orchard'&&next!=='orchard'){
@@ -770,6 +782,55 @@ function setup(renderer){
  const peacockScreen=p=>point(p.x,p.y+.58,p.z+.13);
  const worldScreen=p=>point(p.x,p.y,p.z);
  const nodeScreen=node=>worldScreen(node.getWorldPosition(fanPosition));
+ // 开心表情从角色头顶升起。每帧重取锚点，站起扑穗子、跷跷板落下或镜头移动时都跟着走。
+ function celebrate(place,event){
+  const kind=playJoyCue(event);
+  if(!kind||travel||!onStage(place))return;
+  if(nightGoal&&['orchard','ice','bamboo','ranch'].includes(place))return;
+  const unit=()=>playHeight/rig.height;
+  const scale=clamp(unit()/110,mode==='overview'?.58:.79,1.30);
+  function above(anchor,height,size=1){
+   joy.show(kind,()=>{
+    if(!onStage(place))return null;
+    const p=anchor();
+    return {x:p.x,y:p.y-unit()*height};
+   },scale*size);
+  }
+  if(place==='river'){
+   joy.show(kind,()=>{
+    const h=river.hippo,px=unit();
+    return {...point(h.x,h.y+.36,h.z+.31),rx:px*.99,ry:px*.79};
+   },scale);
+  }else if(place==='orchard'){
+   if(event.type==='dog-sniff'){
+    const d=orchard.dog;
+    above(()=>point(d.x+.36*Math.sin(d.yaw),d.y,d.z+.36*Math.cos(d.yaw)),.88,.8);
+   }else if(event.type==='carrot-eat'){
+    const rabbit=family.rabbits[event.index];
+    above(()=>orchardRabbitScreen(rabbit),.13,.78);
+   }else above(()=>nodeScreen(cat.head),.30);
+  }else if(place==='savanna'){
+   const l=savanna.lion;
+   above(()=>point(l.x+.43*Math.sin(l.yaw),l.y,l.z+.43*Math.cos(l.yaw)),1.17);
+  }else if(place==='bamboo'){
+   above(()=>worldScreen(bambooView.point(event.animal??'panda-right',fanPosition)),.34);
+  }else if(place==='ice'){
+   above(()=>worldScreen(iceView.bearScreenPoint(fanPosition)),.34);
+  }else if(place==='rainforest'){
+   if(event.reason==='slide-land'||event.type==='ground-monkey-fed')above(()=>nodeScreen(groundMonkey.mouth.parent),.29,.89);
+   else if(event.animal==='sloth')above(()=>nodeScreen(sloth.face),.28,.78);
+   else above(()=>nodeScreen(toucan.beak.parent),.20,.78);
+  }else if(place==='asia'){
+   if(event.type==='peacock-fed')above(()=>nodeScreen(peacock.bill.parent),.27,.79);
+   else above(()=>nodeScreen(bear.mouth.parent),.34,.84);
+  }else if(place==='grove'){
+   const s=woodland.squirrel;
+   above(()=>point(s.x,s.y,s.z),.60,.75);
+  }else if(place==='ranch'){
+   const t=ranchView.targets.find(t=>t.kind==='ranch-'+event.kind&&t.index===event.index);
+   if(t)above(()=>worldScreen(ranchView.point(t)),t.kind==='ranch-hen'?.25:.39,.79);
+  }
+ }
  const brushScreen=(u,v=0)=>worldScreen(hippo.brushRail(u,v,toothPosition));
  const brushing=()=>mode==='river'&&river.toothbrush.phase!=='rest';
  function guideCatToy(x,y){
@@ -783,6 +844,7 @@ function setup(renderer){
  }
  function guideToothbrush(x,y){
   if(river.toothbrush.phase!=='active')return;
+  playKeys.cancelPending();
   const left=brushScreen(-1),right=brushScreen(1);
   const dx=right.x-left.x,dy=right.y-left.y,length=Math.hypot(dx,dy);
   if(length<1)return;
@@ -1472,6 +1534,7 @@ function setup(renderer){
  for(const event of ['pointerup','pointercancel','lostpointercapture'])cloud.addEventListener(event,releaseCloud);
  cloud.onclick=ev=>{if(ev.detail===0)toggleCloudPin();};
  function switchDayNight(){
+  joy.clear();
   playKeys.reset();
   pond.leaveBubbles();
   nightGoal=1-nightGoal;collectWaking();
@@ -1512,7 +1575,7 @@ function setup(renderer){
   if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||
    event.target?.closest?.('#weather-choices,#weather-shelf,#surface-light,input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
   if(escape){
-   if(!event.repeat&&playKeys.leave(mode))event.preventDefault();
+   if(!event.repeat&&playKeys.leave(mode)){joy.clear();event.preventDefault();}
    return;
   }
   event.preventDefault();
@@ -1811,6 +1874,7 @@ function setup(renderer){
   const focalPoint=air.kind==='clear'?null:stories.focus()?.point??localWeather.targets(mode)[0]?.point;
   weatherWorld.update({view:mode,rig,weather:air,dt,frameSeconds:elapsed,night,shade,windowAge,reduced:quiet.matches,travel:!!travel,focus:focalPoint,targets,width,playTop,playHeight});
   restShadows.tick(onStage);
+  joy.tick(dt,quiet.matches);
   renderer.render(scene,camera);frames++;
   paintHints(targets,hover);
   if(!ready){ready=true;root.classList.add('ready');}
@@ -1828,7 +1892,7 @@ function setup(renderer){
   };
   return {
    ready,frames,width,height,playTop,playHeight,time:pond.time,night,shade,cover,cloud:{x:cloudX,y:cloudY,pin},
-   snowGuest:snowGuest.inspect(),
+   snowGuest:snowGuest.inspect(),joy:joy.inspect(),
    weather:{...air,snowStyle:snowStyle(mode==='overview'?atlasFocus:mode),world:weatherWorld.inspect(),stories:stories.inspect?.(),local:localWeather.inspect?.(),
     focus:focus?describe(focus):null,targets:[...localTargets,...stories.targets()].map(describe)},
    frog:{...f,screen:point(f.x,f.y+.47,f.z)},fish:{...g,screen:point(g.x,g.y+.02,g.z)},

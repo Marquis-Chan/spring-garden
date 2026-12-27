@@ -74,6 +74,28 @@ function cord(T, parent, name, points, radius, material, sections = 8) {
 }
 
 // 眼面顺着颊骨转向侧面。眨眼时沿同一张脸收拢，睡着时只留下弯眼线。
+// 瞳孔和亮点沿眼球一起追物，眼眶边缘在脸上保持不动，眨眼时一起收进眼睑。
+function petGaze(T, geometry, samples, depth, cx, cy, cz, standOff, eye, lid) {
+  const positions=geometry.attributes.position;
+  let lastOpen=1,lastX=0,lastY=0;
+  return (sleep,blink,gazeX,gazeY)=>{
+    const aperture=(1-sleep)*blink;
+    eye.visible=aperture>.16;
+    lid.visible=!eye.visible;
+    if(!eye.visible)return;
+    const sx=Math.round(T.MathUtils.clamp(gazeX,-1,1)*16)*.00074;
+    const sy=Math.round(T.MathUtils.clamp(gazeY,-1,1)*16)*.00054;
+    if(Math.abs(aperture-lastOpen)<.003&&sx===lastX&&sy===lastY)return;
+    lastOpen=aperture;lastX=sx;lastY=sy;
+    samples.forEach(([x,tilt,height,bulge,weight],i)=>{
+      const u=x+sx*weight,y=tilt+(height+sy*weight)*aperture;
+      positions.setXYZ(i,u,y,depth(cx+u,cy+y)+standOff+(bulge-standOff)*aperture-cz);
+    });
+    positions.needsUpdate=true;
+    geometry.computeVertexNormals();
+  };
+}
+
 function catEye(T, head, side, sign, depth, painted, ink) {
   const x0=sign*.119, y0=.048, z0=depth(x0,y0);
   const socket=group(T,head,side+' cat eye socket',[x0,y0,z0]);
@@ -84,15 +106,15 @@ function catEye(T, head, side, sign, depth, painted, ink) {
   const rings=18,segments=64;
   for(let row=0;row<=rings;row++)for(let j=0;j<segments;j++){
     const radius=row/rings,a=2*Math.PI*j/segments,u=radius*Math.cos(a),v=radius*Math.sin(a);
-    const x=.061*u, tilt=sign*.009*u, height=.048*v*(1-.49*u*u);
+    const x=.061*u, tilt=sign*.007*u, height=.048*v*(1-.39*u*u);
     const bulge=.002+.011*(1-radius*radius);
-    samples.push([x,tilt,height,bulge]);
+    samples.push([x,tilt,height,bulge,1-smooth(radius,.40,.95)]);
     positions.push(x,tilt+height,depth(x0+x,y0+tilt+height)+bulge-z0);
     const edge=Math.hypot(u*1.10,v);
     shade.copy(jade).lerp(gold,.38*(1-v)*.5).lerp(irisEdge,.63*smooth(edge,.62,.99));
-    shade.lerp(dark,1-smooth(Math.hypot((u+.06*sign)/.43,v/.84),.86,1));
+    shade.lerp(dark,1-smooth(Math.hypot((u+.06*sign)/.52,v/.85),.86,1));
     shade.lerp(dark,smooth(radius,v>0?.84:.90,.98));
-    shade.lerp(shine,1-smooth(Math.hypot((u+.21)/.135,(v-.34)/.16),.75,1.2));
+    shade.lerp(shine,1-smooth(Math.hypot((u+.21)/.17,(v-.34)/.18),.75,1.2));
     colors.push(shade.r,shade.g,shade.b);
     if(row<rings){
       const current=row*segments+j,next=row*segments+(j+1)%segments;
@@ -104,21 +126,10 @@ function catEye(T, head, side, sign, depth, painted, ink) {
   geometry.setIndex(indices);geometry.computeVertexNormals();
   const eye=mesh(T,socket,'Almond cat eye',geometry,painted);
   const lid=cord(T,socket,'Sleeping cat eyelid',[-1,-.5,0,.5,1].map(u=>{
-    const x=.06*u,y=sign*.009*u-.008*(1-u*u);
+    const x=.06*u,y=sign*.007*u-.008*(1-u*u);
     return [x,y,depth(x0+x,y0+y)+.003-z0];
   }),.0036,ink);
-  let last=1;
-  return (sleep,blink)=>{
-    const aperture=(1-sleep)*blink;
-    eye.visible=aperture>.055;lid.visible=aperture<.21;
-    if(!eye.visible||Math.abs(aperture-last)<.003)return;
-    last=aperture;
-    samples.forEach(([x,tilt,height,bulge],i)=>{
-      const y=tilt+height*aperture;
-      vertices.setXYZ(i,x,y,depth(x0+x,y0+y)+.002+(bulge-.002)*aperture-z0);
-    });
-    vertices.needsUpdate=true;geometry.computeVertexNormals();
-  };
+  return petGaze(T,geometry,samples,depth,x0,y0,z0,.002,eye,lid);
 }
 
 // 猫腿用一层连续的皮毛包住肩、膝和踝。抬爪或收腹时，白袜随小腿弯曲。
@@ -268,13 +279,13 @@ function corgiEye(T,head,sign,depth,material,ink){
     const r=row/rows,a=2*Math.PI*j/segments,u=r*Math.cos(a),v=r*Math.sin(a);
     const x=ex+rx*u,dy=ry*v*(1-.20*u*u)-sign*.003*u;
     const bulge=.0014+.011*(1-r*r);
-    coords.push([x,dy,bulge]);
+    coords.push([x,ey,dy,bulge,1-smooth(r,.40,.97)]);
     position.push(x,ey+dy,depth(x,ey+dy)+bulge);
     const radius=Math.hypot((u+sign*.05)*1.25,v*.94);
     shade.copy(iris).multiplyScalar(.90-.17*v).lerp(rim,.90*smooth(radius,.74,.96))
       .lerp(pupil,1-smooth(radius,.43,.56)).lerp(rim,smooth(r,.88,.99));
     const fleck=Math.hypot((u+.22)*.92,v-.31);
-    shade.lerp(shine,1-smooth(fleck,.105,.18));
+    shade.lerp(shine,1-smooth(fleck,.126,.211));
     colors.push(shade.r,shade.g,shade.b);
     if(row<rows){const n=row*segments+j,k=row*segments+(j+1)%segments;faces.push(n,n+segments,k+segments,n,k+segments,k);}
   }
@@ -285,18 +296,7 @@ function corgiEye(T,head,sign,depth,material,ink){
     const x=ex+rx*u,y=ey-.006*(1-u*u)+sign*.0035*u;
     return [x,y,depth(x,y)+.002];
   }),.0038,ink);
-  let previous=1;
-  return (sleep,blink)=>{
-    const aperture=(1-sleep)*blink;
-    eye.visible=aperture>.055;fold.visible=aperture<.20;
-    if(!eye.visible||Math.abs(previous-aperture)<.004)return;
-    previous=aperture;
-    coords.forEach(([x,dy,h],i)=>{
-      const y=ey+dy*aperture;
-      attr.setXYZ(i,x,y,depth(x,y)+.0014+(h-.0014)*aperture);
-    });
-    attr.needsUpdate=true;geo.computeVertexNormals();
-  };
+  return petGaze(T,geo,coords,depth,0,0,0,.0014,eye,fold);
 }
 
 export function makeCorgi(T) {
@@ -447,17 +447,19 @@ export function makeCorgi(T) {
     body.position.y = 0.376 - rest * 0.166 + inhale * (1-.58*rest) + bounce;
     body.rotation.set(noseDown * 0.04 - voice * 0.052, 0, Math.sin(stride) * run * 0.014);
     head.position.set(rest * 0.039, 0.188 - noseDown * 0.130 - rest * 0.048, 0.377 - rest * 0.027);
+    const alert=(1-rest)*(1-run)*(1-noseDown)*(1-voice);
+    const tilt=.103*Math.sin(time*1.64)*Math.max(0,Math.cos(time*.94-.48))**4*alert;
     head.rotation.set(noseDown * 0.66 - voice * 0.16 + rest * 0.31 + run * Math.sin(stride * 2) * 0.033,
-      rest * 0.27, rest * -0.16);
+      rest * 0.27-.28*tilt, rest * -0.16+tilt);
     jaw.rotation.x=(1-rest)*(.105+.055*run+.012*Math.sin(time*2.6))*(1-noseDown)+voice*.36;
     shapeMouth(jaw.rotation.x);mouthGap.visible=jaw.rotation.x>.020;tongueTip.visible=voice>.19;
     tail.rotation.set(rest * -0.19, Math.sin(time * (5 + run * 4)) * (0.14 + run * 0.38) * (1 - rest), 0);
     for (const { sign, ear } of ears) {
       ear.rotation.set(-0.08 - rest * 0.53 + run * Math.sin(stride + sign) * 0.062,
-        sign * 0.19-.46*listenRain, sign * (-0.23 - rest * 0.19)+.21*listenRain);
+        sign * 0.19-.46*listenRain, sign * (-0.23 - rest * 0.19)+.21*listenRain+tilt*.69);
     }
     const blink = blinking(time, 4.9, 0.16);
-    for (const closeEye of eyes) closeEye(rest, blink);
+    for (const closeEye of eyes) closeEye(rest, blink,-4*tilt-.44*listenRain,.41*voice-.86*noseDown);
 
     const floor=groundAt?.(x,z)??0;
     legs.forEach((place,i)=>{
@@ -789,8 +791,8 @@ export function makeCat(T) {
     ears.push({ sign, ear });
     eyes.push(catEye(T,head,side,sign,depth,painted,lip));
     mesh(T,head,side+' pale muzzle pad',sphere,cream,[sign*.052,-.055,.159],[.078,.055,.051]);
-    cord(T,head,'Cat lip',[[0,-.045,.208],[sign*.006,-.061,.204],[sign*.021,-.076,.202],
-      [sign*.041,-.080,.202],[sign*.065,-.075,.201]],.0034,lip);
+    cord(T,head,'Cat lip',[[0,-.045,.209],[sign*.009,-.063,.209],[sign*.027,-.075,.21],
+      [sign*.048,-.076,.21],[sign*.069,-.064,.208]],.0037,lip);
     for (const stroke of [-1, 0, 1]) {
       const x=.091-.007*Math.abs(stroke),y=-.057+stroke*.014;
       const z=.159+.051*Math.sqrt(1-((x-.052)/.078)**2-((y+.055)/.055)**2);
@@ -868,10 +870,12 @@ export function makeCat(T) {
     tail.rotation.order=hideCrouch>.01?'YXZ':'XYZ';
     tail.rotation.x-=1.05*hideCrouch;tail.rotation.y+=1.37*hideCrouch*hideSide;
     const blink = blinking(time + 0.61, 5.2, 0.16);
-    for (const closeEye of eyes) closeEye(rest, blink);
+    for (const closeEye of eyes) closeEye(rest, blink, gaze*.86-hidePeek*hideSide*.48,
+      .72*lookUp-.72*gazeDown-.48*toyRear);
     for (const { sign, ear } of ears) {
       ear.rotation.set(rest * -0.41 - swat * 0.055, sign * 0.09 + gaze * 0.085,
         sign * (-0.089 - rest * 0.20));
+      ear.rotation.y+=sign*(1-rest)*(.19*toyCoil-.21*toyLunge+.13*Math.max(0,Math.cos(time*2+sign))**18);
       if(sign===hideSide)ear.rotation.z+=hideCrouch*.12*Math.sin(time*5.4);
     }
     for (const { sign, front, place } of legs) {

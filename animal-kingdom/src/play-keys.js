@@ -42,7 +42,7 @@ export function createPlayKeys({bamboo,orchard,river,savanna,ice,rainforest,pond
     break;
    case 'brush':
     if(river.toothbrush.phase==='opening')return false;
-    if(river.toothbrush.phase==='active')river.strokeWithKey();
+    if(river.toothbrush.phase==='active')return river.strokeWithKey();
     break;
    case 'pod':
     if(savanna.seedPod.phase!=='ready')return false;

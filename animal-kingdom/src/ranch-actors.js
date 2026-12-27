@@ -14,11 +14,6 @@ const obj=(g,n,p)=>group(T,g,n,p);
 const oval=(g,n,mat,p,s,geo=ball)=>mesh(T,g,n,geo,mat,p,s);
 const smooth=T.MathUtils.smoothstep;
 
-function softEye(parent,side,pos,size){
- const g=obj(parent,'眼部',pos);g.scale.setScalar(size);
- return eye(T,g,'眼睛',small,[0,0,0],side*1.10,iris,ink,glint);
-}
-
 function smoothBody(rows,paint){
  // 通过肩、腰、髋截面形成一整张带花纹的皮，侧面轮廓和斑纹同时变形。
  const radii=new T.CatmullRomCurve3(rows.map(r=>new T.Vector3(r[1],r[2],r[3])),false,'catmullrom',.42);
@@ -153,7 +148,7 @@ function grazer(kind,index){
  },48,32);
  const skull=oval(head,'额头和脸颊',lamb?skin:velvet,[0,0,0],
   lamb?[.143,.145,.158]:[.202,.193,.205],face);skull.rotation.x=.12;
- if(lamb)oval(head,'前额的卷毛',velvet,[0,.106,-.008],[.129,.078,.136],wool);
+ if(lamb)oval(head,'前额的卷毛',velvet,[0,.118,-.021],[.138,.076,.126],wool);
  const bridge=oval(head,'连到鼻端的脸骨',skin,lamb?[0,-.031,.10]:[0,-.081,.167],
   lamb?[.105,.111,.14]:[.146,.157,.205]);bridge.rotation.x=.27;
  const snout=oval(head,'鼻镜',lamb?horn:nose,lamb?[0,-.070,.215]:[0,-.149,.323],
@@ -169,7 +164,11 @@ function grazer(kind,index){
    lamb?[.108,.046,.056]:[.14,.070,.068]);
   oval(ear,'耳心',rose,lamb?[s*.084,-.011,.037]:[s*.119,.004,.046],
    lamb?[.072,.030,.025]:[.093,.043,.024],small);ears.push({ear,s});
-  eyes.push(softEye(head,s,lamb?[s*.118,.032,.093]:[s*.161,.034,.127],lamb?.41:.64));
+  // 眼睛在额骨和鼻梁交界处，眼缘也要贴住脸，幼羊的眼睛更圆。
+  eyes.push(eye(T,head,'眼睛',small,lamb?[s*.103,.042,.100]:[s*.142,.044,.136],
+   s*(lamb?.78:.79),iris,ink,glint,lamb?
+    {face:[skull,bridge],rx:.033,ry:.035,depth:.008,tilt:-.28}:
+    {face:[skull,bridge],rx:.043,ry:.041,depth:.010,tilt:-.23}));
   if(!lamb&&index===0){
    const hornShape=closedShape(T,[[0,0,.039,.043],[.025,.019,.036,.041,s*.014],
     [.040,.049,.027,.030,s*.029],[.047,.082,.015,.020,s*.037],[.043,.103,.004,.006,s*.035]],16);
@@ -194,7 +193,8 @@ function grazer(kind,index){
   body.rotation.x=eat*.095+step*.016*Math.cos(stride*2);
   shoulder.rotation.order='YXZ';shoulder.rotation.set(eat*(lamb?1.31:1.23)+rest*.29-call*.16,.29*look+.26*rest,0);
   head.rotation.x=-eat*(lamb?.47:.52)+call*-.13+.024*Math.sin(phase*1.5)*active;
-  for(const shut of eyes)shut(blink(phase,5.2),sleep);
+  head.rotation.z=(lamb?.11:.067)*look*active*(1-eat);
+  for(const shut of eyes)shut(blink(phase+(lamb?.76:0),5.2),rest,look*.7,-eat+.35*display);
   for(const {s,ear} of ears){
    ear.rotation.z=s*((lamb?-.19:-.07)-.18*rest+.35*display+.035*Math.sin(phase*1.7+s)*active);
    ear.rotation.y=-s*(.11+.23*look);
@@ -247,8 +247,19 @@ function chicken(kind,index){
  const hackle=oval(neck,'层叠颈羽',young?gold:male?straw:auburn,[0,young?.064:.115,.026],
   young?[.108,.11,.116]:[.122,.197,.129]);hackle.rotation.x=.17;
  const head=obj(neck,'朝前的鸡头',[0,young?.179:male?.299:.247,.067]);
- oval(head,'带绒的脸',young?gold:male?auburn:straw,[0,0,0],
-  young?[.144,.138,.138]:[.111,.113,.117]);
+ const chickBlush=new T.Color('#eb9261');
+ const face=young?paintSphere(T,(x,y,z)=>{
+  const warmth=smooth(y,-.65,.74);
+  const blush=smooth(.31-Math.hypot(Math.abs(x)-.61,y+.17),0,.25)*Math.max(0,z);
+  return tone.copy(belly).lerp(warm,warmth).lerp(chickBlush,.92*blush);
+ },36,24):ball;
+ const skull=oval(head,'带绒的脸',young?velvet:male?auburn:straw,[0,0,0],
+  young?[.144,.138,.138]:[.111,.113,.117],face);
+ if(young)for(const s of [-1,1]){
+  const tuft=oval(head,'两绺朝后翘的小绒毛',gold,[s*.014,.128,-.005],
+   [.014,s>0?.037:.029,.019],small);
+  tuft.rotation.set(-.67,0,s>0?-.49:.18);
+ }
  if(!young)comb(head,male?1:.53);
  const eyes=[];
  const beakRows=[[-.018,-.002,.045,.037],[.015,.003,.048,.035],[.051,.003,.037,.023],[.094,-.004,.018,.016],[.117,-.014,.002,.004]];
@@ -260,7 +271,10 @@ function chicken(kind,index){
  mesh(T,jaw,'下喙边缘',closedShape(T,[[-.016,.003,.038,.019],[.028,0,.038,.015],[.070,-.003,.021,.013],[.096,.005,.002,.003]],16),straw);
  const tip=obj(beakRoot,'谷粒触点',[0,-.014,.118]);
  for(const s of [-1,1]){
-  eyes.push(softEye(head,s,young?[s*.118,.028,.069]:[s*.086,.030,.069],young?.36:.28));
+  eyes.push(eye(T,head,'眼睛',small,young?[s*.077,.020,.115]:[s*.071,.021,.087],
+   s*(young?.54:.72),iris,ink,glint,young?
+    {face:skull,rx:.029,ry:.032,depth:.008,tilt:-.14}:
+    {face:skull,rx:.023,ry:.024,depth:.006,tilt:-.15}));
   if(!young)oval(beakRoot,'下垂的肉髯',combRed,[s*.020,-.069,.001],
    male?[.033,.062,.028]:[.025,.030,.023],small);
  }
@@ -308,7 +322,8 @@ function chicken(kind,index){
   neck.rotation.order='YXZ';neck.rotation.set((young?1.15:male?1.29:1.32)*feed-.25*show+rest*.24,look*.55+rest*1.13,-rest*.17);
   head.rotation.x=-.65*feed+.034*Math.sin(phase*4)*awake-.23*call;
   jaw.rotation.x=.67*call+.19*feed;tail.rotation.x=.11*show+.07*Math.sin(phase*2)*awake;
-  for(const shut of eyes)shut(blink(phase,4.2),sleep);
+  head.rotation.z=(young?.14:.082)*look*awake*(1-feed);
+  for(const shut of eyes)shut(blink(phase+(young?1.54:male?.93:.27),4.2),rest,look*.62,.38*show-feed);
   for(const {s,wing} of wings){
    wing.rotation.set(.12*rest-.10*show,s*.19*show,s*(.15*rest+show*(.59+.22*Math.sin(time*10))));
   }

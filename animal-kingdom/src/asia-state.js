@@ -573,6 +573,7 @@ export function createAsia(emit = () => {}, { groundAt = () => asiaPoints.floor,
       feed.index++;
       feed.hit = false;
       if (feed.index === feed.queue.length) {
+        if (active && !night) emit({type:'peacock-fed'});
         feed.phase = 'return';
         feed.from = position(peacock);
       }

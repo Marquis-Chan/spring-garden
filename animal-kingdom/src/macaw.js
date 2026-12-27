@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {branch} from './grove-diorama.js';
-import {blink, closedShape, group, mesh, paintSphere, tube} from './savanna-actors.js';
+import {blink, closedShape, eye, group, mesh, paintSphere, tube} from './savanna-actors.js';
 import {sleepStep, clamp, ease, mix} from './state.js';
 
 export const macawPerches=[
@@ -122,18 +122,19 @@ const billShape=closedShape(T,[[0,.016,.076,.061],[.052,.037,.082,.088],[.103,.0
 function makeBird(root){
  const actor=group(T,root,'绯红金刚鹦鹉'),trunk=group(T,actor,'肩胸'),head=group(T,trunk,'额颊与上喙');
  mesh(T,trunk,'绯红前胸与深红背羽',plumage,bodyTone,[0,0,-.018],[.158,.204,.213]);
- oval(head,'绯红头顶',scarlet,0,.005,-.028,.141,.141,.149);
- oval(head,'朱红额羽',vermilion,0,.061,.035,.127,.089,.115);
- oval(head,'红色喉羽',throat,0,-.064,.054,.117,.079,.104);
+ // 把奶白色面盘直接画在头羽上，正脸可看到两只眼，侧面保留绯红的额羽和后脑。
+ const color=new T.Color(),smooth=T.MathUtils.smoothstep;
+ const cap=paintSphere(T,(x,y,z)=>{
+  const cheek=Math.hypot((Math.abs(x)-.84)/.44,(y-.014)/.60);
+  return color.copy(throat.color).lerp(scarlet.color,smooth(y,-.82,.19))
+   .lerp(vermilion.color,smooth(y,.1,.84)*.68)
+   .lerp(skin.color,(1-smooth(cheek,.88,1.04))*smooth(z,-.16,.07));
+ },62,42);
+ const face=mesh(T,head,'绯红头顶',cap,bodyTone,[0,.005,.003],[.158,.151,.165]);
  const gaze=[];
  for(const side of [-1,1]){
-  const face=group(T,head,'裸露的奶白色脸颊',[side*.103,.008,.046]);face.rotation.y=side*.42;
-  oval(face,'脸颊',skin,0,0,.005,.048,.094,.104);
-  const eye=group(T,face,'金色眼圈',[side*.039,.038,.044]);
-  oval(eye,'眼圈',eyeGold,0,0,0,.020,.027,.024);
-  oval(eye,'瞳仁',black,side*.012,0,.008,.014,.021,.017);
-  oval(eye,'眼神光',white,side*.022,.006,.015,.005,.006,.005);
-  gaze.push(eye);
+  gaze.push(eye(T,head,'金色眼圈',sphere,[side*.107,.041,.122],side*.76,eyeGold,black,white,
+   {face,rx:.031,ry:.033,depth:.009,tilt:-.23,ring:eyeGold.color}));
  }
  mesh(T,head,'向下弯曲的象牙色上喙',billShape,ivory,[0,-.008,.110]);
  const jaw=group(T,head,'短下喙',[0,-.061,.105]);
@@ -177,7 +178,7 @@ function makeBird(root){
   head.rotation.set(s.bow+(.024+.018*Math.sin(s.time*9))*s.preen,
    mix(s.look,2.15-.019*Math.sin(s.time*7),s.preen),.37*s.preen);
   jaw.rotation.x=.60*s.bill;
-  gaze.forEach(e=>{e.scale.y=Math.max(.075,blink(s.time,4.7)*(1-s.sleep));});
+  gaze.forEach(set=>set(blink(s.time,4.7),s.sleep,s.look,-s.bow));
   for(const {shoulder,wrist,side} of wings){
    const spread=clamp(s.stretch+(side>0?.42*s.preen:0));
    shoulder.rotation.order='ZYX';

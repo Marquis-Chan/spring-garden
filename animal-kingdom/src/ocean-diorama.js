@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {blueWhale,linedSeahorse} from './ocean-sculpt.js';
+import {blueWhale,linedSeahorse,seaEyes} from './ocean-sculpt.js';
 import {oceanPoints,oceanStarLedge,kelpBlade,wakeRadius,poseSwimmer} from './ocean-state.js';
 
 const pigment=(color,roughness=.54)=>new T.MeshStandardMaterial({color,roughness});
 const sphere=new T.SphereGeometry(1,24,16);
-const ink=pigment('#152b3c'),shine=pigment('#ecf3e8'),sand=pigment('#d8c69b',.88);
+const ink=pigment('#42343c'),sand=pigment('#d8c69b',.88);
 const seashell=pigment('#e7aa98'),shore=pigment('#a39d84',.90);
 const seaweed=['#346d63','#68a078','#89a277'].map(color=>pigment(color,.83));
 const coral=['#ce8a94','#ca7964','#e6b790','#b595c5'].map(c=>pigment(c,.79));
@@ -23,10 +23,11 @@ function tube(root,mat,points,r,segments=18){
 // 顺着头尾分段成形，腹色沿身侧过渡。
 function body(root,profile,back,bottom,bands=false){
  const positions=[],colors=[],indices=[],width=36,A=new T.Color(back),B=new T.Color(bottom),paint=new T.Color();
+ const borderInk=new T.Color('#493027'),cream=new T.Color('#fff6dc'),band=new T.Color();
  if(bands){
   const rings=[];
   for(let i=0;i<profile.length-1;i++){
-   const a=profile[i],b=profile[i+1],count=Math.ceil((b[0]-a[0])/.018);
+   const a=profile[i],b=profile[i+1],count=Math.ceil((b[0]-a[0])/.010);
    for(let j=0;j<count;j++)rings.push(a.map((p,k)=>T.MathUtils.lerp(p,b[k],j/count)));
   }
   profile=[...rings,profile.at(-1)];
@@ -37,7 +38,9 @@ function body(root,profile,back,bottom,bands=false){
   paint.copy(B).lerp(A,T.MathUtils.smoothstep(cy,-.72,.36));
   if(bands){
    const stripe=Math.min(...[.29,-.05,-.40].map(mark=>Math.abs(x-mark+cy*.065)));
-   if(stripe<.076)paint.set(stripe>.060?'#3c3831':'#fff4dc');
+   const border=T.MathUtils.smoothstep(stripe,.048,.060);
+   const skin=T.MathUtils.smoothstep(stripe,.068,.080);
+   if(stripe<.08)paint.lerp(band.copy(cream).lerp(borderInk,border),1-skin);
   }
   colors.push(paint.r,paint.g,paint.b);
   if(j<profile.length-1&&i<width){
@@ -68,10 +71,21 @@ function foil(root,material,sections,horizontal=false){
  geometry.setIndex(faces);geometry.computeVertexNormals();
  return item(root,geometry,material);
 }
-function eye(root,x,y,z,scale){
+// 沿截面的实际轮廓收拢唇线，弯身时也不会从吻部翘起。
+function muzzle(root,profile,name){
+ const marks={
+  dolphin:[[.599,-.006],[.644,-.033],[.703,-.058],[.78,-.057],[.91,-.056],[1.0,-.056],[1.037,-.054]],
+  shark:[[.744,-.037],[.794,-.066],[.881,-.081],[.95,-.073],[1.015,-.073]],
+  clown:[[.43,.000],[.45,-.019],[.474,-.028],[.502,-.025],[.531,-.018]]
+ }[name];
  for(const side of [-1,1]){
-  oval(root,ink,x,y,side*z,scale,scale,scale*.55);
-  oval(root,shine,x+.013,y+.015,side*(z+scale*.52),scale*.27,scale*.27,scale*.14);
+  const points=marks.map(([x,y])=>{
+   const j=profile.findIndex(p=>p[0]>=x),a=profile[j-1],b=profile[j];
+   const u=(x-a[0])/(b[0]-a[0]),[cy,h,w]=[1,2,3].map(i=>T.MathUtils.lerp(a[i],b[i],u));
+   const z=w*Math.sqrt(Math.max(0,1-((y-cy)/h)**2));
+   return [x,y,side*z];
+  });
+  tube(root,ink,points,name==='shark'?.0065:.006).name=name+' lip';
  }
 }
 function swimmer(root,name){
@@ -79,10 +93,12 @@ function swimmer(root,name){
  const color=dolphin?'#87a9bd':shark?'#687e89':'#f19950';
  const edge=pigment(color),fluke=pigment(shark?'#677c8a':dolphin?'#7d9bab':'#dd7944');
  const profile=dolphin?[[-.91,-.04,.022,.031],[-.71,-.02,.07,.07],[-.38,.02,.14,.13],[0,.02,.21,.18],[.36,.03,.198,.20],
-   [.60,.034,.141,.16],[.73,-.045,.065,.086],[.90,-.054,.036,.071],[1.03,-.059,.025,.047]]:
+   [.47,.039,.196,.19],[.575,.04,.174,.171],[.643,.034,.137,.144],[.682,.007,.108,.124],
+   [.718,-.023,.074,.100],[.768,-.040,.054,.083],[.90,-.049,.039,.071],[.985,-.052,.034,.053],
+   [1.022,-.054,.024,.031],[1.038,-.054,.005,.003]]:
   shark?[[-1.06,.018,.025,.033],[-.79,.02,.08,.081],[-.48,.03,.145,.141],[-.07,.041,.221,.177],[.34,.025,.224,.19],
-   [.62,.012,.162,.179],[.85,-.02,.095,.129],[1.03,-.036,.043,.07],[1.095,-.042,.009,.021]]:
-  [[-.53,0,.046,.043],[-.41,0,.125,.072],[-.25,0,.216,.114],[0,0,.273,.136],[.20,0,.236,.137],[.36,0,.165,.114],[.48,-.018,.060,.08],[.53,-.02,.023,.031]];
+   [.62,.012,.162,.179],[.85,-.02,.095,.129],[1.03,-.036,.048,.07],[1.082,-.04,.020,.035],[1.098,-.042,.004,.004]]:
+  [[-.53,0,.046,.043],[-.41,0,.125,.072],[-.25,0,.216,.114],[0,0,.273,.136],[.20,0,.236,.137],[.36,0,.165,.114],[.427,-.006,.131,.098],[.48,-.014,.084,.071],[.517,-.017,.043,.036],[.532,-.018,.008,.005]];
  const trunk=body(model,profile,color,dolphin?'#c9e3e0':shark?'#d5ded2':'#f9be65',clown);
  const skin=trunk.geometry.attributes.position,rest=skin.array.slice();
  const tail=group(model,profile[0][0]+.028,profile[0][1],0);
@@ -120,14 +136,15 @@ function swimmer(root,name){
   foil(fin,clown?pigment('#e0a054'):edge,rings.map(([x,z,c,d,y])=>[x,side*z,c,d,y]),true);
   flippers.push(fin);
  }
- eye(model,dolphin?.63:shark?.73:.36,dolphin?.045:shark?.035:.076,
-  dolphin?.144:shark?.133:.112,clown?.049:.039);
+ const look=seaEyes(model,trunk,dolphin?.556:shark?.707:.373,dolphin?.05:shark?.035:.052,
+  dolphin?.166:shark?.15:.093,clown?.057:dolphin?.054:.047,name);
+ muzzle(model,profile,name);
  if(shark)for(const sign of [-1,1])for(let i=0;i<4;i++){
   tube(model,fluke,[[.47-i*.061,.09,sign*.181],[.435-i*.061,-.003,sign*.18],[.444-i*.061,-.073,sign*.162]],.009,8);
  }
  model.rotation.y=-.31;
  return a=>{
-  poseSwimmer(a,model.rotation);
+  look(a);poseSwimmer(a,model.rotation);
   // 尾柄和尾鳍共用同一个弯曲量，背鳍之前保持不变。鲨鱼侧向摆尾，海豚上下拍尾。
   const bend=a.bend??0;
   const lateral=shark?.106*Math.sin(a.phase-.52)-.205*bend:dolphin?-.12*bend:0;
