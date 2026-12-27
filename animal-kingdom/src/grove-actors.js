@@ -75,6 +75,157 @@ function cord(T, parent, name, points, radius, material, segments = 8) {
   return mesh(T, parent, name, new T.TubeGeometry(path, segments, radius, 6, false), material);
 }
 
+// 头部按高度切片。眼面、闭眼弧和脸颊沿同一张曲面生长，侧面看不会凸成眼球。
+function rabbitPortrait(T, head, fur, tones) {
+  const { brown, toast, cream, innerEar, lining } = tones;
+  const s = T.MathUtils.smoothstep;
+  const { sin, cos, PI, abs, sqrt, max } = Math;
+  const color = new T.Color(), blush = new T.Color('#f48c7a');
+  const ivory = new T.Color(lining).lerp(new T.Color('#fff5dc'), .7);
+  const face = new T.CatmullRomCurve3([
+    [-.244,.006,.012],[-.224,.129,.109],[-.181,.242,.182],
+    [-.115,.313,.226],[-.048,.334,.247],[.022,.324,.25],
+    [.106,.301,.238],[.183,.262,.202],[.245,.186,.144],
+    [.279,.101,.081],[.293,.007,.007]
+  ].map(([y,x,z])=>new T.Vector3(x,y,z)),false,'centripetal').getPoints(44)
+    .map(({x,y,z})=>[y,0,.004+.055*s(y,-.14,.29),x,z]);
+  function surface(x,y) {
+    let i=1;
+    while (i<face.length-1 && y>face[i][0]) i++;
+    const a=face[i-1],b=face[i],k=(y-a[0])/(b[0]-a[0]);
+    const interp=j=>a[j]+(b[j]-a[j])*k;
+    return interp(4)*sqrt(max(0,1-(x/interp(3))**2))-interp(2);
+  }
+  const headGeometry=sculpt(T,face,64,(x,depth,y)=>{
+    const front=s(-depth,.02,.176),side=abs(x);
+    const bridge=.018+.111*(1-s(y,-.131,.126));
+    const blaze=(1-s(abs(x+.01*sin(y*16)),bridge*.33,bridge+.022))*(1-s(y,-.007,.205));
+    const chin=1-s(y,-.22,-.05);
+    const cheek=Math.exp(-(((side-.202)/.061)**2+((y+.075)/.038)**2));
+    return color.copy(toast).lerp(brown,s(y,-.028,.284)*.86)
+      .lerp(cream,max(.87*chin,.85*front*blaze))
+      .lerp(blush,cheek*front*.78);
+  }).rotateX(-PI/2);
+  mesh(T,head,'Soft sculpted face',headGeometry,fur);
+
+  const lip=clay(T,'#723d36',.74);
+  const nose=clay(T,'#af5955',.57);
+  const muzzle=rig(T,head,'Rabbit muzzle',0,-.047,.237);
+  const mouth=rig(T,muzzle,'Rabbit bite point',0,-.016,.055);
+  const patch=clay(T,ivory,.83);
+  const noseGeometry=sculpt(T,[
+    [-.014,0,.003,.025,.01],[.012,0,.006,.045,.028],
+    [.036,0,.006,.041,.024],[.054,0,.006,.028,.017],[.058,0,.005,.005,.004]
+  ],24);
+  const noseVerts=noseGeometry.attributes.position;
+  for(let i=0;i<noseVerts.count;i++){
+    noseVerts.setX(i,noseVerts.getX(i)*(.56+.5*s(noseVerts.getY(i),-.022,.012)));
+  }
+  noseGeometry.computeVertexNormals();
+  mesh(T,muzzle,'Rabbit nose',noseGeometry,nose,[0,-.002,.014]);
+  cord(T,muzzle,'Short mouth crease',[[0,-.013,.065],[0,-.029,.066],[0,-.046,.063]],.0055,lip);
+  const whiskers=clay(T,'#ffeed0',.85);
+  for(const side of [-1,1]){
+    mesh(T,muzzle,(side<0?'Left':'Right')+' cream cheek',new T.SphereGeometry(1,26,16),patch,
+      [side*.071,-.043,-.009],[.109,.079,.067]);
+    cord(T,muzzle,'Smile',[[0,-.04,.064],[side*.022,-.057,.062],[side*.055,-.06,.058],
+      [side*.081,-.049,.059]],.006,lip,10);
+    for(const angle of [-1,1]){
+      const strand=cord(T,muzzle,'Fine whisker',[
+        [side*.126,-.035+angle*.012,.045],[side*.207,-.025+angle*.024,.038],
+        [side*.278,-.024+angle*.043,.021]],.0028,whiskers);
+      strand.castShadow=false;
+    }
+  }
+
+  const gloss=new T.MeshStandardMaterial({vertexColors:true,roughness:.34});
+  const gleam=new T.MeshBasicMaterial({color:'#fffcf0'});
+  const ink=clay(T,'#492423',.72);
+  const dark=new T.Color('#23151d'), amber=new T.Color('#aa572e'), rim=new T.Color('#46232a');
+  const glintShape=new T.SphereGeometry(1,14,10);
+  function makeEye(sign) {
+    const name=sign<0?'Left':'Right',cx=sign*.162,cy=.018,rx=.063,ry=.076;
+    const socket=rig(T,head,name+' rabbit eye',cx,cy,surface(cx,cy));
+    const eye=rig(T,socket,name+' blinking eye');
+    const rings=12,sides=36,geo=new T.BufferGeometry();
+    const points=[],indices=[],colors=[];
+    // 用暖色的下虹膜和柔和的上眼线留住小尺寸下的神情。
+    for(let i=0;i<=rings;i++)for(let j=0;j<sides;j++){
+      const a=PI*2*j/sides,r=i/rings,dx=rx*r*sin(a),dy=ry*r*cos(a);
+      points.push([dx,dy,.005+.018*(1-r*r)]);
+      const iris=s(Math.hypot(dx/rx,(dy-.011)/ry),.50,.89);
+      color.copy(dark).lerp(amber,iris*(1-s(dy,-.052,.035))).lerp(rim,s(r,.84,1));
+      colors.push(color.r,color.g,color.b);
+      if(i<rings){
+        const b=i*sides+j,d=i*sides+(j+1)%sides;
+        indices.push(b,d,b+sides,d,d+sides,b+sides);
+      }
+    }
+    const pos=new T.Float32BufferAttribute(new Float32Array(points.length*3),3);
+    geo.setIndex(indices);geo.setAttribute('position',pos);
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const lens=mesh(T,eye,'Gloss dark eye',geo,gloss);
+    lens.frustumCulled=false;
+    const highlights=[[-.018,.032,.016],[.021,-.019,.006]].map(([x,y,size])=>({
+      x,y,light:mesh(T,eye,'Eye glint',glintShape,gleam,[0,0,0],[size,size,size*.64])
+    }));
+    const lids=Array.from({length:9},(_,i)=>{
+      const x=(i-4)*.015,y=.021*(x/.06)**2-.016;
+      return [x,y,surface(cx+x,cy+y)-socket.position.z+.005];
+    });
+    const closed=cord(T,socket,'Sculpted eyelid',lids,.0084,ink,12);
+    let last=-1;
+    return (openness,gaze,lift)=>{
+      const open=Math.round(openness*48)/48;
+      eye.visible=open>.16;
+      closed.visible=!eye.visible;
+      if(!eye.visible)return;
+      if(last!==open){
+        points.forEach(([x,y,z],i)=>{
+          const dy=y*open;
+          pos.setXYZ(i,x,dy,surface(cx+x,cy+dy)-socket.position.z+z*open);
+        });
+        pos.needsUpdate=true;geo.computeVertexNormals();last=open;
+      }
+      highlights.forEach(({x,y,light})=>{
+        const dx=x+.008*gaze,dy=y+.006*lift;
+        light.visible=open>.53;
+        light.position.set(dx,dy*open,surface(cx+dx,cy+dy*open)-socket.position.z+
+          (.006+.018*(1-(dx/rx)**2-(dy/ry)**2))*open);
+      });
+    };
+  }
+
+  // 一体的杯形耳廓，粉色绒面沿着耳根变浅。耳尖有一点回弯。
+  const pink=new T.Color(innerEar).lerp(new T.Color('#fc8d80'),.64);
+  const auricle=Array.from({length:31},(_,i)=>{
+    const t=i/30,v=sin(PI*t)**.5;
+    return [-.055+.577*t,.042*sin(t*2.6),.025*t+.065*t*t*t,
+      .008+v*(.084+.033*t),.008+v*.047];
+  });
+  const shell=sculpt(T,auricle,32,(x,z,y)=>{
+    const t=(y+.055)/.577;
+    const side=abs(x-.042*sin(t*2.6));
+    const mask=s(t,.16,.34)*(1-s(t,.84,.972))*(1-s(side,.046,.071))*(1-s(z-.025*t-.065*t**3,-.028,-.012));
+    return color.copy(toast).lerp(brown,t*.87).lerp(cream,.24*(1-s(side,.07,.11)))
+      .lerp(pink,mask);
+  });
+  const earVerts=shell.attributes.position;
+  for(let i=0;i<earVerts.count;i++){
+    const y=earVerts.getZ(i),t=(y+.055)/.577,x=earVerts.getX(i),z=earVerts.getY(i);
+    const inner=(1-s(abs(x-.042*sin(t*2.6)),.015,.085))*(1-s(z-.025*t-.065*t**3,-.032,-.01));
+    earVerts.setY(i,z+.035*inner*sin(PI*t));
+  }
+  shell.computeVertexNormals();shell.rotateX(-PI/2);
+  function sideParts(sign,name){
+    const ear=rig(T,head,name+' ear',sign*.123,.196,-.071);
+    mesh(T,ear,name+' ear shell',shell,fur).scale.x=sign;
+    ear.scale.y=sign<0?.956:1;
+    return {ear,look:makeEye(sign)};
+  }
+  return {muzzle,mouth,sideParts};
+}
+
 export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#f5e4c7',
   leg = '#cfa782', legShade = '#bd8d6c', lining = '#f1debf', innerEar = '#dca69a' } = {}) {
   const root = rig(T, null, 'Meadow rabbit');
@@ -82,17 +233,11 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
   const head = rig(T, body, 'Rabbit head', 0, 0.251, 0.243);
   const tail = rig(T, body, 'Cotton tail', 0, -0.020, -0.324);
   const sphere = new T.SphereGeometry(1, 20, 14);
-  const detail = new T.SphereGeometry(1, 12, 9);
   const fur = clay(T, '#ffffff', 0.74, true);
   const tan = clay(T, leg, 0.74);
   const flank = clay(T, legShade, 0.76);
   const fleece = clay(T, lining, 0.78);
-  const nose = clay(T, '#97665b', 0.61);
-  const insideEar = clay(T, innerEar, 0.72);
   const faceLine = clay(T, '#af8978', 0.77);
-  const eyes = clay(T, '#493129', 0.38);
-  const iris = clay(T, '#8f6043', 0.50);
-  const ivory = clay(T, '#fff4dc', 0.53);
   const brown = new T.Color(back);
   const toast = new T.Color(middle);
   const cream = new T.Color(belly);
@@ -100,114 +245,56 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
   const s = T.MathUtils.smoothstep;
 
   function torsoPaint(x, y, z) {
-    const chest = s(z, 0.025, 0.27) * (1 - s(Math.abs(x), 0.14, 0.31));
+    const chest = s(z, .044, .253) * (1 - s(Math.abs(x), .14, .245));
     return color.copy(brown).lerp(toast, 1 - s(y, 0.03, 0.27))
-      .lerp(cream, (1 - s(y, -0.20, -0.04)) * 0.72 + chest * 0.24);
-  }
-
-  function headPaint(x, y, z) {
-    const snout = s(z, 0.126, 0.28) * (1 - s(y, 0.007, 0.13));
-    const low = 1 - s(y, -0.166, -0.037);
-    return color.copy(brown).lerp(toast, 1 - s(y, 0.07, 0.21))
-      .lerp(cream, Math.max(low * 0.82, snout * 0.9));
+      .lerp(cream, Math.max((1 - s(y, -.225, -.058)) * .88, chest * .91));
   }
 
   mesh(T, body, 'Rounded shoulders and haunch', sculpt(T, [
     [-0.402, 0, -0.042, 0.019, 0.027], [-0.377, 0, -0.030, 0.127, 0.133],
     [-0.318, 0, -0.018, 0.239, 0.218], [-0.226, 0, 0.004, 0.303, 0.269],
     [-0.108, 0, 0.006, 0.316, 0.283], [0.018, 0, 0.004, 0.289, 0.265],
-    [0.124, 0, 0.020, 0.240, 0.226], [0.222, 0, 0.046, 0.200, 0.198],
-    [0.301, 0, 0.093, 0.142, 0.144], [0.354, 0, 0.108, 0.057, 0.074],
-    [0.367, 0, 0.113, 0.011, 0.016],
+    [.124,0,.002,.271,.266],[.222,0,.012,.247,.248],
+    [.29,0,.031,.208,.216],[.356,0,.057,.161,.174],
+    [.394,0,.071,.113,.115],[.417,0,.069,.052,.058],[.424,0,.07,.008,.012],
   ], 28, torsoPaint), fur);
-  mesh(T, head, 'Soft sculpted face', sculpt(T, [
-    [-0.205, 0, 0.000, 0.016, 0.020], [-0.179, 0, 0.006, 0.101, 0.107],
-    [-0.127, 0, 0.018, 0.170, 0.156], [-0.052, 0, 0.010, 0.217, 0.186],
-    [0.036, 0, 0.003, 0.232, 0.186], [0.111, 0, -0.009, 0.218, 0.167],
-    [0.171, 0, -0.030, 0.191, 0.140], [0.218, 0, -0.051, 0.149, 0.106],
-    [0.256, 0, -0.059, 0.098, 0.073], [0.280, 0, -0.053, 0.046, 0.045],
-    [0.287, 0, -0.049, 0.013, 0.020],
-  ], 28, headPaint), fur);
+  const { muzzle, mouth, sideParts } = rabbitPortrait(T, head, fur, { brown, toast, cream, innerEar, lining });
   mesh(T, tail, 'Tail base', sphere, tan, [0, 0.017, -0.040], [0.120, 0.106, 0.124]);
-  mesh(T, tail, 'Cream tail tip', sphere, fleece, [0, 0.046, -0.095], [0.109, 0.088, 0.094]);
+  mesh(T, tail, 'Cream tail tip', sphere, fleece, [0, .057, -.101], [.123, .117, .123]);
 
-  const muzzle = rig(T, head, 'Rabbit muzzle', 0, -0.047, 0.237);
-  const mouth = rig(T, muzzle, 'Rabbit bite point', 0, -.016, .055);
-  mesh(T, muzzle, 'Rabbit nose', sculpt(T, [
-    [-0.018, 0, 0.015, 0.027, 0.015], [0.002, 0, 0.014, 0.052, 0.030],
-    [0.027, 0, 0.009, 0.046, 0.026], [0.048, 0, 0.004, 0.028, 0.017],
-    [0.057, 0, 0.000, 0.007, 0.007],
-  ], 16), nose);
-  cord(T, muzzle, 'Short mouth crease', [[0, -0.020, 0.045], [0, -0.049, 0.050], [0, -0.058, 0.034]], 0.005, faceLine);
-
-  const outerEar = sculpt(T, [
-    [-0.010, 0, 0, 0.030, 0.026], [0.042, 0.003, -0.002, 0.063, 0.042],
-    [0.139, 0.008, -0.009, 0.074, 0.045], [0.249, 0.019, -0.019, 0.078, 0.042],
-    [0.367, 0.035, -0.035, 0.072, 0.038], [0.472, 0.046, -0.060, 0.058, 0.030],
-    [0.548, 0.047, -0.090, 0.035, 0.019], [0.575, 0.041, -0.105, 0.011, 0.008],
-  ], 20).rotateX(-Math.PI / 2);
-  const earLining = sculpt(T, [
-    [0.066, 0.004, -0.042, 0.012, 0.006], [0.133, 0.009, -0.047, 0.036, 0.013],
-    [0.240, 0.020, -0.056, 0.049, 0.013], [0.347, 0.034, -0.069, 0.048, 0.011],
-    [0.449, 0.044, -0.087, 0.034, 0.010], [0.525, 0.046, -0.103, 0.012, 0.006],
-    [0.539, 0.044, -0.109, 0.006, 0.002],
-  ], 16).rotateX(-Math.PI / 2);
-
-  const armProfile = [[0.031, 0.041], [0.069, 0.081], [0.075, 0.084], [0.072, 0.074],
-    [0.059, 0.061], [0.056, 0.058], [0.052, 0.052], [0.043, 0.043], [0.021, 0.024]];
+  const armProfile = [[.032,.038],[.064,.068],[.08,.084],[.089,.093],
+    [.095,.097],[.092,.094],[.087,.092],[.081,.086],[.077,.077],
+    [.077,.066],[.079,.063],[.081,.055],[.081,.05],
+    [.077,.048],[.067,.041],[.052,.033],[.009,.007]];
   const armSides = 16;
   const legs = [];
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? 'Left' : 'Right';
-    const ear = rig(T, head, side + ' ear', sign * 0.103, 0.143, -0.045);
-    const earSkin = mesh(T, ear, side + ' ear shell', outerEar, tan);
-    const earCenter = mesh(T, ear, side + ' ear lining', earLining, insideEar);
-    earSkin.scale.x = earCenter.scale.x = sign;
-    ear.scale.y = sign < 0 ? 0.96 : 1;
-
-    const socket = rig(T, head, side + ' rabbit eye', sign * 0.173, 0.036, 0.118);
-    socket.rotation.set(-0.26, sign * 0.74, 0);
-    const eyelid = mesh(T, socket, 'Sculpted eyelid', detail, flank, [0, 0, 0],
-      [0.082, 0.074, 0.045]);
-    eyelid.rotation.z = sign * 0.12;
-    const eye = rig(T, socket, side + ' blinking eye', 0, 0.005, 0.030);
-    mesh(T, eye, 'Amber rim', sphere, iris, [0, 0, 0], [0.065, 0.059, 0.037]);
-    mesh(T, eye, 'Gloss dark eye', sphere, eyes, [0, 0.004, 0.023], [0.055, 0.052, 0.026]);
-    mesh(T, eye, 'Eye glint', detail, ivory, [-0.017, 0.019, 0.045], [0.012, 0.010, 0.006]);
-    mesh(T, muzzle, side + ' cream cheek', sphere, fleece, [sign * 0.064, -0.035, 0.008],
-      [0.078, 0.059, 0.038]);
-    for (const angle of [-1, 0, 1]) {
-      const whisker = cord(T, muzzle, 'Fine whisker', [
-        [sign * 0.098, -0.025 + angle * 0.013, 0.025],
-        [sign * 0.161, -0.020 + angle * 0.022, 0.027],
-        [sign * 0.211, -0.015 + angle * 0.036, 0.006],
-      ], 0.0033, ivory, 5);
-      whisker.castShadow = false;
-    }
+    const { ear, look } = sideParts(sign, side);
 
     const armGeometry = sculpt(T, armProfile.map(([width, height], index) =>
-      [index / (armProfile.length - 1), 0, 0, width, height]), armSides);
+      [index / (armProfile.length - 1), 0, 0, width, height]), armSides,
+      (x,y,z)=>color.copy(toast).lerp(cream,.36+.64*s(z,.52,.82)));
     armGeometry.attributes.position.setUsage(T.DynamicDrawUsage);
     armGeometry.attributes.normal.setUsage(T.DynamicDrawUsage);
     armGeometry.boundingSphere = new T.Sphere(new T.Vector3(sign * 0.18, 0.26, 0.36), 0.64);
-    const arm = mesh(T, root, side + ' foreleg', armGeometry, tan);
+    const arm = mesh(T, root, side + ' foreleg', armGeometry, fur);
     const thigh = mesh(T, root, side + ' haunch', sphere, flank);
-    const calf = mesh(T, root, side + ' hind shin', sphere, tan);
+    const calf = mesh(T, root, side + ' hind shin', sphere, flank);
     const forepaw = rig(T, root, side + ' fore paw');
     const hindpaw = rig(T, root, side + ' hind paw');
-    mesh(T, forepaw, 'Compact forepaw', sphere, fleece, [0, 0, 0.034], [0.066, 0.042, 0.091]);
-    mesh(T, hindpaw, 'Long hind paw', sphere, tan, [0, 0.004, 0.055], [0.087, 0.043, 0.151]);
+    mesh(T, hindpaw, 'Long hind paw', sphere, fleece, [0, .008, .045], [.096, .047, .154]);
     for (const toe of [-1, 1]) {
       const start = toe * 0.022;
       cord(T, forepaw, 'Forepaw seam', [
-        [start, 0.017, 0.110], [start, 0.025, 0.104], [start, 0.030, 0.093],
+        [start, .021, .123], [start, .032, .111], [start, .038, .094],
       ], 0.0026, faceLine, 4);
     }
     const upper = new T.Vector3();
     const joint = new T.Vector3();
     const hand = new T.Vector3();
-    const curve = new T.CatmullRomCurve3([upper, joint, hand], false, 'catmullrom', 0.40);
-    legs.push({ sign, ear, eye, arm, thigh, calf, forepaw, hindpaw, upper, joint, hand, curve,
+    const curve = new T.CatmullRomCurve3([upper, joint, new T.Vector3(), new T.Vector3(), new T.Vector3()], false, 'centripetal');
+    legs.push({ sign, ear, look, arm, thigh, calf, forepaw, hindpaw, upper, joint, hand, curve,
       hip: new T.Vector3(), knee: new T.Vector3(), heel: new T.Vector3() });
   }
 
@@ -219,9 +306,13 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
   const center = new T.Vector3();
   const sample = new T.Vector3();
 
-  // 前肘沿曲线重新蒙皮，蹬起时仍是一条连续的陶土体块。
-  function bendArm(arm, curve) {
+  // 从肩膀一直蒙皮到趾尖，脚腕、白袜和趾缝共用同一只爪子的朝向。
+  function bendArm(arm, curve, paw) {
     const points = arm.geometry.attributes.position;
+    const [upper,,wrist,ball,toe] = curve.points;
+    wrist.set(0,.068,-.019).applyQuaternion(paw.quaternion).add(paw.position);
+    ball.set(0,.003,.036).applyQuaternion(paw.quaternion).add(paw.position);
+    toe.set(0,-.007,.143).applyQuaternion(paw.quaternion).add(paw.position);
     for (const [row, [width, height]] of armProfile.entries()) {
       const t = row / (armProfile.length - 1);
       curve.getPoint(t, center);
@@ -235,9 +326,8 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
         points.setXYZ(row * armSides + i, sample.x, sample.y, sample.z);
       }
     }
-    const [upper, , hand] = curve.points;
     points.setXYZ(points.count - 2, upper.x, upper.y, upper.z);
-    points.setXYZ(points.count - 1, hand.x, hand.y, hand.z);
+    points.setXYZ(points.count - 1, toe.x, toe.y, toe.z);
     points.needsUpdate = true;
     arm.geometry.computeVertexNormals();
   }
@@ -250,7 +340,7 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
   }
 
   const targetMouth = new T.Vector3(), currentMouth = new T.Vector3();
-  function pose({ time = 0, crouch = 0, air = 0, land = 0, peek = 0, listen = 0, sleep = 0,
+  function pose({ time = 0, index = 0, crouch = 0, air = 0, land = 0, peek = 0, listen = 0, sleep = 0,
     lean = 0, nibble = 0, watch = 0, biteX = 0, biteY = 0, biteZ = 0,weatherTrail=false } = {}) {
     root.userData.weatherTrail=weatherTrail;
     peek *= 1 - sleep;
@@ -259,37 +349,45 @@ export function makeRabbit(T, { back = '#ad7d60', middle = '#d5b28d', belly = '#
     const breath = Math.sin(time * (3.2 - sleep * 1.2)) * (0.008-.005*sleep);
     const twitch = Math.sin(time * 13) * (0.004 + 0.008 * peek) * (1 - sleep);
     const attentive = Math.abs(listen) * (1 - sleep) * (1 - air);
-    body.position.set(0, 0.443 - squash + lift + breath * (1 - air) * (1 - crouch), -0.082 - crouch * 0.053);
+    const settle = (1 - air) * (1 - sleep) * (1 - crouch) * (1 - land);
+    body.position.set(0, .443 - .042 * settle - squash + lift + breath * (1 - air) * (1 - crouch), -.082 - crouch * .053);
     body.scale.set(1 + crouch * 0.066 + land * 0.1, 1 - 0.10 * crouch - 0.07 * land, 1 + air * 0.28);
     body.rotation.x = -air * 0.11 + crouch * 0.17 + land * 0.13 + lean * .18;
-    head.position.set(0, 0.251 + peek * 0.09 + attentive * 0.085 - sleep * 0.068 - lean * .034,
-      0.243 + peek * 0.087 + lean * .12);
-    head.rotation.set(-peek * 0.15 - attentive * 0.16 + land * 0.18 + sleep * .21 + lean * .20,
-      listen * -0.34, listen * 0.099 - watch * .13);
-    muzzle.position.z = 0.237 + twitch;
-    tail.rotation.x = air * 0.39 - crouch * 0.16;
+    const curious = (1-sleep)*(1-air)*(1-crouch)*(1-nibble);
+    const tilt = .066*Math.sin(time*1.79 + .6)*curious;
+    head.position.set(0, .271 + peek*.066 + attentive*.085 - sleep*.169 - lean*.042,
+      .236 + peek*.056 + lean*.105 + sleep*.043);
+    head.rotation.set(-.133 - peek*.13 - attentive*.16 + land*.17 + sleep*.24 + lean*.23,
+      listen*-.34 + .088*Math.sin(time*1.27)*curious, listen*.13 - watch*.14 + tilt);
+    muzzle.position.z = .237 + twitch*.51;
+    tail.rotation.x = air*.39 - crouch*.16 + .14*curious*Math.sin(time*6.2);
+    const blink = (time + index * 1.73) % 5.6;
+    const openness = (1 - s(sleep,.13,.91)) * (1 - s(blink,5.35,5.46) + s(blink,5.48,5.6));
 
     for (const leg of legs) {
-      const { sign, ear, eye, upper, joint, hand, hip, knee, heel } = leg;
-      const flick = Math.sin(time * 4.4 + sign * 0.9) * (0.028 + attentive * 0.047) * (1 - sleep);
-      ear.rotation.set(-0.09 - air * 0.85 - crouch * 0.25 + attentive * 0.31 + flick - sleep * .53 - watch * .20,
-        sign * (0.070 + listen * 0.16), sign * (-0.146 + listen * sign * 0.131 - sleep * .18));
-      const blink = time % 5.6;
-      const openness = blink > 5.43 ? 1 - 0.95 * Math.sin(Math.PI * (blink - 5.43) / 0.17) : 1;
-      eye.scale.y = Math.max(.048, openness * (1 - sleep));
+      const { sign, ear, look, upper, joint, hand, hip, knee, heel } = leg;
+      // 先转一只耳朵，另一只稍后才跟上。熟睡时只保留呼吸。
+      const flick = Math.max(0,Math.cos(time*2.1 + sign*.45))**10 * curious;
+      const tip = sign === 1 ? .235 : 0;
+      ear.rotation.set(-.025 - air*.89 - crouch*.30 + attentive*.22 - flick*.18 - sleep*1.39 - watch*.20,
+        sign*(.19+listen*.27) + .12*flick,
+        sign*(-.145-tip+listen*sign*.18-sleep*.3-.22*flick) + .046*Math.sin(time*3.1)*curious);
+      look(openness,-listen+tilt*4,peek-lean);
 
-      upper.set(sign * 0.166, 0.450 - squash + lift, 0.151 + air * 0.064);
-      joint.set(sign * (0.195 + 0.031 * air), 0.222 - squash * 0.40 + air * 0.126, 0.207 + air * 0.232);
-      hand.set(sign * (0.167 + 0.034 * air), 0.043 + air * 0.246, 0.316 + sign * 0.018 + air * 0.253 + lean * .045);
-      hip.set(sign * 0.218, 0.362 - squash + lift, -0.227 - air * 0.044 - crouch * 0.034);
-      knee.set(sign * (0.296 + 0.035 * crouch - 0.027 * air), 0.172 - squash * 0.32 + air * 0.116, -0.064 - air * 0.450);
-      heel.set(sign * (0.282 + crouch * 0.037 - air * 0.047), 0.040 + air * 0.236, -0.294 - air * 0.400);
+      upper.set(sign * .109, .465 - .04*settle - squash + lift, .097 + air * .114);
+      joint.set(sign * (.15 + .058 * air), .255 - squash * .51 + air * .109, .202 + air * .241);
+      hand.set(sign * (.124 + .077 * air), .052 + air * .237, .301 + sign * .016 + air * .268 + lean * .045);
+      hip.set(sign * .176, .362 + .128*settle - squash + lift, -.249 - air*.022 - crouch*.034);
+      knee.set(sign * (0.25 + 0.035 * crouch - 0.027 * air), 0.172 - squash * 0.32 + air * 0.116, -0.064 - air * 0.450);
+      heel.set(sign * (0.253 + crouch * 0.037 - air * 0.047), 0.040 + air * 0.236, -0.294 - air * 0.400);
 
-      bendArm(leg.arm, leg.curve);
-      bone(leg.thigh, hip, knee, 0.150 - air * 0.032, 0.161 - air * 0.023);
+      bone(leg.thigh, hip, knee, .15 + .024*settle - air*.032, .161 + .039*settle - air*.023);
       bone(leg.calf, knee, heel, 0.081, 0.077);
+      // 踝部被脚掌包裹，压低身体时不能让小腿下缘穿过地面。
+      leg.calf.position.y += .006 + .005 * sleep + .003 * crouch + .002 * land;
       leg.forepaw.position.copy(hand);
       leg.forepaw.rotation.set(air * 0.19, sign * (0.14 - air * 0.057), 0);
+      bendArm(leg.arm, leg.curve, leg.forepaw);
       leg.hindpaw.position.copy(heel);
       leg.hindpaw.rotation.set(air * -0.24, sign * (0.247 + air * 2.25), 0);
     }

@@ -242,3 +242,49 @@ test('兔听到左右两侧的伙伴时都会抬头，四爪保持在原地', ()
     assert.deepEqual(feet.map(foot => foot.getWorldPosition(new T.Vector3()).toArray()), anchors);
   }
 });
+
+test('兔眼贴合脸颊的弧面，睡着后闭眼，醒来恢复眼神光', () => {
+  const rabbit = makeRabbit(T);
+  const head = rabbit.root.getObjectByName('Rabbit head');
+  const face = head.getObjectByName('Soft sculpted face');
+  const ray = new T.Raycaster();
+  const point = new T.Vector3();
+  rabbit.pose({ time: .9, peek: .44 });
+  rabbit.root.updateMatrixWorld(true);
+  for (const side of ['Left', 'Right']) {
+    const eye = head.getObjectByName(side + ' blinking eye');
+    const lens = eye.getObjectByName('Gloss dark eye');
+    const positions = lens.geometry.attributes.position;
+    // 从眼面向头骨取样，眼睛中心和边缘都要顺着脸长，不能嵌入或凸成球。
+    const inward = head.getWorldDirection(new T.Vector3()).negate();
+    for (let i = 0; i < positions.count; i += 13) {
+      lens.localToWorld(point.fromBufferAttribute(positions, i));
+      ray.set(point, inward);
+      const gap = ray.intersectObject(face, false)[0]?.distance;
+      assert.ok(gap > 0 && gap < .03, side + ' 眼面与脸距离 ' + gap);
+    }
+    assert.equal(eye.getObjectByName('Eye glint').visible, true);
+  }
+  const socket = head.getObjectByName('Left rabbit eye');
+  const iris = socket.getObjectByName('Left blinking eye');
+  const lid = socket.getObjectByName('Sculpted eyelid');
+  for (const [time, sleep, open] of [[.9, 0, true], [5.46, 0, false], [5.7, 0, true], [8, 1, false], [10, 0, true]]) {
+    rabbit.pose({ time, sleep });
+    assert.equal(iris.visible, open);
+    assert.equal(lid.visible, !open);
+  }
+});
+
+test('兔子收腿趴下、蓄力和落稳时四个脚垫贴地，起跳后一起离地', () => {
+  const rabbit = makeRabbit(T);
+  for (const state of [{ peek: .5 }, { crouch: 1 }, { land: 1 }, { sleep: 1 }, { air: .8 }]) {
+    rabbit.pose({ ...state, time: .8 });
+    for (const side of ['Left', 'Right']) {
+      for (const part of [' foreleg', ' hind paw']) {
+        const paw = rabbit.root.getObjectByName(side + part);
+        const y = new T.Box3().setFromObject(paw, true).min.y;
+        assert.ok(state.air ? y > .12 : Math.abs(y) < .004, paw.name + ' 高度 ' + y);
+      }
+    }
+  }
+});
