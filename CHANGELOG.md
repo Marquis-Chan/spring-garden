@@ -1,5 +1,25 @@
 # 更新记录 · Changelog
 
+## [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2) · 星星带路 / Follow the star
+
+**[轮到我啦！ · My Turn!](https://marquis-chan.github.io/spring-garden/)**
+
+小女孩穿着果园里的条纹毛衣，在大地图左下角向你招手。点她，或按住空格，跟着她送出的小星星去找动物。回到地图再试试，看看这回星星会飞到哪里。
+
+从小女孩身上拖动也能逛地图。轻按空格照常切换昼夜。想自己选地方，直接点路牌或底栏就好。
+
+Look for the girl in the striped sweater at the bottom left of the map. Tap her or hold Space to follow her star to an animal home. Drag to explore, or tap Space to switch between day and night.
+
+**[自在探索 · Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**
+
+喜欢只和动物玩的孩子，仍然可以从左上角的小书切换到「自在探索」。
+
+For an animals-only adventure, choose Free Explore from the book at the top left.
+
+离线游玩 / Offline play
+- `spring-garden.html` · 轮到我啦！ / My Turn!
+- `spring-garden-explore.html` · 自在探索 / Free Explore
+
 ## [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) · 轮到我啦！ / My Turn!
 
 **[轮到我啦！ · My Turn!](https://marquis-chan.github.io/spring-garden/)**

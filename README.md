@@ -8,7 +8,7 @@ A little frog jumps up and pops it. And if your toddler says “Again!”, there
 
 I made this free animal game for **children around age two** and their grown-ups. No ads, accounts or installation. No scores or levels to beat.
 
-**[▶ My Turn!](https://marquis-chan.github.io/spring-garden/)**　Choose a habitat on the world map to meet a little friend. Blow bubbles, give animals presents or hop on stars. Use the book at the top left to switch games.
+**[▶ My Turn!](https://marquis-chan.github.io/spring-garden/)**　Tap the girl at the bottom left of the map or hold Space to follow her star. Tap Space to switch between day and night. Blow bubbles, give animals presents or hop on stars. Use the book at the top left to switch games.
 
 **[▶ Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**　Just you and the animals, starting on the world map.
 

@@ -1,3 +1,4 @@
+#stage[data-cursor="map-friend"]{cursor:pointer}
 /* 云层和远丘会伸出镜头外。聚焦太阳等可操作控件时，不允许浏览器滚动取景框。 */
 @supports (overflow:clip){#pond,#habitat{overflow:clip}}
 /* 白雏菊跟随当前近景，始终给原按钮让出命中区。 */

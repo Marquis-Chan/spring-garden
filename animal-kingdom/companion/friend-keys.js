@@ -1,5 +1,5 @@
 // 按住空格让小花开满。松手只提交一次，系统的按键连发不会替孩子继续玩。
-export function friendKeys({env,isLocal,playing,wake,start,next,leave,switchDayNight,openView,playKeys,invited,repeatMusic}){
+export function friendKeys({env,guide,isLocal,playing,wake,start,next,leave,switchDayNight,openView,playKeys,invited,repeatMusic}){
  const clock=document.createElement('div');
  clock.id='petal-clock';clock.hidden=true;clock.setAttribute('aria-hidden','true');
  clock.innerHTML='<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#426045" opacity=".31"/>'+
@@ -12,11 +12,16 @@ export function friendKeys({env,isLocal,playing,wake,start,next,leave,switchDayN
   if(hold)clearTimeout(hold.timeout);
   hold=null;clock.hidden=true;arrive=null;
  }
+ // 长按途中改用鼠标、打开玩法选择或触屏拖图，不能让旧计时器替孩子进站。
+ window.addEventListener('pointerdown',()=>{
+  if(hold?.mode==='overview')cancel();
+ },true);
  function confirm(){
   const e=env();
   if(!hold||hold.done)return;
   hold.done=true;clock.hidden=true;
   if(hold.mode!==e.mode||e.travel||e.holding||document.hidden||playing()!==hold.game)return;
+  if(e.mode==='overview'){guide.invite();return;}
   if(hold.game)leave();
   else{
    if(e.nightGoal)switchDayNight();
@@ -26,15 +31,17 @@ export function friendKeys({env,isLocal,playing,wake,start,next,leave,switchDayN
  function down(event,escape){
   const e=env();
   if(escape){
+   guide.stop();
    cancel();
    if(!playing())return false;
    event.preventDefault();leave();return true;
   }
   if(e.travel&&playing()){event.preventDefault();return true;}
   if(e.travel&&arrive){event.preventDefault();return true;}
-  if(!isLocal()||e.travel||(!playing()&&playKeys.active(e.mode)))return false;
+  if(e.travel||e.mode!=='overview'&&(!isLocal()||(!playing()&&playKeys.active(e.mode))))return false;
   event.preventDefault();
   if(event.repeat||hold||e.holding)return true;
+  if(e.mode==='overview')guide.stop();
   wake();
   hold={mode:e.mode,game:playing(),invite:invited(),at:performance.now(),timeout:setTimeout(confirm,duration)};
   return true;

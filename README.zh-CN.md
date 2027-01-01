@@ -6,7 +6,7 @@
 
 这是一个给 **2 岁左右、喜欢动物的宝宝** 和家长一起玩的免费小游戏。点一下池塘里的彩色泡泡，小青蛙就会跳起来把它顶破。还想看？那就再来一次。
 
-**[▶ 轮到我啦！](https://marquis-chan.github.io/spring-garden/)**　从大地图选一个地方，和小女孩一起吹泡泡、送礼物、跟着小兔跳星星。点左上角的小书可以换玩法。
+**[▶ 轮到我啦！](https://marquis-chan.github.io/spring-garden/)**　点地图左下角的小女孩，或按住空格，跟着星星去找动物。轻按空格依旧切换昼夜。点左上角的小书可以换玩法。
 
 **[▶ 自在探索](https://marquis-chan.github.io/spring-garden/explore/)**　不带人物，从大地图出发，只和动物们玩。
 

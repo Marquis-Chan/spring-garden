@@ -5,6 +5,7 @@ import {makeSub} from './friend-sub.js';
 import {places,original,floorAt} from './friend-spots.js';
 import {spot} from './friend-frame.js';
 import {makeFriend} from './friend-poses.js';
+import {makeAtlasFriend} from './friend-atlas.js';
 import {makeFriendWind} from './friend-wind.js';
 import {featherFlight,shoeShadow} from './friend-magic.js';
 import {makeNightStar} from './friend-night.js';
@@ -22,6 +23,7 @@ export function createCompanionGame({scene,camera,groundHeight,orchard,family,as
  const shade=shoeShadow(root,(x,z)=>floorAt(env().mode,x,z)),star=makeNightStar(scene),gift=breezeGift(scene),sub=makeSub();
  scene.add(root);root.visible=false;
  for(const f of Object.values(styles))root.add(f.root);
+ const guide=makeAtlasFriend({actor:costumes.orchard,style:places.orchard[4],pins:world.pins,env,openView,audio});
  root.add(sub.root);sub.root.visible=false;
  const wind=makeFriendWind(scene,groundHeight),flight=featherFlight(scene,peacock.fanEyes);
  const plane=new T.Plane(new T.Vector3(0,1,0),-.38),ray=new T.Raycaster(),hit=new T.Vector3();
@@ -35,7 +37,7 @@ export function createCompanionGame({scene,camera,groundHeight,orchard,family,as
  const thanks=makeThanks(scene,camera);
  let watch=0,waveStep=0,show=0;
  const circle=createCircle({scene,camera,world,family,groundHeight,orchard,asia,peacock,cat:kitten,sloth,rainforest:world.rainforest,env,playKeys,active,begin:playMusic,effect,point,audio,bindButton});
- const key=friendKeys({env,invited:circle.asked,repeatMusic:playMusic,isLocal:local,playing:active,wake,start,next,leave:reset,switchDayNight,openView,playKeys});
+ const key=friendKeys({env,guide,invited:circle.asked,repeatMusic:playMusic,isLocal:local,playing:active,wake,start,next,leave:reset,switchDayNight,openView,playKeys});
  const now=()=>env().time;
  // 角色真正在场、礼物抵达以后才回应。动物移动时，表情跟着它走。
  function celebrate(kind,target,height=.3,scale=.84){
@@ -54,7 +56,7 @@ export function createCompanionGame({scene,camera,groundHeight,orchard,family,as
   marks.forEach(m=>m.classList.toggle('in-play',active()&&m.id==='enter-'+env().mode));
  }
  function perform(kind,offset=0){action=kind;acted=now()-offset;}
- function blur(){pending=null;key.cancel();clearHover();}
+ function blur(){pending=null;key.cancel();guide.stop();clearHover();}
  function reset(soft=false){
   blur();
   circle.close();tour.leave(soft);
@@ -322,7 +324,9 @@ export function createCompanionGame({scene,camera,groundHeight,orchard,family,as
   return {x:f.root.position.x,y:f.root.position.y+f.root.scale.x*2.65-.51,z:f.root.position.z};
  }
  function tick(dt){
+  guide.tick(dt,key.holding);
   const e=env();
+  if(e.mode==='overview'&&!e.travel)key.tick(guide.clock());
   wind.tick({...e,dt});
   root.visible=localMode(e.mode)&&!e.travel;
   if(!root.visible){circle.hide();tour.hide();star.clear();flight.clear();gift.clear();thanks.hide();if(!e.travel||previous!==e.mode)previous='';return;}
@@ -398,12 +402,13 @@ export function createCompanionGame({scene,camera,groundHeight,orchard,family,as
   return {target,strength:.57*Math.sin(Math.PI*beat/1.65)**2};
  }
  function inspect(){
-  return {visible:root.visible,stage,music:circle.inspect(),trip:tour.inspect(),gift:gift.phase,active:active(),queued:!!pending,action,cover,sleep,shine,fan,joy,peek,
+  const atlas=guide.inspect();
+  return {visible:root.visible||!!atlas,atlas,stage,music:circle.inspect(),trip:tour.inspect(),gift:gift.phase,active:active(),queued:!!pending,action,cover,sleep,shine,fan,joy,peek,
    color:holdColor,eye,found,watch,show,thanks:thanks.visible,yaw:root.visible?costumes[shown].root.rotation.y:null,
    mouth:root.visible&&action==='bubble'?costumes[shown].mouth.getWorldPosition(hit).toArray():null,
-   screen:root.visible?screen():null,position:root.visible?costumes[shown].root.position.toArray():null};
+   screen:root.visible?screen():atlas?.screen??null,position:root.visible?costumes[shown].root.position.toArray():null};
  }
- return {root:Object.values(styles).map(f=>f.root),releaseToBoard(){if(active())reset(true);},reset,weather,blur,down:key.down,tick,targets,tap,notice,inspect,pillow,hover,clearHover,sweep,cue,
+ return {guide,root:Object.values(styles).map(f=>f.root),releaseToBoard(){if(active())reset(true);},reset,weather,blur,down:key.down,tick,targets,tap,notice,inspect,pillow,hover,clearHover,sweep,cue,
    get tripBoard(){return tour.rides.active&&env().mode==='bamboo';},
    get active(){return active();},get local(){return local();}};
 }
