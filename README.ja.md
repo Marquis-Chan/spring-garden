@@ -8,11 +8,11 @@
 
 動物が大好きな **2歳ごろのお子さん** と一緒に遊べる、無料の動物ゲームです。広告はありません。登録もインストールも不要です。
 
-**[▶ おともだちと一緒](https://marquis-chan.github.io/spring-garden/)**　女の子と果樹園から出発。シャボン玉を吹いたり、星の上で跳ねたり。左上の本で遊び方を選べます。
+**[▶ わたしの番！](https://marquis-chan.github.io/spring-garden/)**　地図で行き先を選ぶと、女の子が待っています。シャボン玉を吹いたり、星の上で跳ねたり。左上の本で遊び方を選べます。
 
 **[▶ 自由に探検](https://marquis-chan.github.io/spring-garden/explore/)**　地図から動物たちだけの世界へ。
 
-[地図で動物を選ぶ](https://marquis-chan.github.io/spring-garden/map/ja/) · [ダウンロード · おともだちと一緒](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [ダウンロード · 自由に探検](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
+[地図で動物を選ぶ](https://marquis-chan.github.io/spring-garden/map/ja/) · [ダウンロード · わたしの番！](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [ダウンロード · 自由に探検](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
 
 [![池や牧場から氷の海まで広がる、どうぶつ王国の全体地図。タップして遊ぶ](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
@@ -57,7 +57,7 @@ npm test
 npm run build
 ```
 
-出力先は `animal-kingdom/小伙伴同行.html` と `animal-kingdom/动物王国.html` です。クラシック版のソースはリポジトリ直下にあります。[サイトのビルドスクリプト](tools/build-site.mjs) で両方のゲーム、クラシック版と [3言語の地図](tools/family-guide.mjs) を GitHub Pages 用にまとめます。
+出力先は `animal-kingdom/轮到我啦！.html` と `animal-kingdom/动物王国.html` です。クラシック版のソースはリポジトリ直下にあります。[サイトのビルドスクリプト](tools/build-site.mjs) で両方のゲーム、クラシック版と [3言語の地図](tools/family-guide.mjs) を GitHub Pages 用にまとめます。
 
 独自のコードとアートは [MIT ライセンス](LICENSE) です。録音素材にはそれぞれのライセンスが適用されます。再利用の際は [どうぶつ王国](animal-kingdom/THIRD_PARTY_NOTICES.md) または [クラシック版](THIRD_PARTY_NOTICES.md) のクレジットをご確認ください。
 

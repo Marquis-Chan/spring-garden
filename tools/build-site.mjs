@@ -9,7 +9,7 @@ fs.mkdirSync(output, {recursive: true});
 const classic = path.join(output, 'classic');
 fs.mkdirSync(classic, {recursive: true});
 const kingdom = path.join(root, 'animal-kingdom');
-const games = ['小伙伴同行.html','动物王国.html'].map(file => fs.readFileSync(path.join(kingdom, file), 'utf8'));
+const games = ['轮到我啦！.html','动物王国.html'].map(file => fs.readFileSync(path.join(kingdom, file), 'utf8'));
 const guides = publishGuide(root, output, ...games);
 fs.copyFileSync(path.join(kingdom, 'THIRD_PARTY_NOTICES.md'), path.join(output, 'THIRD_PARTY_NOTICES.md'));
 fs.copyFileSync(path.join(root, '春日小花园.html'), path.join(classic, 'index.html'));

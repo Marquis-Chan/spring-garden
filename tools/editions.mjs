@@ -28,9 +28,9 @@ function setup(){
  const [first,second]=dialog.querySelectorAll('strong');
  const lang=navigator.language.split('-')[0];
  const words={
-  zh:['选一种玩法','小伙伴同行','和小女孩一起吹泡泡、跳星星、给动物送礼物。','自在探索','只有你和动物们。从大地图出发，自由逛逛。','返回游戏'],
-  en:['Choose how to play','Play Together','Blow bubbles, hop on stars and share gifts with a little friend.','Free Explore','Just you and the animals. Start with the world map.','Back to game'],
-  ja:['遊び方を選ぶ','おともだちと一緒','女の子とシャボン玉を吹いたり、星の上で跳ねたりしよう。','自由に探検','地図を開いて、動物たちだけの世界へ。','ゲームに戻る']
+  zh:['选一种玩法','轮到我啦！','和小女孩一起吹泡泡、滑滑梯、跳星星。','自在探索','只有你和动物们，听一听，玩一玩。','返回游戏'],
+  en:['Choose how to play','My Turn!','Blow bubbles, hop on stars and share gifts with a little friend.','Free Explore','Just you and the animals. Start with the world map.','Back to game'],
+  ja:['遊び方を選ぶ','わたしの番！','女の子とシャボン玉を吹いたり、星の上で跳ねたりしよう。','自由に探検','地図を開いて、動物たちだけの世界へ。','ゲームに戻る']
  };
  const t=words[lang]||words.en;
  toggle.title=dialog.querySelector('h2').textContent=t[0];

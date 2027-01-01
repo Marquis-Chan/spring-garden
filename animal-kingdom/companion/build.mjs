@@ -32,7 +32,6 @@ const entry=modify('src/game.js',[
 
  ["const base=viewFor(mode,width/playHeight);","const base=viewFor(mode,width/playHeight);\n  if(mode!=='overview')return frameForFriends(mode,base,panX,panY,width,playHeight);"],
  ['function setup(renderer){','function setup(renderer){\n let friend,starWalk;'],
- ["let mode='overview',rig","let mode='orchard',rig"],
  ["const observer=new ResizeObserver(resize);",`friend=createCompanionGame({
   scene,camera,groundHeight,orchard,family,asia,peacock,feedback:joy,cat,sloth,audio,bindButton,point,playKeys,openView,switchDayNight,
   world:{pond,pondYoung,grove,woodland,savanna,river,rainforest,coast,ocean,ice,gum,bamboo,ranch,
@@ -124,14 +123,16 @@ const result=await build({
 const sounds=read('tools/build.mjs').match(/const recordingNames=\[([^\]]+)\]/)[1].match(/'[a-z-]+'/g).map(s=>s.slice(1,-1));
 const wav=file=>fs.readFileSync(path.join(root,'assets',file)).toString('base64');
 const audio=Object.fromEntries(sounds.map(name=>[name,wav(name+'.wav')]));
+// 两个版本共用主游戏的大地图初始状态，地点深链由页面在游戏就绪后处理。
+if(!entry.includes("let mode='overview',rig"))throw Error('请检查初始镜头');
 const html=modify('src/index.html',[
- ['<title>点点动物王国</title>','<title>点点动物王国 · 小伙伴同行</title>'],
- ['aria-label="点点动物王国"','aria-label="点点动物王国 · 小伙伴同行"'],
- ['data-view="overview"','data-view="orchard"'],
+ ['<title>点点动物王国</title>','<title>点点动物王国 · 轮到我啦！</title>'],
+ ['aria-label="点点动物王国"','aria-label="点点动物王国 · 轮到我啦！"'],
  ['/* CSS */',read('src/pond.css')+'\n'+read('companion/friend.css')+'\n'+read('companion/star.css')],
  ['/* AUDIO */',"window.POND_AUDIO="+JSON.stringify(audio)+";window.POND_RAIN='"+wav('rain-depo.mp3')+"';"],
  ['/* GAME */',result.outputFiles[0].text.replace(/<\/script/ig,'<\\/script')]
 ]);
 if(/(?:src|href)="https?:\/\//.test(html)||sounds.length<37)throw Error('需要核对离线资源');
-fs.writeFileSync(path.join(root,'小伙伴同行.html'),html);
-console.log('小伙伴同行已打包',sounds.length,'种录音',Buffer.byteLength(html),'bytes');
+if(!html.includes('id="pond" data-view="overview"'))throw Error('请检查初始场景');
+fs.writeFileSync(path.join(root,'轮到我啦！.html'),html);
+console.log('轮到我啦！已打包',sounds.length,'种录音',Buffer.byteLength(html),'bytes');

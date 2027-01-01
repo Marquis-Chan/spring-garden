@@ -1,5 +1,20 @@
 # 更新记录 · Changelog
 
+## [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) · 轮到我啦！ / My Turn!
+
+**[轮到我啦！ · My Turn!](https://marquis-chan.github.io/spring-garden/)**
+
+打开就能看到整张动物王国地图。点一个想去的地方，小女孩就会在那里等你。点她，或者按住空格再松开，就可以一起玩。
+
+**[自在探索 · Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**
+
+喜欢自己找动物，也可以从同一张地图出发。点左上角的小书随时换玩法。带地点的分享链接仍会直接打开对应场景。
+
+Both games now start on the world map. Choose a habitat to meet the little girl in My Turn!, or visit the animals on your own in Free Explore. Links to individual habitats still take you straight there.
+
+- `spring-garden.html` — 轮到我啦！ / My Turn!
+- `spring-garden-explore.html` — 自在探索 / Free Explore
+
 ## [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) · 两种玩法 / Two ways to play
 
 **[小伙伴同行 · Play Together](https://marquis-chan.github.io/spring-garden/)**

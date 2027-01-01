@@ -6,11 +6,11 @@
 
 这是一个给 **2 岁左右、喜欢动物的宝宝** 和家长一起玩的免费小游戏。点一下池塘里的彩色泡泡，小青蛙就会跳起来把它顶破。还想看？那就再来一次。
 
-**[▶ 小伙伴同行](https://marquis-chan.github.io/spring-garden/)**　和小女孩从果园出发，一起吹泡泡、送礼物、跟着小兔跳星星。点左上角的小书可以换玩法。
+**[▶ 轮到我啦！](https://marquis-chan.github.io/spring-garden/)**　从大地图选一个地方，和小女孩一起吹泡泡、送礼物、跟着小兔跳星星。点左上角的小书可以换玩法。
 
 **[▶ 自在探索](https://marquis-chan.github.io/spring-garden/explore/)**　不带人物，从大地图出发，只和动物们玩。
 
-[在全景地图上选动物](https://marquis-chan.github.io/spring-garden/map/zh/)　·　[离线下载 · 小伙伴同行](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [离线下载 · 自在探索](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
+[在全景地图上选动物](https://marquis-chan.github.io/spring-garden/map/zh/)　·　[离线下载 · 轮到我啦！](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [离线下载 · 自在探索](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
 
 无广告，不用注册或安装。没有分数，也不用闯关。
 
@@ -57,7 +57,7 @@ npm test
 npm run build
 ```
 
-输出文件为 `animal-kingdom/小伙伴同行.html` 和 `animal-kingdom/动物王国.html`（自在探索）。仓库根目录保留经典版源码。[网站打包脚本](tools/build-site.mjs)会把两种玩法、经典版和[英中日三语互动地图](tools/family-guide.mjs)打包，交给 GitHub Pages 发布。
+输出文件为 `animal-kingdom/轮到我啦！.html` 和 `animal-kingdom/动物王国.html`（自在探索）。仓库根目录保留经典版源码。[网站打包脚本](tools/build-site.mjs)会把两种玩法、经典版和[英中日三语互动地图](tools/family-guide.mjs)打包，交给 GitHub Pages 发布。
 
 原创代码和美术采用 [MIT 许可](LICENSE)。录音各有许可，复用前请按版本核对[动物王国素材署名](animal-kingdom/THIRD_PARTY_NOTICES.md)或[经典版素材署名](THIRD_PARTY_NOTICES.md)。
 

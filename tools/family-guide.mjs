@@ -122,7 +122,7 @@ ${alternates}
   <section class="intro">
     <h1>${t('今天，先去找<em>谁</em>玩？','Who shall we <em>visit</em> first?', '<em>だれ</em>に会いに行く？')}</h1>
     <p>${t('陪 2 岁左右的孩子，逛一逛动物王国。','A little animal world to explore with your two-year-old.', '2歳ごろのお子さんと一緒に、どうぶつ王国をおさんぽ。')}</p>
-    <a class="play" href="${play}"><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path fill="currentColor" d="M2 3q0-3 3-2l12 8q2 1 0 2L5 19q-3 1-3-2Z"/></svg>${t('小伙伴同行','Play Together','おともだちと一緒')}</a>
+    <a class="play" href="${play}"><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path fill="currentColor" d="M2 3q0-3 3-2l12 8q2 1 0 2L5 19q-3 1-3-2Z"/></svg>${t('轮到我啦！','My Turn!','わたしの番！')}</a>
     <p class="second-play"><a href="${play}explore/">${t('自在探索 · 只和动物玩','Free Explore · Animals only','自由に探検 · 動物たちだけの世界')} →</a></p>
     <small>${t('免费玩 · 无广告 · 不用注册或安装','Free to play · No ads, sign-up or installation', '無料・広告なし・登録もインストールも不要')}</small>
   </section>
@@ -163,7 +163,7 @@ ${alternates}
     <p>${t('这里没有分数，也不用过关。宝宝想让青蛙再跳一次，就在池塘多待一会儿。要回家了？点一下太阳，和小动物们道声晚安。','There are no scores or levels. If your little one wants to watch the frog jump again, stay by the pond. Ready to head home? Tap the sun and say goodnight to the animals.', '点数を競ったり、ステージをクリアしたりする必要はありません。「もういっかい！」の声が聞こえたら、池でもう少し遊んでいきましょう。そろそろ帰る時間になったら、太陽をタップ。動物たちに「おやすみなさい」。')}</p>
     <a href="${play}">${t('一起去逛逛','Start exploring', 'いっしょに遊ぶ')} →</a>
     <details><summary>${t('没网也能玩吗？','Can we play offline?', 'オフラインでも遊べますか？')}</summary>
-    <p><a href="${download}">${t('下载小伙伴同行版','Download Play Together','おともだちと一緒をダウンロード')}</a> · <a href="${repo}/releases/latest/download/spring-garden-explore.html">${t('下载自在探索版','Download Free Explore','自由に探検をダウンロード')}</a></p>
+    <p><a href="${download}">${t('下载《轮到我啦！》','Download My Turn!','「わたしの番！」をダウンロード')}</a> · <a href="${repo}/releases/latest/download/spring-garden-explore.html">${t('下载自在探索版','Download Free Explore','自由に探検をダウンロード')}</a></p>
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}${t('下载离线版','Download the game', 'ゲームをダウンロード')}${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
     <details id="dad-note">
       <summary>${t(
@@ -270,9 +270,9 @@ export function publishGuide(root, output, game, explore) {
   const head = /<title>[^<]*<\/title>\s*<meta name="description"[^>]*>/;
   for (const [together,html,folder] of [[true,game,''],[false,explore,'explore/']]) {
     if (!head.test(html) || !html.includes('</body>')) throw Error('Check game template before publishing');
-    const title = together ? 'Play Together' : 'Free Explore';
+    const title = together ? 'My Turn!' : 'Free Explore';
     const description = together
-      ? 'Join a little friend in the orchard. Blow bubbles, exchange gifts and hop on stars together across 13 animal habitats.'
+      ? 'Pick a habitat on the world map to meet a little friend. Blow bubbles, exchange gifts and hop on stars together across 13 animal habitats.'
       : 'Explore 13 animal habitats at your own pace. Visit the frog pond, the pandas and the penguins.';
     const online = addEditions(html,together)
       .replace(head, () => metadata({...english,title:'Tap &amp; Play Animal Kingdom | '+title,description}, base+folder).replace('<title>', '<title lang="en">'))
