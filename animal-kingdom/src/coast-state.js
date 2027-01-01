@@ -12,6 +12,9 @@ export function coastGroundHeight(z) {
 export const coastPoints = {
   waterEntryZ: shoreStart + (shoreTop - coastWaterY) / grade,
   tidePool: { x: 36.72, y: .53, z: 13.47 },
+  // 横走路线从石拱前的平沙开始。两侧空出企鹅摇步、滑行和转身时的鳍宽。
+  crabDen: { x: 36.22, z: 12.61 },
+  crabLedge: { x: 37.35, z: 12.63 },
   kelp: [{x:32.78,y:.36,z:17.47},{x:40.63,y:.36,z:17.92}],
   lanes: [
     { land: { x: 35.20, z: 12.65 }, ramp: { x: 35.20, z: 13.28 }, swim: { x: 35.15, z: 15.85 } },
@@ -62,7 +65,7 @@ export function createCoast(emit = () => {}) {
   const shoreGaze = lanes.map(() => null);
   let waveId = 0;
   let night = false;
-  const crabDen = {x:36.01,z:13.08}, crabLedge = {x:37.65,z:13.21};
+  const {crabDen,crabLedge}=coastPoints;
   const crab = {...crabDen,y:coastGroundHeight(crabDen.z),phase:'den',stride:0,claw:0,gait:0};
   let crabAt = 0, noticed = false;
   const kelp=coastPoints.kelp.map(p=>({...p,sway:0})),kelpTap=[-Infinity,-Infinity];
@@ -121,7 +124,7 @@ export function createCoast(emit = () => {}) {
     const along=goingOut?ease(progress):1-ease(progress);
     const last=position(crab);
     crab.x=mix(crabDen.x,crabLedge.x,along);
-    crab.z=mix(crabDen.z,crabLedge.z,along)-Math.sin(along*Math.PI)*.20;
+    crab.z=mix(crabDen.z,crabLedge.z,along)-Math.sin(along*Math.PI)*.09;
     crab.y=coastGroundHeight(crab.z);
     crab.stride+=(goingOut?1:-1)*distance(crab,last)*29;
     crab.claw=Math.max(pulse(age/.56),.73*pulse((age-2.29)/.32));

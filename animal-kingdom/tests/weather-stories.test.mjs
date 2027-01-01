@@ -95,16 +95,18 @@ test('daytime rain story in the orchard reaches the actual hanging drop before i
  assert.equal(models.orchard.dog.listenRain,0);advance(1.10);assert.equal(contacts.length,1);
  assert.ok(models.orchard.dog.listenRain>.4);assert.equal(models.orchard.basketCount,0);
 });
-test('the two snow routes on the ranch leave time for the first lamb to land',()=>{
- const {s,models,advance}=setup();s.sync('ranch','snow',false);s.tap(s.focus());
- const lambs=models.ranch.animals.filter(a=>a.kind==='lamb');
- let first=false,second=false;
- for(let frame=0;frame<150;frame++){
-  advance(1/30);
-  first||=lambs[0].hop>.25;
-  if(lambs[1].hop>.02){second=true;assert.ok(first);assert.ok(lambs[0].hop<.001);}
- }
- assert.ok(second);
+test('雪垫和雪地脚印仍接住一片雪，白天小羊、夜里柯基只回应睡意',()=>{
+ const {s,models,advance,events}=setup();
+ models.ranch.setWeather('snow');s.sync('ranch','snow',false);
+ s.tap(s.focus());advance(20);
+ assert.ok(models.ranch.sheltered);
+ assert.equal(models.ranch.insideCount,12);
+ assert.equal(s.inspect().contacts,1);
+ assert.equal(events.find(e=>e.type==='ranch-sleep')?.kind,'lamb');
+ s.sync('ranch','snow',true);s.tap(s.focus());advance(3,true);
+ assert.equal(s.inspect().contacts,2);
+ assert.equal(events.filter(e=>e.type==='ranch-sleep').at(-1)?.kind,'dog');
+ assert.ok(!events.some(e=>['ranch-follow-hop','ranch-call','ranch-dog-watch'].includes(e.type)));
 });
 test('carried rain makes a quiet landing without inviting a second meal, reduced motion shows the landing immediately',()=>{
  const {s,advance,events}=setup();

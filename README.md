@@ -8,7 +8,11 @@ A little frog jumps up and pops it. And if your toddler says “Again!”, there
 
 I made this free animal game for **children around age two** and their grown-ups. No ads, accounts or installation. No scores or levels to beat.
 
-**[▶ Play now](https://marquis-chan.github.io/spring-garden/)** · [Pick an animal on the map](https://marquis-chan.github.io/spring-garden/map/) · [Download for offline play](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html)
+**[▶ Play Together](https://marquis-chan.github.io/spring-garden/)**　A little friend joins you in the orchard. Blow bubbles, give animals presents or hop on stars. Use the book at the top left to switch games.
+
+**[▶ Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**　Just you and the animals, starting on the world map.
+
+[Pick an animal on the map](https://marquis-chan.github.io/spring-garden/map/) · [Offline · Play Together](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [Offline · Free Explore](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
 
 [![Tap to play. A panoramic view of Animal Kingdom from the pond and farm to the ice and ocean.](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
@@ -53,7 +57,7 @@ npm test
 npm run build
 ```
 
-The output is `animal-kingdom/动物王国.html`. The classic source lives at the repository root. The [site builder](tools/build-site.mjs) packages both games and the [interactive map in three languages](tools/family-guide.mjs) for GitHub Pages.
+The outputs are `animal-kingdom/小伙伴同行.html` (Play Together) and `animal-kingdom/动物王国.html` (Free Explore). The classic source lives at the repository root. The [site builder](tools/build-site.mjs) packages both editions, the classic game and the [interactive map in three languages](tools/family-guide.mjs) for GitHub Pages.
 
 Original code and art are [MIT licensed](LICENSE). Recordings have separate licenses. Check the credits for the edition you’re using before reusing audio from [Animal Kingdom](animal-kingdom/THIRD_PARTY_NOTICES.md) or the [classic game](THIRD_PARTY_NOTICES.md).
 

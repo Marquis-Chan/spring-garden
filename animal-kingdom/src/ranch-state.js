@@ -1,5 +1,6 @@
 import {clamp,ease,sleepStep} from './state.js';
 import {createCorgiWalk} from './corgi-walk.js';
+import {createBarnQueue} from './ranch-barn.js';
 
 const homes={
  cow:[[-3.82,-1.50,.70],[-.08,-1.93,-.68]],
@@ -20,7 +21,7 @@ const waitForSleep=.57;
 export const ranchShelter={
  pens:[{x:-1.97,z:-2.43,w:4.48,d:1.63,h:1.84},{x:2.69,z:-2.36,w:4.38,d:1.78,h:1.55}],
  grainRoof:{x:-.13,z:.43,w:2.78,d:1.94,h:1.52},
- cow:[[-3.13,-2.15,.63],[-.65,-2.07,-.57]],
+ cow:[[-2.79,-1.91,.63],[-.65,-2.07,-.57]],
  lamb:[[1.39,-2.03,.27],[3.36,-1.97,-.38]],
  hen:[[-.38,.43,.06]],rooster:[[4.26,-1.59,-.46]],
  chick:[[-1.20,1.03,.37],[-.88,1.15,.17],[-.02,1.02,-.08],[.30,.49,-.19],[.66,1.12,-.30]]
@@ -47,7 +48,7 @@ function turn(a,yaw,dt){
 }
 
 // 蹄和爪先转向，迈过的距离再带动步相。抵达精确落点后只调整朝向。
-function walk(a,x,z,dt,speed,yaw){
+function walkTo(a,x,z,dt,speed,yaw){
  const distance=gap(a,x,z);
  if(distance<.00001){
   a.x=x;a.z=z;
@@ -84,9 +85,19 @@ export function createRanch(emit=()=>{}){
  let time=0,night=false,cowTurn=0,meal=null,queuedCow=null,hayRest=0;
  let flock=null,grainRest=0,queuedFlock=false,flockCaller=null;
  let jumps=null,queuedLamb=null,nextLeap=18,patrolSide=1,patrolWait=1.0;
- let wakingTap=null,weather='clear',weatherAt=0;
+ let wakingTap=null,weather='clear',weatherAt=0,overnight=false;
+ const barn=createBarnQueue(groups,homes,stepLength);
+ const indoors=()=>barn.active;
  const waitingSleep=new Set();
  const action=(name,kind,index)=>emit({type:'ranch-'+name,kind,index});
+
+ function walk(a,x,z,dt,speed,yaw){
+  // 雨棚、雪舍和谷粒的队列从左到右一致。天气连切时等前一只让开再跟上。
+  if(a.kind!=='chick')return walkTo(a,x,z,dt,speed,yaw);
+  const left=groups.chick[a.index-1],right=groups.chick[a.index+1];
+  const lane=Math.max(left?left.x+.31:-Infinity,Math.min(x,right?right.x-.31:Infinity));
+  return walkTo(a,lane,z,dt,speed,lane===x?yaw:undefined)&&lane===x;
+ }
 
  function voice(a){
   if(a.voice<1.6)return;
@@ -99,9 +110,9 @@ export function createRanch(emit=()=>{}){
   meal={index,phase:'walk',age:0};
   hay.amount=1;voice(cow);action('hay-offer','cow',index);
  }
- function leap(index,manual,afterLanding=false){
+ function leap(index,manual){
   if(jumps){if(manual)queuedLamb=index;return;}
-  jumps={lead:index,age:0,afterLanding,starts:groups.lamb.map(a=>({x:a.x,z:a.z,grounded:false}))};
+  jumps={lead:index,age:0,starts:groups.lamb.map(a=>({x:a.x,z:a.z,grounded:false}))};
   if(manual)voice(groups.lamb[index]);
   action('follow-hop','lamb',index);
  }
@@ -122,16 +133,22 @@ export function createRanch(emit=()=>{}){
   action('scatter',caller.kind,caller.index);
  }
  function tap(kind,index=0){
-  const a=groups[kind]?.[index];
+  const a=kind==='room'&&indoors()?groups.cow[0]:groups[kind]?.[index];
   if(!a&&!(index===0&&(kind==='hay'||kind==='grain')))return;
-  if(kind==='dog'){
+  if(barn.active&&weather!=='snow'&&!overnight){
+   if(kind!=='room'&&!night)wakingTap={kind,index,actor:a||groups.hen[0]};
+   return;
+  }
+  if(a?.kind==='dog'&&weather!=='snow'){
+   if(kind==='room')return;
+   if(a.sleep>.2){wakingTap={kind,index,actor:a};return;}
    a.attention=0;patrolWait=night?.68:.88;
    if(!night)voice(a);
    action('dog-watch','dog',0);return;
   }
-  if(night){
+  if(night||indoors()){
    const resting=a||(kind==='hay'?groups.cow[cowTurn]:groups.hen[0]);
-   if(resting.sleep>=waitForSleep)action('sleep',resting.kind,resting.index);
+   if(resting.sleep>=waitForSleep&&(!indoors()||resting.sheltered))action('sleep',resting.kind,resting.index);
    else waitingSleep.add(resting);
    return;
   }
@@ -196,14 +213,14 @@ export function createRanch(emit=()=>{}){
  }
  // 每只羊在自己的跳道表演；先蓄力，前掌抬起，再依次落蹄。入夜时空中的一跃照常落地。
  function lambs(dt){
-  if(!jumps&&time>nextLeap&&!night&&weather!=='rain')leap(Math.floor(time/18)%2,false);
-  if(!jumps){if(!night)for(const a of groups.lamb)idle(a,dt);return;}
+  const resting=night||indoors();
+  if(!jumps&&time>nextLeap&&!resting&&weather!=='rain')leap(Math.floor(time/18)%2,false);
+  if(!jumps){if(!resting)for(const a of groups.lamb)idle(a,dt);return;}
   jumps.age+=dt;
   for(const a of groups.lamb){
    const j=a.index,home=homes.lamb[j],origin=jumps.starts[j];
-   const leadReverse=jumps.starts[jumps.lead].z>homes.lamb[jumps.lead][1]+.40;
    const flight=.87;
-   const delay=j===jumps.lead?0:jumps.afterLanding?flight+.01+(leadReverse?.32:0):.50;
+   const delay=j===jumps.lead?0:.50;
    const t=jumps.age-delay;
    if(t<0||origin.grounded)continue;
    const reverse=origin.z>home[1]+.40;
@@ -217,9 +234,9 @@ export function createRanch(emit=()=>{}){
    a.x=origin.x+dx*ease(p);a.z=origin.z+dz*ease(p);
   }
   // 黄昏不再等待已取消的第二跳。所有羊蹄落地就可以转身，走回睡处后再闭眼。
-  if((night&&groups.lamb.every(a=>a.hop<.001))||jumps.age>(jumps.afterLanding?3.18:2.36)){
+  if((resting&&groups.lamb.every(a=>a.hop<.001))||jumps.age>2.36){
    jumps=null;nextLeap=time+19;
-   if(!night&&queuedLamb!==null){const i=queuedLamb;queuedLamb=null;leap(i,true);}
+   if(!resting&&queuedLamb!==null){const i=queuedLamb;queuedLamb=null;leap(i,true);}
   }
  }
  function birds(dt){
@@ -269,12 +286,11 @@ export function createRanch(emit=()=>{}){
   }
   a.display=Math.max(a.display,.28+.22*Math.sin(time*3));
  }
- function setNight(value){
-  if(night===value)return;
-  night=value;queuedCow=null;queuedLamb=null;queuedFlock=false;wakingTap=null;waitingSleep.clear();
-  if(night){
+ function resetActivity(rest){
+  queuedCow=null;queuedLamb=null;queuedFlock=false;wakingTap=null;waitingSleep.clear();
+  if(rest){
    meal=null;flock=null;
-   for(const a of animals){a.voice=9;a.attention=9;a.sheltered=false;}
+   for(const a of animals){a.voice=9;a.attention=9;a.sheltered=a.inside;}
    if(jumps){
     groups.lamb.forEach((a,i)=>{jumps.starts[i].grounded=a.hop<.001;});
     if(jumps.starts.every(p=>p.grounded))jumps=null;
@@ -284,45 +300,88 @@ export function createRanch(emit=()=>{}){
    for(const a of animals)a.nextIdle=time+idleDelay[a.kind]+a.index*1.7;
   }
  }
+ function setNight(value){
+  if(night===value)return;
+  night=value;
+  if(weather==='snow')return;
+  if(overnight)overnight=false;
+  resetActivity(night);
+ }
  function setWeather(kind){
   if(kind===weather)return;
+  const snow=kind==='snow',thaw=weather==='snow';
+  // 雪夜停雪，只叫醒小狗。牛羊和鸡群原地睡到早晨，不闭着眼滑出屋子。
+  overnight=night&&!snow&&(thaw||overnight);
   weather=kind;weatherAt=time;
-  for(const a of animals){a.sheltered=false;a.idleAway=false;a.nextIdle=time+idleDelay[a.kind]+a.index*1.7;}
+  if(snow)barn.begin();
+  if(snow||thaw){
+   resetActivity(snow);
+   patrolWait=0;patrolSide=1;
+   if(snow){hay.pulse=grain.pulse=0;hayRest=grainRest=0;}
+  }
+  for(const a of animals){
+   a.sheltered=a.inside;
+   a.idleAway=false;a.nextIdle=time+idleDelay[a.kind]+a.index*1.7;
+  }
   if(!jumps)nextLeap=time+18;
+ }
+ function settle(a,dt){
+  const [x,z,yaw]=homes[a.kind][a.index];
+  if(gap(a,x,z)>.00001||Math.cos(a.yaw-yaw)<=.995){
+   a.sleep=sleepStep(a.sleep,false,dt);
+   if(a.sleep>.14)return;
+   const exitBack=a.kind==='hen'&&a.z<.65&&a.x>x+.02;
+   walk(a,x,exitBack?a.z:z,dt,a.kind==='cow'?.65:.75,yaw);
+   return;
+  }
+  sleepAtRest(a,dt);
+ }
+ function sleepAtRest(a,dt){
+  a.sleep=sleepStep(a.sleep,true,dt);
+  if(a.sleep>=waitForSleep&&waitingSleep.delete(a))action('sleep',a.kind,a.index);
  }
  function step(seconds,active=true,dark=false){
   setNight(Boolean(dark));
   const dt=clamp(seconds,0,.065);if(!dt)return;
+  const resting=night||indoors();
   if(!active){
    // 离开时放下待办点按；日落仍会归位，避免下次打开才在黑夜里开始赶路。
    wakingTap=null;queuedCow=null;queuedLamb=null;queuedFlock=false;waitingSleep.clear();
-   if(!night){for(const a of animals)a.sleep=sleepStep(a.sleep,false,dt);return;}
+   if(!resting){for(const a of animals)a.sleep=sleepStep(a.sleep,false,dt);return;}
   }
   time+=dt;hay.pulse=Math.max(0,hay.pulse-1.8*dt);grain.pulse=Math.max(0,grain.pulse-1.8*dt);
   for(const a of animals){
    a.time=time;a.voice+=dt;a.attention+=dt;a.walking=0;
    a.call=pulse(a.voice/1.20);a.display=pulse(a.attention/1.52);
-   a.bite=night?approach(a.bite,0,dt,2.8):0;a.look=approach(a.look,0,dt,.74);
-   if(!night)a.sleep=sleepStep(a.sleep,false,dt);
+   a.bite=resting?approach(a.bite,0,dt,2.8):0;a.look=approach(a.look,0,dt,.74);
+   if(barn.active){
+    if(a.inside&&(weather==='snow'||overnight&&a.kind!=='dog'))sleepAtRest(a,dt);
+    else a.sleep=sleepStep(a.sleep,false,dt);
+   }else if(!resting||a.kind==='dog')a.sleep=sleepStep(a.sleep,false,dt);
   }
-  if(!night&&wakingTap&&wakingTap.actor.sleep<=.20){const {kind,index}=wakingTap;wakingTap=null;tap(kind,index);}
-  lambs(dt);dog(dt);advanceDogFeet(dt);
-  if(!night){cows(dt);birds(dt);}
+  if(wakingTap&&!barn.active&&wakingTap.actor.sleep<=.20){const {kind,index}=wakingTap;wakingTap=null;tap(kind,index);}
+  lambs(dt);
+  if(barn.active){
+   barn.step(dt,{snow:weather==='snow',overnight,walk,jumping:!!jumps});
+   if(overnight&&barn.dogFree&&groups.dog[0].sleep<=.2)dog(dt);
+   advanceDogFeet(dt);
+   for(const a of animals)a.gait=approach(a.gait,a.walking,dt,6.2);
+   return;
+  }
+  if(groups.dog[0].sleep<=.2)dog(dt);
+  if(!resting){cows(dt);birds(dt);}
   else{
    for(const a of animals){
-    if(a.kind==='dog'||(a.kind==='lamb'&&jumps))continue;
-    const [x,z,yaw]=homes[a.kind][a.index];
-    const exitBack=a.kind==='hen'&&a.z<.65&&a.x>x+.12;
-    const settled=walk(a,x,exitBack?a.z:z,dt,a.kind==='cow'?.65:.75,yaw)&&!exitBack;
-    if(settled&&Math.cos(a.yaw-yaw)>.995){
-     a.sleep=sleepStep(a.sleep,true,dt);
-     if(a.sleep>=waitForSleep&&waitingSleep.delete(a))action('sleep',a.kind,a.index);
-    }
+    if((a.kind==='dog'&&weather!=='snow')||(a.kind==='lamb'&&jumps))continue;
+    settle(a,dt);
    }
   }
+  advanceDogFeet(dt);
   for(const a of animals)a.gait=approach(a.gait,a.walking,dt,6.2);
  }
  return {animals,props,tap,step,setNight,setWeather,get weather(){return weather;},
-  snowLeap(){if(!night&&!jumps&&groups.lamb.every(a=>a.sleep<.2))leap(0,true,true);},
+  get snowRest(){return weather==='snow';},get roomsOpen(){return indoors();},
+  get door(){return barn.door;},get insideCount(){return barn.count;},
+  get sheltered(){return weather==='snow'&&!barn.door&&animals.every(a=>a.inside&&a.sleep>=.99);},
   get time(){return time;},get night(){return night;}};
 }

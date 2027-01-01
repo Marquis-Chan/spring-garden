@@ -50,6 +50,7 @@ import {makePondNeighbors} from './pond-neighbors.js';
 import {makeDuckling,makeTadpole} from './pond-young-actors.js';
 import {createPondYoung} from './pond-young-state.js';
 import {createSkyFlight} from './sky-flight.js';
+import {makeSkyBalloon} from './sky-balloon.js';
 import {makeInteractionOutline} from './interaction-outline.js';
 import {makeRestShadows} from './rest-shadows.js';
 import {sceneCue} from './scene-cues.js';
@@ -366,6 +367,8 @@ function setup(renderer){
  const coastEvents=[];
  const cloudShape=$('cloud-body'),sunArt=$('sun-art'),skyOccluders=[];
  const skyFlight=createSkyFlight(),skyBirds=$('sky-birds');
+ const balloon=makeSkyBalloon($('sky'));
+ const weatherLeft=()=>$('weather-choices').getBoundingClientRect().left;
  const flyingBirds=[...skyBirds.querySelectorAll('.sky-bird')].map(body=>({body,far:body.firstElementChild,near:body.lastElementChild}));
  scene.traverse(object=>{
   if(object.isMesh&&!object.material.transparent)skyOccluders.push(object);
@@ -641,6 +644,10 @@ function setup(renderer){
   if(!climate.select(kind))return;
   snowGuest.reset();snowTarget=null;
   ranch.setWeather(kind);
+  if(ranch.snowRest){
+   for(const animal of ['cow','lamb','rooster','hen','chick'])audio.stop('ranch-'+animal);
+   if(mode==='ranch')audio.stop('dog');
+  }
   root.dataset.weather=kind;weatherFocusUntil=0;weatherDemo=kind!=='clear';
   skyUI.update(mode,atlasFocus,!!nightGoal,kind,0,quiet.matches);
  }
@@ -888,9 +895,11 @@ function setup(renderer){
   }
   if(name==='ranch'){
    for(const t of ranchView.targets){
+    if(t.state.inside||ranch.roomsOpen&&!t.body)continue;
     add(t.kind,worldScreen(ranchView.point(t)),t.width,t.height,t.min,t.min,t.index);
     if(t.body)add(t.kind,worldScreen(ranchView.point(t,true)),t.width,t.height,t.min,t.min,t.index,false);
    }
+   for(const t of ranchView.rooms)if(t.open)add(t.kind,worldScreen(ranchView.point(t)),t.width,t.height,24,21,t.index);
    return targets;
   }
   if(name==='bamboo'){
@@ -1151,7 +1160,7 @@ function setup(renderer){
    if(mode==='orchard'&&orchard.catHide.phase==='hidden')preferred='cat-hide-bush';
    if(mode==='bamboo'&&bamboo.seesaw.phase==='ride'&&!bamboo.seesaw.paired)preferred='panda-left';
    if(mode==='coast'&&coast.penguins.some(p=>p.phase==='swim'))preferred='coast-stone';
-   if(mode==='ranch'&&nightGoal)preferred='ranch-dog';
+   if(mode==='ranch'&&(nightGoal||ranch.snowRest))preferred=ranch.snowRest?'ranch-room':'ranch-dog';
    if(mode==='eucalyptus'&&nightGoal)preferred='hedgehog-den';
    cue=sceneCue(mode,idle,available,preferred);
    if(cue)hintCue={kind:cue.target.kind,index:cue.target.index,strength:cue.strength};
@@ -1606,6 +1615,7 @@ function setup(renderer){
   }
  }
  function weather(dt){
+  let sunRect;
   if(mode!=='ocean'){
    if(!pin&&!cloudHand&&!quiet.matches){
     cloudX-=dt*.009;
@@ -1614,6 +1624,7 @@ function setup(renderer){
    root.style.setProperty('--cloud-x',cloudX*100+'%');
    root.style.setProperty('--cloud-y',cloudY*100+'%');
    const s=sun.getBoundingClientRect(),c=cloud.getBoundingClientRect();
+   sunRect=s;
    const dx=(c.x+c.width/2)-(s.x+s.width/2),dy=(c.y+c.height*.56)-(s.y+s.height/2);
    cover=1-ease((Math.hypot(dx/(c.width*.45+s.width*.09),dy/(c.height*.36+s.height*.08))-.10)/.93);
   }else{
@@ -1622,6 +1633,8 @@ function setup(renderer){
   }
   shade+=(cover-shade)*Math.min(1,dt*5);
   night+=(nightGoal-night)*Math.min(1,dt*(quiet.matches?12:3.6));
+  balloon.tick(dt,{width,height,sun:sunRect,cloud:cloudX*width,skyAt,mode,night,shade,
+   weather:air,weatherLeft,reduced:quiet.matches,travel:!!travel});
   root.style.setProperty('--night',night.toFixed(3));root.style.setProperty('--shade',shade.toFixed(3));
   const localSnow=air.snow;
   for(const [id,a,b] of pool){
@@ -1641,7 +1654,7 @@ function setup(renderer){
  function showSleep(animal){
   const progress=(pond.time-sleepAt)/1.48;
   let restTime=nightGoal;
-  if(sleeper==='ranch')restTime=onStage('ranch')&&nightGoal;
+  if(sleeper==='ranch')restTime=onStage('ranch')&&(nightGoal||ranch.snowRest)&&restingRanchTarget?.state.sleep>.48;
   if(sleeper==='hedgehog-den')restTime=onStage('eucalyptus')&&nightGoal;
   if(sleeper==='koala')restTime=onStage('eucalyptus')&&gum.koala.sleep>.48;
   if(sleeper==='silvereye')restTime=onStage('eucalyptus')&&gum.bird.sleep>.48;
@@ -1849,7 +1862,7 @@ function setup(renderer){
   const sleeperDuck=sleepingDucks?.[Number(sleeper.at(-1))];
   const sleeperRabbit=sleeper.startsWith('orchard-rabbit-')?family.rabbits[Number(sleeper.at(-1))]:null;
   let newSleeper=null;
-  if(sleeper==='ranch'&&restingRanchTarget)newSleeper=ranchView.point(restingRanchTarget);
+  if(sleeper==='ranch'&&restingRanchTarget)newSleeper=ranchView.point(restingRanchTarget.state.inside?ranchView.rooms[0]:restingRanchTarget);
   else if(sleeper==='hive')newSleeper=orchardPoints.hive;
   else if(gumKinds.includes(sleeper))newSleeper=gumView.point(sleeper,fanPosition);
   else if(bambooKinds.includes(sleeper))newSleeper=bambooView.point(sleeper,fanPosition);
@@ -1892,7 +1905,7 @@ function setup(renderer){
   };
   return {
    ready,frames,width,height,playTop,playHeight,time:pond.time,night,shade,cover,cloud:{x:cloudX,y:cloudY,pin},
-   snowGuest:snowGuest.inspect(),joy:joy.inspect(),
+   balloon:balloon.inspect(),snowGuest:snowGuest.inspect(),joy:joy.inspect(),
    weather:{...air,snowStyle:snowStyle(mode==='overview'?atlasFocus:mode),world:weatherWorld.inspect(),stories:stories.inspect?.(),local:localWeather.inspect?.(),
     focus:focus?describe(focus):null,targets:[...localTargets,...stories.targets()].map(describe)},
    frog:{...f,screen:point(f.x,f.y+.47,f.z)},fish:{...g,screen:point(g.x,g.y+.02,g.z)},
@@ -1901,7 +1914,9 @@ function setup(renderer){
    target:pond.target&&{...pond.target},busy:pond.busy,greetingCount:pond.greetingCount,events:events.map(e=>({...e})),audio:audio.inspect(),
    view:{mode,moving:!!travel,panX,panY,...rig},hintCount,hintCue,
    atlas:mode==='overview'?{x:rig.x,z:rig.z,focus:atlasFocus,visible:[...atlasVisible]}:null,
-   ranch:{targets:ranchView.targets.map(t=>({...t.state,kind:t.kind,index:t.index,screen:worldScreen(ranchView.point(t)),bodyScreen:t.body?worldScreen(ranchView.point(t,true)):null})),events:ranchEvents.map(e=>({...e}))},
+   ranch:{snowRest:ranch.snowRest,sheltered:ranch.sheltered,insideCount:ranch.insideCount,door:ranch.door,
+    rooms:ranchView.rooms.filter(t=>t.open).map(t=>({kind:t.kind,index:t.index,screen:worldScreen(ranchView.point(t))})),
+    targets:ranchView.targets.filter(t=>!t.state.inside&&(!ranch.roomsOpen||t.body)).map(t=>({...t.state,kind:t.kind,index:t.index,screen:worldScreen(ranchView.point(t)),bodyScreen:t.body?worldScreen(ranchView.point(t,true)):null})),events:ranchEvents.map(e=>({...e}))},
    bamboo:{...Object.fromEntries(bambooKinds.map((kind,i)=>[kind,{...bamboo.bears[i],screen:worldScreen(bambooView.point(kind,fanPosition))}])),play:{...bamboo.play},
     seesaw:{...bamboo.seesaw,screenPoints:[-1,0,1].map(u=>worldScreen(bambooView.pointOnSeesaw(u,fanPosition)))},
     events:bambooEvents.map(e=>({...e}))},

@@ -1,0 +1,29 @@
+/* 云层和远丘会伸出镜头外。聚焦太阳等可操作控件时，不允许浏览器滚动取景框。 */
+@supports (overflow:clip){#pond,#habitat{overflow:clip}}
+/* 白雏菊跟随当前近景，始终给原按钮让出命中区。 */
+#places .waymark[id^="enter-"][aria-current="location"]::after{
+ content:"";pointer-events:none;position:absolute;top:-4px;right:-4px;width:15px;height:15px;
+ background:radial-gradient(circle at center,#ffca44 0 23%,transparent 26%),
+ radial-gradient(circle at 50% 22%,#fffef3 0 20%,transparent 23%),
+ radial-gradient(circle at 21% 43%,#fffef3 0 20%,transparent 23%),
+ radial-gradient(circle at 79% 43%,#fffef3 0 20%,transparent 23%),
+ radial-gradient(circle at 32% 75%,#fffef3 0 20%,transparent 23%),
+ radial-gradient(circle at 68% 75%,#fffef3 0 20%,transparent 23%);
+ filter:drop-shadow(0 1px 1px #7646258c);transition:transform .35s}
+#places .waymark.in-play::after{transform:rotate(28deg) scale(1.28)}
+#places .waymark.in-play{background:#fff2c6;border-color:#cd742a;box-shadow:0 2px 0 #a46939,0 0 0 3px #ffd98285}
+#petal-clock{position:absolute;pointer-events:none;z-index:4;width:44px;height:44px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #75452a40)}
+#petal-clock[hidden]{display:none}
+#clay-drum[hidden]{display:none}
+#clay-drum{left:calc(max(20px,env(safe-area-inset-left)) + 60px);padding:4px;cursor:pointer;touch-action:manipulation;transition:background-color .18s,box-shadow .18s}
+#clay-drum[aria-pressed="true"]{background:#ffe595;box-shadow:0 3px 0 #ba803c,0 0 0 3px #fff2b6}
+#clay-drum.offered{background:#ffefb7;box-shadow:0 3px 0 #c49056,0 0 0 3px #fff6ce,0 0 15px 4px #ffdb65a8}
+#clay-drum .drum-left{transform-origin:5px 7px}
+#clay-drum .drum-right{transform-origin:51px 4px}
+@keyframes beat-stick{0%,65%,100%{transform:rotate(0)}32%{transform:rotate(-29deg)}}
+@keyframes beat-stick-r{0%,65%,100%{transform:rotate(0)}32%{transform:rotate(29deg)}}
+@media(prefers-reduced-motion:no-preference){
+ #clay-drum:is(.offered,:hover) .drum-left{animation:beat-stick 1.12s ease-in-out infinite}
+ #clay-drum:is(.offered,:hover) .drum-right{animation:beat-stick-r 1.12s .44s ease-in-out infinite}}
+@media(min-width:481px) and (max-width:704px){#clay-drum{left:max(20px,env(safe-area-inset-left));top:calc(max(17px,env(safe-area-inset-top)) + 60px)}}
+@media(max-width:480px){#clay-drum{left:max(8px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + 56px)}}

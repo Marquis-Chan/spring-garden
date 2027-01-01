@@ -71,3 +71,29 @@ test('每个近景都能在桌面视口接住帽沿和身体，减弱动态时�
   assert.notEqual(arm.rotation.z,old);
  }
 });
+
+test('小雪人左右两侧探身、挥手时，帽尖与白绒球都在可点椭圆内',()=>{
+ for(const draw of [0,.99]){
+  const camera=new OrthographicCamera(),guest=makeSnowGuest(new Scene(),()=>draw);
+  guest.enter('overview','pond','snow');
+  if(!guest.inspect().location)guest.enter('pond','grove','snow');
+  const w=1440,h=826;
+  placeCamera(camera,viewFor('pond',w/h),w/h);
+  const hat=guest.root.getObjectByName('圣诞帽'),pom=hat.getObjectByName('白绒球');
+  const point=new Vector3();
+  for(let i=0;i<70;i++){
+   const t=guest.tick(.046,camera,()=>[],w,0,h,false);
+   if(i===32)assert.ok(guest.greet());
+   if(i<11)continue;
+   guest.root.updateMatrixWorld(true);
+   const inside=p=>Math.hypot(((1+p.x)*w/2-t.screen.x)/t.w,((1-p.y)*h/2-t.screen.y)/t.h)<1;
+   for(const m of [hat.children[0],...pom.children]){
+    const vertices=m.geometry.attributes.position;
+    for(let j=0;j<vertices.count;j++){
+     point.fromBufferAttribute(vertices,j).applyMatrix4(m.matrixWorld).project(camera);
+     assert.ok(inside(point));
+    }
+   }
+  }
+ }
+});

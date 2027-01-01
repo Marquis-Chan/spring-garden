@@ -63,8 +63,8 @@ export function createWeatherStories({scene,models:m,soloHints={},indexedHints={
  story('bamboo','rain','panda-bamboo',p(19.92,2.70,-12.13),{play:()=>{if(m.bamboo.play.phase==='idle')m.bamboo.tap('panda-bamboo');}});
  story('bamboo','snow','panda-seesaw',p(17.83,1.10,-8.25),{play:()=>m.bamboo.tap('panda-seesaw')});
  story('ranch','rain','ranch-grain',p(7.32,.68,-12.11),{index:0,play:()=>m.ranch.tap('grain')});
- story('ranch','snow','weather-lamb-mat',p(8.12,.394,-13.18),{shape:'snow',play:()=>m.ranch.snowLeap()});
- const nightTrail=view.prop('weather-fence-trail',p(6.13,.42,-8.98),'snow');
+ story('ranch','snow','weather-lamb-mat',p(8.12,.394,-12.76),{shape:'snow',play:()=>m.ranch.tap('lamb',0)});
+ const nightTrail=view.prop('weather-fence-trail',p(4.1,.42,-8.60),'snow');
  let mode='overview',weather='clear',night=false,reduced=false,current=null,age=0,job=null,contactCount=0,fishTurn=0;
  let lastKind=null,landing=null,crocWave=null;
  function resolvePoint(s){

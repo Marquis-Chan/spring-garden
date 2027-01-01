@@ -9,7 +9,8 @@ fs.mkdirSync(output, {recursive: true});
 const classic = path.join(output, 'classic');
 fs.mkdirSync(classic, {recursive: true});
 const kingdom = path.join(root, 'animal-kingdom');
-const guides = publishGuide(root, output, fs.readFileSync(path.join(kingdom, '动物王国.html'), 'utf8'));
+const games = ['小伙伴同行.html','动物王国.html'].map(file => fs.readFileSync(path.join(kingdom, file), 'utf8'));
+const guides = publishGuide(root, output, ...games);
 fs.copyFileSync(path.join(kingdom, 'THIRD_PARTY_NOTICES.md'), path.join(output, 'THIRD_PARTY_NOTICES.md'));
 fs.copyFileSync(path.join(root, '春日小花园.html'), path.join(classic, 'index.html'));
 fs.copyFileSync(path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(classic, 'THIRD_PARTY_NOTICES.md'));
@@ -17,6 +18,6 @@ for (const dir of [output, classic]) fs.copyFileSync(path.join(root, 'LICENSE'),
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
 fs.writeFileSync(path.join(output, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://marquis-chan.github.io/spring-garden/sitemap.xml\n');
 const base = 'https://marquis-chan.github.io/spring-garden/';
-const urls = [base, ...guides, base + 'classic/'].map(url => `<url><loc>${url}</loc></url>`).join('');
+const urls = [base, ...guides, base + 'explore/', base + 'classic/'].map(url => `<url><loc>${url}</loc></url>`).join('');
 fs.writeFileSync(path.join(output, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`);
 console.log('Packaged Animal Kingdom and the classic game for GitHub Pages.');

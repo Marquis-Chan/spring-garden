@@ -119,9 +119,13 @@ function makeCrab(root){
  const gleam=new T.MeshBasicMaterial({color:'#fff4cf'});
  for(const sign of [-1,1]){
   for(let i=0;i<4;i++){
-   const z=-.105+.064*i,length=.30+.07*Math.sin((i+.3)*.81);
+   const z=-.105+.064*i,length=.30+.07*Math.sin((i+.3)*.81),spread=(i-1.5)*.031;
    const leg=new T.Group();actor.add(leg);leg.position.set(sign*.145,.11,z);
-   limb(leg,[[0,0,0],[sign*.085,.052,-.015],[sign*(length-.16),.036,-.036],[sign*(length-.082),-.102,-.065]],.029,.010,rust);
+   leg.name='小蟹步足';
+   // 同侧四足呈扇形展开，隔足抬起，前后足尖不能在摆动时互换位置。
+   limb(leg,[[0,0,0],[sign*.085,.052,-.015+spread*.32],[sign*(length-.16),.036,-.036+spread*.7],
+    [sign*(length-.082),-.102,-.065+spread]],.029,.010,rust);
+   oval(leg,bud,rust,sign*(length-.082),-.10,-.065+spread,.012,.009,.011);
    legs.push({leg,i,sign});
   }
   const claw=new T.Group();actor.add(claw);claw.position.set(sign*.124,.145,.10);
@@ -148,7 +152,7 @@ function makeCrab(root){
   for(const {leg,i,sign} of legs){
    const beat=crab.stride+i*Math.PI+sign*.72;
    leg.rotation.z=sign*Math.max(0,Math.sin(beat))*.34*crab.gait;
-   leg.rotation.y=.26*Math.cos(beat)*crab.gait;
+   leg.rotation.y=.088*Math.cos(beat)*crab.gait;
   }
   for(const {claw,sign} of claws){claw.rotation.x=-crab.claw*(sign>0?.84:.49);claw.rotation.z=sign*.095*crab.gait;}
  }};
@@ -201,7 +205,7 @@ export function poolRadius(x,z){
 }
 
 export function makeIntertidal(root,ground){
- const scenery=new T.Group();root.add(scenery);
+ const scenery=new T.Group();scenery.name='潮池礁石与岸花';root.add(scenery);
  stoneRibbon(scenery,[[31.95,.16,10.36],[32.40,1.28,10.27],[32.79,1.59,10.33],[33.42,1.47,10.40],[34.05,.19,10.54]],
   [.68,.51,.37,.29,.42],[.75,.59,.47,.42,.56],2);
  weatheredSlab(scenery,32.08,.97,10.17,1.04,.88,.70,.26,1);
@@ -210,7 +214,8 @@ export function makeIntertidal(root,ground){
  weatheredSlab(scenery,40.45,1.04,10.07,1.52,.88,.83,.26,1.5);
  weatheredSlab(scenery,41.38,.82,10.72,1.23,.52,.84,-.45,2.8);
  weatheredSlab(scenery,40.05,.67,11.09,.84,.26,.49,.2,3.7);
- for(const [x,z,s,seed] of [[33.77,12.00,1.6,2],[34.23,11.77,1.1,7],[39.45,11.78,1.4,9],[40.04,12.06,1.3,3]]){
+ // 企鹅沿岸散步到两端后要原地转身，花丛靠外侧礁石，留出整只脚蹼和鳍的宽度。
+ for(const [x,z,s,seed] of [[32.67,11.94,1.35,2],[33.02,11.74,1.05,7],[40.70,12.20,1.35,9],[41.32,12.13,1.28,3]]){
   flowerClump(scenery,x,ground(x,z),z,s,seed);
  }
  const {x,y,z}=coastPoints.tidePool;
@@ -228,14 +233,12 @@ export function makeIntertidal(root,ground){
  for(const [dx,dz,s] of [[-.61,.045,.25],[-.49,-.18,.24],[.41,.22,.20],[.57,.13,.19],[.50,-.23,.13]]){
   oval(scenery,shell,navy,x+dx,ground(x+dx,z+dz)+.015,z+dz,s,.09,s*.65);
  }
- // 入口就在低石檐前，蟹经过时始终走在潮池后缘的干净湿沙上。
- weatheredSlab(scenery,x-.84,.75,z-.60,.15,.29,.23,-.14,5);
- weatheredSlab(scenery,x-.34,.76,z-.88,.30,.33,.15,.07,3);
- weatheredSlab(scenery,x-.49,1.085,z-.69,.49,.088,.227,-.14,2);
- for(let i=0;i<8;i++){
-  const angle=i*2.4;
-  oval(scenery,bud,i%3?navy:tip,x-.49+.18*Math.cos(angle),1.163-.004*(i%3),z-.69+.095*Math.sin(angle),.036,.016,.046);
- }
+ // 石拱与远岸同一岩层。两脚落在横行路线后方，给后腿和举螯留出净空。
+ const den=coastPoints.crabDen,back=den.z-1.13;
+ stoneRibbon(scenery,[
+  [den.x-.34,.52,back+.05],[den.x-.24,.91,back],[den.x+.05,1.04,back-.03],
+  [den.x+.37,.99,back],[den.x+.53,.51,back+.07]
+ ],[.19,.14,.13,.16,.23],[.25,.18,.20,.19,.27],4);
  batchFixed(scenery);
  const crab=makeCrab(root),kelp=coastPoints.kelp.map((p,i)=>makeKelp(root,p,i));
  const fry=[0,1,2].map(i=>makeSilverFry(root,i));

@@ -43,6 +43,16 @@ export function createWeatherWorld(refs){
  let slowTime=0,fastTime=0,lowDetail=false,densityFactor=1;
  const random=()=>{source=(Math.imul(source,1664525)+1013904223)>>>0;return source/4294967296;};
 
+ // 冬舍只在下雪时出现，静态地形图中没有它。雪片落到当前屋面后及时消失。
+ function surfaceAt(x,z,site,kind){
+  const hit=atlas.sample(x,z,surface);
+  if(hit&&site==='ranch'&&kind==='snow'){
+   const y=refs.ranchView?.snowSurface?.(x,z);
+   if(y!==undefined)hit.y=y;
+  }
+  return hit;
+ }
+
  function addFall(kind,view,rig,overview,focus,inFlight=false){
   const near=overview?nearestSite(rig.x,rig.z):view,p=habitats[near];
   if(!p||near==='ocean'&&!overview)return;
@@ -54,7 +64,7 @@ export function createWeatherWorld(refs){
   // 只有本地落雪的地块飘雪。海底的水面事件由画面上缘的弧窗负责。
   if(kind==='snow'&&snowStyle(site)!=='ground'||!overview&&site==='ocean')return;
   if(focus&&Math.hypot(x-focus.x,z-focus.z)<.84)return;
-  if(!atlas.sample(x,z,surface))return;
+  if(!surfaceAt(x,z,site,kind))return;
   const top=Math.max(surface.y+.65,rig.y+(overview?2.2:2.75)+random()*1.63);
   const y=inFlight?surface.y+.3+random()*(top-surface.y-.3):top;
   if(falls.length<maxFalls)falls.push({kind,site,x,z,y,phase:random()*6.283,
@@ -76,7 +86,7 @@ export function createWeatherWorld(refs){
   const site=nearestSite(rig.x,rig.z),home=habitats[site];
   if(kind==='snow'&&snowStyle(site)!=='ground')return;
   const x=T.MathUtils.lerp(rig.x,home.x,.55),z=T.MathUtils.lerp(rig.z,home.z,.55);
-  if(!atlas.sample(x,z,surface))return;
+  if(!surfaceAt(x,z,site,kind))return;
   const f={kind,site,x,z,y:surface.y+2.18,phase:0,speed:2.36,size:2.85,hero:true};
   if(reduced)impact(f);else falls.push(f);
  }
@@ -142,7 +152,7 @@ export function createWeatherWorld(refs){
    if(f.kind!==kind){f.tail=(f.tail??.38)-dt;if(f.tail<=0){falls.splice(i,1);continue;}}
    const isRain=f.kind==='rain',motion=isRain?-.16:.14*Math.sin(clock*2.35+f.phase);
    f.x+=dt*motion;f.y-=dt*f.speed;
-   const hit=atlas.sample(f.x,f.z,surface);
+   const hit=surfaceAt(f.x,f.z,f.site,f.kind);
    if(!hit||f.y<=hit.y){
     if(hit&&f.kind===kind)impact(f);
     falls.splice(i,1);continue;

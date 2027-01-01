@@ -20,10 +20,33 @@ export function snowVisits(random=Math.random){
 }
 
 const palettes=[
- ['#c74639','#f9c35e','#14827f'],
- ['#237f93','#fff0bf','#d25537'],
- ['#915baa','#ffdb83','#ac395c']
+ ['#d93836','#f9c35e','#14827f'],
+ ['#bd2841','#fff0bf','#305c96'],
+ ['#ed4940','#ffdb83','#883f77']
 ];
+
+// 沿弯下来的帽尖逐圈收口。褶裥越靠近帽檐越明显，侧面仍有圆鼓的厚度。
+function santaCap(){
+ const profile=[
+  [0,.01,.413,0],[0,.14,.415,0],[-.028,.27,.356,.14],
+  [-.075,.39,.293,.32],[-.145,.48,.218,.65],[-.241,.529,.148,1.10],
+  [-.347,.537,.105,1.63],[-.439,.50,.081,2.16],[-.504,.427,.054,2.68],
+  [-.526,.337,.021,3.06],[-.526,.324,0,Math.PI]
+ ];
+ const shape=new T.BufferGeometry(),positions=[],faces=[],n=36;
+ for(const [row,[x,y,r,tilt]] of profile.entries()){
+  for(let i=0;i<n;i++){
+   const a=i*Math.PI*2/n,fold=r*(1+.033*Math.cos(6*a-row*.21));
+   positions.push(x+fold*Math.cos(a)*Math.cos(tilt),y+fold*Math.cos(a)*Math.sin(tilt),fold*Math.sin(a)*.94);
+   if(!row)continue;
+   const j=(row-1)*n+i,k=(row-1)*n+(i+1)%n;
+   faces.push(j,j+n,k,k,j+n,k+n);
+  }
+ }
+ shape.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ shape.setIndex(faces);shape.computeVertexNormals();
+ return shape;
+}
 
 function buildGuest(){
  const root=new T.Group(),sphere=new T.SphereGeometry(1,20,14),materials=new Map();
@@ -59,12 +82,22 @@ function buildGuest(){
  for(let i=-2;i<=2;i++)ball(head,dark,i*.060,-.133+i*i*.012,.39-i*i*.004,.017);
  const nose=make(head,new T.ConeGeometry(.066,.285,14),fruit,0,.005,.54);
  nose.rotation.x=1.46;
- const hat=group(head,0,.25,0);
- ball(hat,'cap',-.024,.125,0,.435,.333,.408);
- ball(hat,'rim',0,.02,0,.491,.112,.458);
- ball(hat,'cap',0,.08,0,.456,.049,.427);
- ball(hat,'rim',-.16,.443,.018,.132);
- ball(hat,white,-.19,.46,.074,.083);
+ const hat=group(head,0,.25,0),trim='#fff9ed';
+ hat.name='圣诞帽';
+ make(hat,santaCap(),'cap',0,0,0);
+ const brim=make(hat,new T.TorusGeometry(.395,.09,12,40),trim,0,.033,0);
+ brim.rotation.x=Math.PI/2;brim.scale.y=.94;
+ for(let i=0;i<18;i++){
+  const a=i*Math.PI/9;
+  ball(hat,trim,.386*Math.cos(a),.035,.363*Math.sin(a),.11,.098,.106);
+ }
+ const tassel=group(hat,-.526,.314,0);
+ tassel.name='白绒球';
+ ball(tassel,trim,0,0,0,.131);
+ for(let i=0;i<7;i++){
+  const a=i*Math.PI*2/7;
+  ball(tassel,trim,.075*Math.cos(a),.075*Math.sin(a),.048,.068);
+ }
  const scarf=group(body,0,.83,0);
  ball(scarf,'wrap',0,0,0,.47,.126,.445);
  ball(scarf,'rim',0,-.041,0,.458,.031,.438);
@@ -140,7 +173,7 @@ export function makeSnowGuest(scene,random=Math.random){
   body.rotation.y=-side*.34;body.rotation.x=.09;
   body.rotation.z=-side*(.04+bounce*.10);
   head.rotation.z=-side*(.035+.14*joy);
-  hat.rotation.z=.16+.14*bounce;hat.position.y=.25+.13*bounce;
+  hat.scale.x=side;hat.rotation.z=side*(.07+.048*bounce);hat.position.y=.25+.022*bounce;
   tail.rotation.z=.41+.23*bounce;
   eyes.forEach(eye=>eye.scale.y=1-.87*ease((joy-.75)*4));
   for(let i=0;i<2;i++){
@@ -155,8 +188,8 @@ export function makeSnowGuest(scene,random=Math.random){
    f.position.set(dir*(.30+(.36+i*.13)*spray),.41+Math.sin(Math.PI*spray)*(.46+i*.13)-.30*spray,.56);
    f.scale.setScalar((.032+i%3*.015)*Math.sin(Math.PI*spray));
   }
-  screen={x,y:Math.min(top+height-.24*size,y-size*lift+size*(1-up)*1.9)};
-  return {kind:'snow-guest',screen,w:Math.max(24,size*.77),h:Math.max(31,size*1.02),show:true};
+  screen={x,y:Math.min(top+height-.24*size,y-size*(lift+.105)+size*(1-up)*1.9)};
+  return {kind:'snow-guest',screen,w:Math.max(24,size*.82),h:Math.max(31,size*1.12),show:true};
  }
  return {root,body,reset,enter,greet,tick,inspect:()=>({location,visible:root.visible,screen,coat,waves:visitsTapped})};
 }

@@ -79,8 +79,13 @@ export function makeWorldLandscape(scene){
   const ranchValley=15.7*Math.exp(-((x-6.4)**2)/109);
   const north=-7.2+1.2*Math.sin(x*.24-.80)+.55*Math.sin(x*.59)-smooth(35,49,x)*22-Math.max(bambooValley,ranchValley);
   const south=43+smooth(22,46,x)*20+.86*Math.cos(x*.29);
+  // 谷仓后方的田块延伸到 z=-20.10，中间略低的山坳给日月留出天空。
+  // 用一段缓坡跨过牧场与竹林两道山脊的交点，避免田块半透明的四角垫在天空上。
+  const ridge=-20.54-1.40*Math.exp(-((x-10.7)**2)/12)-1.1*Math.exp(-((x+.9)**2)/12);
+  const offset=(ridge-north)*smooth(-5,.24,x)*(1-smooth(13.5,19.5,x));
   for(let j=0;j<=across;j++){
-   const z=mix(north,south,j/across);
+   // 只改变北缘的几行网格，保留动物脚下、水岸和小径原有的采样位置。
+   const z=mix(north,south,j/across)+offset*(1-smooth(0,12,j));
    xyz.push(x,worldSurfaceHeight(x,z)-.003,z);
    paint(c,x,z);colors.push(c.r,c.g,c.b);
    if(i<along&&j<across){const k=i*(across+1)+j;faces.push(k,k+1,k+across+1,k+1,k+across+2,k+across+1);}

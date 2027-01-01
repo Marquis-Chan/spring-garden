@@ -5,11 +5,92 @@ import {createRanch,ranchShelter} from '../src/ranch-state.js';
 import {makeRanchDiorama,ranchGrainGutter,ranchOrigin} from '../src/ranch.js';
 import {makeRanchActor} from '../src/ranch-actors.js';
 import {weatherAtlas} from '../src/weather-cover.js';
+import {barnFront} from '../src/ranch-barn.js';
 
 const dt=1/60;
 function tick(r,seconds,night=false){for(let i=0;i<Math.ceil(seconds/dt);i++)r.step(dt,true,night);}
 const visibleRadii={cow:.77,lamb:.39,chick:.13,hen:.32,rooster:.38,dog:.45};
 const positions=r=>r.animals.map(a=>[a.x,a.y,a.z]);
+test('雪中中断喂食与起跳，十二只经红谷仓的同一扇门入睡，门内不留场外可点模型',()=>{
+ const events=[],r=createRanch(e=>events.push(e)),scene=new T.Scene(),view=makeRanchDiorama(scene,r);
+ r.tap('grain');r.tap('hay');r.tap('lamb');tick(r,.85);
+ assert.ok(r.animals.some(a=>a.y>.10));
+ const before=positions(r);
+ r.setWeather('snow');assert.deepEqual(positions(r),before);
+ events.length=0;r.tap('room');
+ let entered=0;
+ const {x,z,yaw,doorX,doorZ}=barnFront;
+ for(let i=0;i<1200;i++){
+  const last=positions(r);
+  r.step(dt);
+  for(const [k,a] of r.animals.entries()){
+   if(a.y>.01)assert.equal(a.sleep,0);
+   const dx=a.x-x,dz=a.z-z,local=dz*Math.cos(yaw)+dx*Math.sin(yaw);
+   const [px,,pz]=last[k];
+   if((pz-z)*Math.cos(yaw)+(px-x)*Math.sin(yaw)>doorZ&&local<=doorZ){
+    assert.equal(r.door,1);assert(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw)-doorX)<.01);
+    assert.equal(a.inside,false);assert.equal(a.sleep,0);entered++;
+   }
+  }
+ }
+ assert.equal(entered,12);assert.equal(r.insideCount,12);assert.equal(r.door,0);
+ assert.ok(r.snowRest&&r.sheltered&&r.animals.every(a=>a.sleep===1&&a.sheltered&&a.y===0));
+ assert.deepEqual(events,[{type:'ranch-sleep',kind:'cow',index:0}]);
+ view.tick();scene.updateMatrixWorld(true);
+ assert.equal(view.rooms.length,1);assert(view.rooms[0].open);
+ assert.equal(view.targets.filter(t=>t.body&&t.state.inside).length,12);
+ assert(Number.isFinite(view.snowSurface(x+ranchOrigin.x,z+ranchOrigin.z)));
+ r.tap('room');assert.equal(events.at(-1).type,'ranch-sleep');
+ for(const a of r.animals)r.tap(a.kind,a.index);
+ r.tap('grain');r.tap('hay');
+ assert.equal(events.length,16);assert.ok(events.every(e=>e.type==='ranch-sleep'));
+ const asleep=positions(r);tick(r,4,true);tick(r,4);assert.deepEqual(positions(r),asleep);
+ r.setWeather('clear');tick(r,22);view.tick();
+ assert.equal(view.rooms.some(t=>t.open),false);
+ assert.ok(r.animals.every(a=>!a.sheltered&&a.sleep===0));
+ r.tap('grain');tick(r,8);assert.ok(events.some(e=>e.type==='ranch-grain-eaten'));
+});
+test('夜晚才下雪也先站起再行走；场外归屋不积攒回应，停雪只让狗出门巡逻，清晨大家出来',()=>{
+ const events=[],r=createRanch(e=>events.push(e)),dog=r.animals.at(-1);
+ tick(r,11,true);r.setWeather('snow');r.tap('chick',4);
+ const before=positions(r);
+ for(let i=0;i<30;i++)r.step(dt,false,true);
+ assert.deepEqual(positions(r).slice(0,-1),before.slice(0,-1));
+ for(let i=0;i<1200;i++)r.step(dt,false,true);
+ assert.ok(r.sheltered);assert.equal(events.length,0);
+ const inside=positions(r).slice(0,-1);
+ r.setWeather('rain');tick(r,11,true);
+ assert.equal(r.snowRest,false);assert.equal(dog.sleep,0);assert.ok(dog.x> -2.6);
+ assert.equal(r.insideCount,11);assert.equal(r.door,0);assert.equal(dog.inside,false);
+ assert.deepEqual(positions(r).slice(0,-1),inside);
+ assert.ok(r.animals.slice(0,-1).every(a=>a.sleep===1));
+ r.setWeather('clear');tick(r,22);assert.ok(!r.roomsOpen&&r.animals.every(a=>a.sleep===0));
+});
+test('撒谷刚结束就下雪以及雨雪来回切换，门外排队的动物之间保留间距',()=>{
+ const r=createRanch();r.tap('grain');
+ for(const [weather,seconds] of [['clear',3.2],['snow',3.8],['rain',3.7],['snow',1.8],['clear',1.3],['snow',19]]){
+  r.setWeather(weather);
+  for(let i=0;i<seconds*24;i++){
+   r.step(1/24);
+   for(let j=0;j<r.animals.length;j++)for(let k=j+1;k<r.animals.length;k++){
+    const a=r.animals[j],b=r.animals[k];
+    if(a.inside||b.inside)continue;
+    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>visibleRadii[a.kind]+visibleRadii[b.kind],a.kind+' / '+b.kind);
+   }
+  }
+ }
+ assert.ok(r.sheltered);
+});
+test('反复在过门时换天气，队尾能通过，雪停后最后一头牛也能离开门口',()=>{
+ const r=createRanch();
+ for(let j=0;j<40;j++){
+  r.setWeather(['rain','snow','clear','snow'][j%4]);
+  for(let i=0;i<96;i++)r.step(1/30,true,j%5<2);
+ }
+ tick(r,25);assert.equal(r.insideCount,12);assert(r.sheltered);
+ r.setWeather('clear');tick(r,22);
+ assert(!r.roomsOpen&&r.insideCount===0&&r.door===0);
+});
 test('两只羊各有完整跳道，雨停立刻撒谷时母鸡先走后排，鸡仔互相让开',()=>{
  const r=createRanch(),chicks=r.animals.filter(a=>a.kind==='chick'),lambs=r.animals.filter(a=>a.kind==='lamb');
  assert.ok(chicks.at(-1).x-chicks[0].x>4.40);
@@ -22,6 +103,7 @@ test('两只羊各有完整跳道，雨停立刻撒谷时母鸡先走后排，�
   r.step(1/24,true,i>155);
   for(let j=0;j<r.animals.length;j++)for(let k=j+1;k<r.animals.length;k++){
    const a=r.animals[j],b=r.animals[k];
+   if(a.inside||b.inside)continue;
    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>visibleRadii[a.kind]+visibleRadii[b.kind],a.kind+' / '+b.kind);
   }
  }
@@ -102,6 +184,7 @@ test('连续改天、叫食和落夜时，牧场动物仍在各自的通道里',
   r.step(dt,true,i%1519>=1019);
   for(let j=0;j<r.animals.length;j++)for(let k=j+1;k<r.animals.length;k++){
    const a=r.animals[j],b=r.animals[k];
+   if(a.inside||b.inside)continue;
    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>visibleRadii[a.kind]+visibleRadii[b.kind],a.kind+' / '+b.kind);
   }
  }

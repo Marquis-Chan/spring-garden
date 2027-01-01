@@ -1,5 +1,22 @@
 # 更新记录 · Changelog
 
+## [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) · 两种玩法 / Two ways to play
+
+**[小伙伴同行 · Play Together](https://marquis-chan.github.io/spring-garden/)**
+
+和小女孩从果园出发。点她，或按住空格再松开，邀请她一起玩。试试吹泡泡、滑滑梯、给小螃蟹送贝壳。点左上方的小兔星星，和动物排着队跳星星。
+
+**[自在探索 · Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**
+
+从大地图出发，直接找动物玩，画面中没有小女孩。两种玩法都能看到热气球、戴红帽的雪人和下雪时排队回红谷仓的动物。改善了螃蟹走路和企鹅转身时的碰撞。
+
+点左上角的小书切换玩法。离线玩请下载下方对应的 HTML，分别保存即可。
+
+Start in the orchard with a little friend, or open the world map to play with just the animals. Use the book at the top left to switch. Both editions include hot air balloons, a snowy barn homecoming and more room for crabs and penguins on the beach.
+
+- `spring-garden.html` — 小伙伴同行 / Play Together
+- `spring-garden-explore.html` — 自在探索 / Free Explore
+
 ## [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6) · 河马送你一圈爱心 / A ring of hearts from the hippo
 
 想让还不识字的孩子也能看懂动物的回应。这一版给 17 处互动加了爱心、音符或星星。去[河岸](https://marquis-chan.github.io/spring-garden/#visit-river)帮河马刷牙，每刷满 5 趟就会冒出一圈 8 颗爱心。到[果园](https://marquis-chan.github.io/spring-garden/#visit-orchard)拿起逗猫棒，小猫每扑中 3 次，头顶就飘出 3 个音符。青蛙还会像以前一样，每顶破 3 个泡泡就呱呱叫。
