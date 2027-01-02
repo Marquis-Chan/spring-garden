@@ -1,10 +1,47 @@
 # 更新记录 · Changelog
 
+## 2027-01-02 · 补全各版发布日期
+
+随记及版本记录按 GitHub 正式发布的北京时间标注日期。故事发生和补记的时间另记。游戏仍为 v0.7.4。
+
+<details>
+<summary>全部版本的发布日期 · All release dates</summary>
+
+| 版本 · Version | 发布日期 · Beijing time |
+|---|---|
+| [v0.7.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.4) | 2027-01-02 |
+| [v0.7.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.3) | 2027-01-02 |
+| [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2) | 2027-01-01 |
+| [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) | 2027-01-01 |
+| [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) | 2027-01-01 |
+| [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6) | 2026-12-28 |
+| [v0.6.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5) | 2026-12-28 |
+| [v0.6.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.4) | 2026-12-26 |
+| [v0.6.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.3) | 2026-12-12 |
+| [v0.6.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.2) | 2026-12-06 |
+| [v0.6.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.1) | 2026-12-03 |
+| [v0.6.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.0) | 2026-12-03 |
+| [v0.5.9](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.9) | 2026-11-30 |
+| [v0.5.8](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.8) | 2026-11-29 |
+| [v0.5.7](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.7) | 2026-11-29 |
+| [v0.5.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.6) | 2026-11-22 |
+| [v0.5.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.5) | 2026-11-20 |
+| [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4) | 2026-11-20 |
+| [v0.5.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.3) | 2026-11-20 |
+| [v0.5.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.2) | 2026-11-18 |
+| [v0.5.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.1) | 2026-11-18 |
+| [v0.5.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.0) | 2026-11-17 |
+| [v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1) | 2026-10-26 |
+| [v0.2.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.0) | 2026-10-19 |
+| [v0.1.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.1.0) | 2026-10-14 |
+
+</details>
+
 ## 2027-01-02 · 竹林里的两段补记
 
 在 [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4) 补上翻跟头和喂竹子的来历，在 [v0.5.8](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.8) 记下女儿提的玩法。简介末尾用跷跷板举了个例子。只改随记、简介和排版，游戏仍是 v0.7.4。
 
-## [v0.7.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.4) · 小鸭子的眼睛与游戏更新随记
+## [v0.7.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.4) · 2027-01-02 · 小鸭子的眼睛与游戏更新随记
 
 **黄棉衣上的小鸭子**
 
@@ -20,7 +57,7 @@ The duck’s eyes now sit together on one side of the coat and the bill on the o
 
 [自在探索 · Free Explore](https://marquis-chan.github.io/spring-garden/explore/) — `spring-garden-explore.html`
 
-## [v0.7.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.3) · 黄棉衣上的小鸭子 / The duck on the yellow coat
+## [v0.7.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.3) · 2027-01-02 · 黄棉衣上的小鸭子 / The duck on the yellow coat
 
 小女孩在星星小路上穿的黄棉衣，胸前换成了圆眼睛、橘红嘴、绣着黑色笑弧的小鸭子。到动物近景点兔耳星星或按 ↑，再按空格跳一跳。第 12 跳的胡萝卜星座还在。
 
@@ -36,7 +73,7 @@ The yellow coat on Star Path now has a little duck with round eyes, a soft orang
 
 2027-01-02 补记。按对应玩法归档，保留各版当时的发布说明。Later memories are filed under the games they belong to. Original release notes follow.
 
-### [v0.7.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.3)
+### [v0.7.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.3) · 2027-01-02
 
 **黄棉衣前面那只鸭子**
 
@@ -44,7 +81,7 @@ The yellow coat on Star Path now has a little duck with round eyes, a soft orang
 
 The girl on Star Path wears the yellow coat my daughter wore that day. The first model had a carrot on the front. The coat actually has a duck. Once we’d changed it, I checked again and the eyes were still in the wrong place. Both eyes are together on one side, with the bill on the other.
 
-### [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2)
+### [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2) · 2027-01-01
 
 **大地图上的小女孩**
 
@@ -52,7 +89,7 @@ The girl on Star Path wears the yellow coat my daughter wore that day. The first
 
 Once both versions opened on the map, it was hard to tell them apart. We put the girl at the bottom left, in the clothes she wears when she plays with the cat in the orchard. Tap her or hold Space and she’ll take you to see the animals.
 
-### [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1)
+### [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) · 2027-01-01
 
 **轮到我啦！**
 
@@ -60,7 +97,7 @@ Once both versions opened on the map, it was hard to tell them apart. We put the
 
 We kept both versions. The one with the little girl is called My Turn! and the other is Free Explore. Both open on the map so you can choose where to go.
 
-### [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0)
+### [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) · 2027-01-01
 
 **一起玩**
 
@@ -92,7 +129,7 @@ She recently learned a song about a big round hot-air balloon and keeps singing 
 
 It’s been cold lately and sometimes she doesn’t want to go out. When it snows in the game, we tell her it’s so cold the animals are lining up to go inside. The red barn opens and they file in to sleep. We also gave the snowman a Santa hat.
 
-### [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6)
+### [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6) · 2026-12-28
 
 **小动物玩得开不开心**
 
@@ -100,7 +137,7 @@ It’s been cold lately and sometimes she doesn’t want to go out. When it snow
 
 I wanted to add a little feedback to the games. Five strokes of the toothbrush bring up hearts around the hippo. Three rounds with the cat bring up musical notes. I left the frog alone. Its croaking after three jumps already worked nicely.
 
-### [v0.6.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5)
+### [v0.6.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5) · 2026-12-28
 
 **两只兔兔吃胡萝卜**
 
@@ -108,7 +145,7 @@ I wanted to add a little feedback to the games. Five strokes of the toothbrush b
 
 She loves rabbits and often sings about a bunny eating carrots and greens. In the orchard, both rabbits hop over when she taps a carrot. One eats while the other leans in to watch. Next time they swap. Later I thought they looked a little stiff, so we adjusted their eyes and ears.
 
-### [v0.6.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.4)
+### [v0.6.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.4) · 2026-12-26
 
 **monkey 爱吃 banana**
 
@@ -116,7 +153,7 @@ monkey 和 banana 是她很早就学会的两个英文单词。她经常会说�
 
 Monkey and banana were two of the first English words she learned. She often says “monkey 爱吃 banana,” using Chinese for “loves to eat.” Later we changed the animation so the monkey peels the banana before eating it. After she saw decorative snowmen, we told her she could play with one when it snowed. I added a snowman that sometimes turns up when you switch scenes in the snow.
 
-### [v0.6.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.3)
+### [v0.6.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.3) · 2026-12-12
 
 **洗手和吹泡泡**
 
@@ -124,7 +161,7 @@ Monkey and banana were two of the first English words she learned. She often say
 
 The frog game has a little to do with washing hands. To get her interested in using hand soap, we told her she could blow bubbles from the lather. She ended up blowing bubbles every time she washed her hands. First we had the frog jump up to pop bubbles. Later we added the girl blowing them.
 
-### [v0.6.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.2)
+### [v0.6.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.2) · 2026-12-06
 
 **和猴子一起玩滑滑梯**
 
@@ -132,7 +169,7 @@ The frog game has a little to do with washing hands. To get her interested in us
 
 She loves going down slides. At first I made a slide in the rainforest for the monkey. Once we added the little girl, I changed it so the two could take turns. She was very happy with that change.
 
-### [v0.6.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.0)
+### [v0.6.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.0) · 2026-12-03
 
 **月亮遮住了**
 
@@ -140,7 +177,7 @@ She loves going down slides. At first I made a slide in the rainforest for the m
 
 We’d often look at the moon when we went out in the evening. One of her early phrases was “The moon is hidden.” When we asked what was hiding it, she’d say “Black-white clouds.” We’d point out the full moon and the crescent. Once she was two, she often spotted lots of stars too. That’s why the game has both moon shapes and stars, and lets her drag a cloud over the moon.
 
-### [v0.5.9](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.9)
+### [v0.5.9](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.9) · 2026-11-30
 
 **踢球和龟兔赛跑**
 
@@ -148,7 +185,7 @@ We’d often look at the moon when we went out in the evening. One of her early 
 
 She’s been getting into kicking a ball lately, so I made a game where she can kick one back and forth with the lion. The funny thing is, when she kicks a ball she calls out “The tortoise and the hare!” I still have no idea what she means by it. It makes me laugh.
 
-### [v0.5.8](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.8)
+### [v0.5.8](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.8) · 2026-11-29
 
 **和熊猫玩跷跷板**
 
@@ -156,7 +193,7 @@ She’s been getting into kicking a ball lately, so I made a game where she can 
 
 My first idea was to put a panda cub at one end of the seesaw and let my daughter press down on the other. Then she said she wanted the two pandas to play together. So I made it possible for the other cub to climb on, too. We kept both ways to play.
 
-### [v0.5.7](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.7)
+### [v0.5.7](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.7) · 2026-11-29
 
 **小猫和小狗**
 
@@ -164,7 +201,7 @@ My first idea was to put a panda cub at one end of the seesaw and let my daughte
 
 My daughter loves cats, so I made a little wand for her to play with the cat. As for dogs, we have one at home. She’s known our dog since she was very little.
 
-### [v0.5.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.6)
+### [v0.5.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.6) · 2026-11-22
 
 **牧场和喂小鸡**
 
@@ -172,7 +209,7 @@ My daughter loves cats, so I made a little wand for her to play with the cat. As
 
 Her drawing book has a full view of a farm. She also has a musical farm book with the sounds of hens and cows. It was a familiar scene, and she loved the farm when we added it to the game. A later note, from January 1, 2027. She went into a chicken coop and took handfuls of rice to feed the chicks herself.
 
-### [v0.5.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.5)
+### [v0.5.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.5) · 2026-11-20
 
 **喂长颈鹿吃树叶**
 
@@ -180,7 +217,7 @@ Her drawing book has a full view of a farm. She also has a musical farm book wit
 
 At the zoo she got to hold a branch and feed the leaves to a giraffe. That made quite an impression on her and she’s especially fond of giraffes. She had seen elephants spraying water both at the zoo and in her books. I put both activities in the savanna.
 
-### [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4)
+### [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4) · 2026-11-20
 
 **“妈妈喂小熊猫”**
 
@@ -196,7 +233,7 @@ My daughter learned to do a somersault in her movement class. So the pandas in t
 
 Watching a mother panda feed her cub bamboo reminded her of being fed at home. “Mama’s feeding the baby panda,” she said. That gave me another scene for the bamboo grove.
 
-### [v0.5.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.3)
+### [v0.5.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.3) · 2026-11-20
 
 **摸摸书里的考拉和熊猫**
 
@@ -204,7 +241,7 @@ Watching a mother panda feed her cub bamboo reminded her of being fed at home. �
 
 We have a big book that opens out on the floor. You can feel the animals’ fur with your fingers. Koalas and pandas were two of the first animals she got to know that way.
 
-### [v0.5.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.2)
+### [v0.5.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.2) · 2026-11-18
 
 **企鹅和北极熊**
 
@@ -212,7 +249,7 @@ We have a big book that opens out on the floor. You can feel the animals’ fur 
 
 She learned about penguins and polar bears from “jojo” books for the BabyBus reading pen, too. I added penguins to the game, then a little ice cave and some fish for the polar bear. Sometimes it catches one and sometimes it doesn’t.
 
-### [v0.5.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.1)
+### [v0.5.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.1) · 2026-11-18
 
 **给河马刷牙**
 
@@ -220,7 +257,7 @@ She learned about penguins and polar bears from “jojo” books for the BabyBus
 
 At the zoo we happened to see a keeper brushing a hippo’s teeth. She stood watching for a long time. Later, when she didn’t feel like brushing her own teeth, we’d ask if she wanted to do what the hippo did. She’d open wide. That’s how brushing the hippo’s teeth got into the game. In the same update I had two rabbits take turns eating a carrot, from a song she often sings about rabbits eating carrots and greens.
 
-### [v0.5.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.0)
+### [v0.5.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.0) · 2026-11-17
 
 **小蝌蚪找妈妈**
 
@@ -228,7 +265,7 @@ At the zoo we happened to see a keeper brushing a hippo’s teeth. She stood wat
 
 One of “jojo” storybooks for the BabyBus reading pen tells the story of little tadpoles looking for their mother. She knew the story, so I put a few tadpoles in the pond with the frog and ducklings and had them swim over to the frog.
 
-### [v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1)
+### [v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1) · 2026-10-26
 
 **《树懒之歌》**
 
@@ -236,7 +273,7 @@ One of “jojo” storybooks for the BabyBus reading pen tells the story of litt
 
 Along with peacocks, she’s especially fond of sloths. In one of the “jojo” books for her BabyBus reading pen, there’s a song about a sloth. It was one of the songs she learned fastest. The bear standing up to reach for leaves was something we saw at the zoo.
 
-### [v0.2.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.0)
+### [v0.2.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.0) · 2026-10-19
 
 **第一次带她去动物园**
 
@@ -244,7 +281,7 @@ Along with peacocks, she’s especially fond of sloths. In one of the “jojo”
 
 She first saw a peacock with its tail spread in a book. On her first visit to the zoo, a whole group of peacocks happened to fan their tails around her at the same time. She was thrilled. She’s loved watching peacocks do that ever since.
 
-### [v0.1.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.1.0)
+### [v0.1.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.1.0) · 2026-10-14
 
 **为什么会做这个游戏**
 
@@ -254,7 +291,7 @@ My daughter loves flowers, birds and all sorts of animals. She also likes moving
 
 ---
 
-## [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2) · 星星带路 / Follow the star
+## [v0.7.2](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.2) · 2027-01-01 · 星星带路 / Follow the star
 
 **[轮到我啦！ · My Turn!](https://marquis-chan.github.io/spring-garden/)**
 
@@ -274,7 +311,7 @@ For an animals-only adventure, choose Free Explore from the book at the top left
 - `spring-garden.html` · 轮到我啦！ / My Turn!
 - `spring-garden-explore.html` · 自在探索 / Free Explore
 
-## [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) · 轮到我啦！ / My Turn!
+## [v0.7.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.1) · 2027-01-01 · 轮到我啦！ / My Turn!
 
 **[轮到我啦！ · My Turn!](https://marquis-chan.github.io/spring-garden/)**
 
@@ -289,7 +326,7 @@ Both games now start on the world map. Choose a habitat to meet the little girl 
 - `spring-garden.html` — 轮到我啦！ / My Turn!
 - `spring-garden-explore.html` — 自在探索 / Free Explore
 
-## [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) · 两种玩法 / Two ways to play
+## [v0.7.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.0) · 2027-01-01 · 两种玩法 / Two ways to play
 
 **[小伙伴同行 · Play Together](https://marquis-chan.github.io/spring-garden/)**
 
@@ -306,7 +343,7 @@ Start in the orchard with a little friend, or open the world map to play with ju
 - `spring-garden.html` — 小伙伴同行 / Play Together
 - `spring-garden-explore.html` — 自在探索 / Free Explore
 
-## [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6) · 河马送你一圈爱心 / A ring of hearts from the hippo
+## [v0.6.6](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6) · 2026-12-28 · 河马送你一圈爱心 / A ring of hearts from the hippo
 
 想让还不识字的孩子也能看懂动物的回应。这一版给 17 处互动加了爱心、音符或星星。去[河岸](https://marquis-chan.github.io/spring-garden/#visit-river)帮河马刷牙，每刷满 5 趟就会冒出一圈 8 颗爱心。到[果园](https://marquis-chan.github.io/spring-garden/#visit-orchard)拿起逗猫棒，小猫每扑中 3 次，头顶就飘出 3 个音符。青蛙还会像以前一样，每顶破 3 个泡泡就呱呱叫。
 
@@ -317,7 +354,7 @@ Children can now spot a heart, a star or a musical note after 17 different inter
 - 本地 372 项自动测试通过。离线版在浏览器中逐次核对了刷牙、逗猫的触发时机和图案数量。经典版保持不变。
 - [本版代码差异](https://github.com/Marquis-Chan/spring-garden/compare/v0.6.5...v0.6.6) · [部署记录](https://github.com/Marquis-Chan/spring-garden/actions/workflows/pages.yml) · [发布日期、线上验收与离线下载](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.6)
 
-## [v0.6.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5) · 小兔的眼神 / More expressive rabbits
+## [v0.6.5](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5) · 2026-12-28 · 小兔的眼神 / More expressive rabbits
 
 在[林缘](https://marquis-chan.github.io/spring-garden/#visit-grove)看看小兔抬头听动静，再去[果园](https://marquis-chan.github.io/spring-garden/#visit-orchard)按空格切换昼夜。为了让孩子更容易看出小兔在听还是在睡，这一版重新雕了脸颊、鼻子和耳朵，添了细胡须。小兔会眨眼，睡着时合上眼睛，醒来时眼里又有了亮光。
 
@@ -326,7 +363,7 @@ Watch the rabbit lift its head to listen in the grove. In the orchard, press Spa
 - 本地验证通过 356 项自动测试，并在浏览器中检查了三只兔子的点击反应和果园的昼夜变化。经典版保持不变。
 - [本版代码差异](https://github.com/Marquis-Chan/spring-garden/compare/v0.6.4...v0.6.5) · [部署记录](https://github.com/Marquis-Chan/spring-garden/actions/workflows/pages.yml) · [发布日期、线上验收与离线下载](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.5)
 
-## [v0.6.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.4) · 更长的散步路线 / More room to roam
+## [v0.6.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.6.4) · 2026-12-26 · 更长的散步路线 / More room to roam
 
 13 个场景里的动物有了更大的活动空间。长颈鹿和鲨鱼沿更长的路线转弯，雨林里的猴子会剥香蕉，下雪时还能遇见挥手的小雪人。354 项自动测试通过，[线上部署](https://github.com/Marquis-Chan/spring-garden/actions/runs/51941388433)与离线下载均已核验。
 

@@ -128,3 +128,16 @@ footer { gap: 14px; margin: 50px auto 30px; font-size: 14px; color: var(--soft) 
 #memories details[open] summary { padding-inline: 14px }
 #memories details p { padding: 0 20px 18px; margin: 0; color: var(--ink) }
 #memories details + details { margin-top: 3px }
+#memories summary { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; align-items:center; column-gap:6px; list-style:none }
+#memories summary::-webkit-details-marker { display:none }
+#memories summary::before { content:"▸"; color:var(--forest) }
+#memories details[open] summary::before { content:"▾" }
+#memories summary b { font-weight:inherit; overflow-wrap:anywhere }
+#memories time, #release-dates time { font:500 .85rem/1.6 system-ui,sans-serif; color:#506451; font-variant-numeric:tabular-nums; white-space:nowrap }
+#release-dates { margin-top:1rem; margin-bottom:3rem }
+#release-dates ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); padding:0; list-style:none; column-gap:2rem }
+#release-dates li { display:flex; align-items:baseline; justify-content:space-between; padding:.35rem 0; border-bottom:1px dotted #b6be9d }
+@media (max-width:560px) {
+  #memories summary { grid-template-columns:auto auto minmax(0,1fr) }
+  #memories time { grid-column:3 }
+}

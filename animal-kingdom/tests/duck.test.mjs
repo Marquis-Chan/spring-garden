@@ -1,4 +1,4 @@
-import {memories,storyAlbum} from '../../tools/album.mjs';
+import {memories,storyAlbum,releases,releaseDate} from '../../tools/album.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Raycaster,Vector3} from 'three';
@@ -62,4 +62,21 @@ test('三语手记保留原版本和点读笔来源，区分公园、商场和�
  assert.match(story('sky').zh[1],/黑白云/);
  assert.match(story('words').zh[1],/monkey 爱吃 banana/);
  assert.match(story('ball').zh[1],/龟兔赛跑/);
+});
+
+test('随记使用北京时间的正式发布日期，同一版共享日期，未写故事的版本也能查到',()=>{
+ assert.equal(releaseDate('v0.5.8'),'2026-11-29');
+ assert.equal(releaseDate('v0.5.9'),'2026-11-30');
+ assert.equal(releaseDate('v0.6.5'),'2026-12-28');
+ assert.throws(()=>releaseDate('missing'));
+ for(const lang of ['zh-CN','en','ja']){
+  const html=storyAlbum(lang);
+  const [stories,index]=html.split('<details id="release-dates"');
+  for(const {id,version} of memories){
+   const summary=stories.split(`id="memory-${id}"`)[1].split('</summary>')[0];
+   assert(summary.includes(`datetime="${releaseDate(version)}"`));
+  }
+  for(const version of Object.keys(releases))assert(index.includes(`/tag/${version}">${version}</a><time datetime="${releaseDate(version)}"`));
+  assert(index.includes('/tag/v0.6.1'));
+ }
 });
