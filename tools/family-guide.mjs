@@ -138,22 +138,9 @@ ${alternates}
     </div>
   </section>
   <section class="note little-hands">
-    <h2>${t(
-      '“是我把天变黑的！”',
-      '“I made it nighttime!”',
-      '「ほら、夜にできたよ！」')}</h2>
-    <p>${t(
-      '“我自己来！”两岁左右的孩子，有时就想亲手试一试。于是，我把键盘上最长的那颗键留给了小手。',
-      'At two, “By myself!” can be half the fun. That’s why I saved the longest key on the keyboard for little hands.',
-      '2歳ごろの「じぶんでやる！」という気持ちを大切にしたくて、キーボードでいちばん長いキーを、小さな手のために選びました。')}</p>
-    <p>${t(
-      '在地图上，让孩子按一下<kbd>空格键</kbd>，天就黑了。再按一下，太阳又出来了。',
-      'On the map, let your child press <kbd>Space</kbd>. The sun sets. One more press brings it back.',
-      '地図を開いたら、お子さんに<kbd>スペースキー</kbd>を押してもらってください。空が暗くなります。もう一度押すと、またお日さまが顔を出します。')}</p>
-    <p>${t(
-      '到了池塘，你先点一下泡泡，接下来就交给孩子。按一下<kbd>空格键</kbd>，青蛙就再跳一次。等熊猫宝宝坐上跷跷板，再按同一颗键，跷跷板就动了。哪怕还握不稳鼠标，孩子也能感受到那份得意——“看，是我让它动的！”',
-      'Now tap a bubble at the pond, then let your child press <kbd>Space</kbd> to make the frog jump again. Start the panda seesaw and the same key tips the board. You can put the mouse down and let them take the lead.',
-      '池のシャボン玉をひとつタップしたら、あとはお子さんの番。<kbd>スペースキー</kbd>を押すと、カエルがもう一度ぴょん！ 子パンダがシーソーに乗ったら、同じキーでぎっこん、ばったん。まだマウスが使えなくても、自分の手で遊べます。')}</p>
+    <h2>${t("关于空格键", "How we ended up using the space bar", "スペースキーを使うようになったわけ")}</h2>
+    <p>${t("这个游戏最早是给她玩鼠标的。做着做着，发现她毕竟才两岁，鼠标还不太会用，倒是特别喜欢按空格键切换白天和黑夜。", "I originally made the game for her to use the mouse. But she’s two and still getting the hang of it. What she really enjoys is pressing Space to switch between day and night.", "初めは娘がマウスで遊べるように作りました。でも、まだ二歳でマウスには慣れていません。気に入ったのは、スペースキーで昼と夜を切り替えることでした。")}</p>
+    <p>${t("于是又把一些小游戏改了下。比如在池塘，我帮她点一下泡泡，后面她自己按空格键，青蛙就可以接着跳。熊猫坐上跷跷板之后，她也可以直接按空格键跟熊猫玩。", "So I changed a few games. I can tap a bubble at the pond and she can press Space to make the frog jump again. Once a panda cub is on the seesaw, she can use the same key to play with it.", "そこで、いくつかの遊びも変えました。池で僕が一度泡を押すと、次からは娘がスペースキーを押すたびにカエルが跳びます。子パンダがシーソーに乗ったあとも、同じキーで一緒に遊べます。")}</p>
   </section>
   <section class="ideas">
     <h2>${t('第一站，不妨这样问','Three questions to start with', 'こんなふうに話しかけてみよう')}</h2>
@@ -166,70 +153,16 @@ ${alternates}
     <details><summary>${t('没网也能玩吗？','Can we play offline?', 'オフラインでも遊べますか？')}</summary>
     <p><a href="${download}">${t('下载《轮到我啦！》','Download My Turn!','「わたしの番！」をダウンロード')}</a> · <a href="${repo}/releases/latest/download/spring-garden-explore.html">${t('下载自在探索版','Download Free Explore','自由に探検をダウンロード')}</a></p>
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}${t('下载离线版','Download the game', 'ゲームをダウンロード')}${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
-    <p><a href="#memories">${t("读爸爸的版本故事", "Read the stories behind the updates", "更新にまつわる父の小さな話")} ↓</a></p>
+    <p><a href="#memories">${t("按版本看这些玩法的来历", "Why I added these features", "遊びを作ったきっかけを読む")} ↓</a></p>
     <details id="dad-note">
-      <summary>${t(
-        '写在最后 · 我用代码，给女儿建了一座动物游乐园',
-        'A dad’s note · I built my daughter an animal playground with code',
-        'おわりに · 娘のために、コードで動物たちの遊園地を作りました')}</summary>
-      <p>${t(
-        '最开始，我只想给女儿种点花花草草。',
-        'All I wanted to do at first was plant a few flowers for my daughter.',
-        '最初は、娘のためにちょっと草花を植えてあげたかっただけなんです。')}</p>
-      <p>${t(
-        '谁能想到，后来连大象都住进来了。',
-        'Who knew an elephant would move in?',
-        'まさか、あとからゾウまで引っ越してくるとは。')}</p>
-      <p>${t(
-        '那时候，女儿很喜欢花花草草。于是，我给她做了一个可以用小手点一点、玩一玩的小花园。那也是这个游戏最初的名字——《春日小花园》。',
-        'Back then, she loved flowers and plants. So I made her a little garden she could explore with a tap of her finger. That’s where the game got its first name, Spring Garden.',
-        '当時、娘は草花が大好きでした。そこで、小さな指でちょんちょんと触って遊べる庭を作りました。このゲームの最初の名前は『はるのにわ』でした。')}</p>
-      <p>${t(
-        '后来，她开始认识大象，认识越来越多的小动物。每当她认识一个新朋友，我就想着，能不能也把它请到小花园里来？',
-        'Then she learned about elephants, and soon she was getting to know all sorts of animals. With each new friend, I found myself wondering, “Could we invite this one into the garden, too?”',
-        'やがて娘はゾウを覚え、いろんな動物を知っていきました。娘に新しい友だちができるたびに、僕は「この子も庭に呼べないかな？」と考えるようになりました。')}</p>
-      <p>${t(
-        '就这样，小花园慢慢住进了越来越多的动物，也渐渐有了森林、草原和海洋。',
-        'As more animals moved in, the garden grew. Soon there were forests, grasslands and even an ocean.',
-        'そうやって庭の仲間が増えるうちに、森ができ、草原が広がり、とうとう海までできました。')}</p>
-      <p>${t(
-        '游戏里还有一些小小的互动，藏着我们生活里的故事。',
-        'Some of the things you can do here have little stories of their own.',
-        '遊びのきっかけになった、娘とのちょっとした思い出もあります。')}</p>
-      <p>${t(
-        '有一次带女儿去动物园，恰好看到饲养员在给河马刷牙。她觉得特别有趣，站在那里看了好久好久。',
-        'One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. My daughter was fascinated. She stood there watching for the longest time.',
-        'ある日、娘と動物園に行くと、ちょうど飼育員さんがカバの歯を磨いていました。娘はすっかり夢中で、いつまでもじっと見ていました。')}</p>
-      <p>${t(
-        '后来，每当她不愿意刷牙时，我们就会问她：“咱们学学河马，好不好？”',
-        'Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?”',
-        'それから、家で娘が歯みがきを嫌がると、「カバさんのまね、してみようか？」と声をかけるようになりました。')}</p>
-      <p>${t(
-        '她便开心地把嘴巴张得大大的。',
-        'She’d grin and open wide.',
-        'すると、にっこり笑って、大きくあーん。')}</p>
-      <p>${t(
-        '于是，游戏里的河马也有了一把牙刷。',
-        'And that’s how the hippo in this game got a toothbrush.',
-        'そんなわけで、ゲームのカバにも歯ブラシを一本。')}</p>
-      <p>${t(
-        '还有跷跷板、滑滑梯……许多这样的玩法，都来自她平日里的小小快乐。',
-        'The seesaw, the slide… so much of what you can play with here comes from the little things that make her happy every day.',
-        'シーソーも、すべり台も。娘が毎日の暮らしの中で見つけた小さな楽しみが、こうしてゲームの中の遊びになっています。')}</p>
-      <p>${t(
-        '说起来，我也不知道这座动物王国最后会有多大。大概还得看她接下来，又会喜欢上什么。',
-        'I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.',
-        'このどうぶつ王国がどこまで大きくなるのか、僕にもわかりません。きっと、娘が次に何を好きになるか次第です。')}</p>
-      <p>${t("也许，两岁的她已经是最早用上 Vibe Coding 的小朋友之一。她负责许愿，我负责把愿望说给 AI 听。有时她一句也没说，只是在一片星光里跳了又跳。", "At two, she might be one of the youngest people to try vibe coding. She makes a wish and I tell AI about it. Sometimes she says nothing at all. She just keeps hopping from star to star.", "二歳の娘は、もしかしたら世界でも指折りの小さなバイブコーディング仲間かもしれません。娘が願いごとをして、僕が AI に伝えます。何も言わず、星の上で何度も跳ねているだけの日もあります。")}</p>
-      <p>${t("等有一天你长大了，要是已经忘记那个圣诞节，没关系。爸爸把那天的星光，做成了一条随时可以回来的小路。", "When you grow up, you might not remember that Christmas. That’s all right. I made those lights into a path you can always come back to.", "大きくなって、あのクリスマスを忘れていても大丈夫。あの日の光を、いつでも帰ってこられる小道にしておいたよ。")}</p>
-      <p class="closing">${t(
-        '她在一点点认识这个世界，而我，在一点点把这个世界做给她玩。',
-        'Little by little, she discovers the world. And little by little, I turn it into a place she can play.',
-        '娘が少しずつ世界を知っていく。その世界を、僕も少しずつ、娘の遊び場にしています。')}</p>
-      <p>${t(
-        '—— 一个初为人父的爸爸',
-        '— A first-time dad',
-        '新米パパより')}</p>
+    <summary>${t("给女儿做了个动物王国", "Making an animal game for my daughter", "娘に作ったどうぶつ王国")}</summary>
+    <p>${t("最开始给女儿做的是个小花园，所以项目一直叫 Spring Garden。后来加的动物越来越多，也就慢慢做成了现在这个动物王国。", "I started with a little garden for my daughter. That’s why the project is still called Spring Garden. I kept adding animals and it gradually became Animal Kingdom.", "最初に娘に作ったのは小さな庭で、今もプロジェクト名は Spring Garden です。少しずつ動物が増えて、今のどうぶつ王国になりました。")}</p>
+    <p>${t("这次整理游戏的更新记录，顺带也把当时为什么会做这些功能，回忆了一下。", "While going through the updates, I tried to remember why I’d added each of these activities.", "今回、更新履歴を整理しながら、どうしてそれぞれの遊びを作ったのかも振り返ってみました。")}</p>
+    <p>${t("比如女儿两岁那年的圣诞节，商场用投影灯在地上投了很多星星。她学着小兔子的样子，在上面跳跳跳，玩得很开心。于是就想把这个也做进去。最早是她在前面跳，后面跟了三只兔兔。做完一看，三只兔兔看着有点呆，又把后面两只换成了小猫和小狗。", "The Christmas she was two, a projector at a shopping mall cast stars all over the floor. She had a great time hopping on them like a rabbit. I made a game with three rabbits hopping behind her. When I saw them in a row, they looked a bit stiff, so I swapped the last two for a cat and a dog.", "例えば、娘が二歳のときのクリスマス。ショッピングモールの床にたくさんの星が映し出されていました。その上で娘がウサギのまねをして楽しそうに跳ねていたので、ゲームにも入れました。初めは後ろにウサギが三匹。並べてみると少し単調で、後ろの二匹は猫と犬に変えました。")}</p>
+    <p>${t("萤火虫也是投影灯。家附近的公园里有个萤火虫投影灯，她经常会跑过去跳跳跳。", "The fireflies also came from a projector, this time in the park near home. She likes running over and jumping among those lights.", "ホタルもライトで映した光です。家の近くの公園にあって、娘はそこに走っていって跳ねるのが好きです。")}</p>
+    <p>${t("还有个我觉得蛮有意思的事情。她有时候会把自己手里的玩具递到电脑屏幕前，说“一起玩”。后面就在游戏里面加个小女孩，让她可以跟猴子一起玩滑滑梯，跟熊猫一起玩跷跷板。", "One thing I found particularly interesting was that she’d sometimes hold a toy up to the computer screen and say, “Let’s play together.” That’s part of why I added a little girl who can take turns with the monkey on the slide and join the panda on the seesaw.", "面白いなと思ったのは、娘がときどき画面におもちゃを差し出して「一緒に遊ぼう」と言うことです。それで女の子も加えて、おサルさんとすべり台で遊んだり、子パンダとシーソーに乗ったりできるようにしました。")}</p>
+    <p>${t("有些事情刚好又反过来。牧场有个给小鸡撒谷子的互动，做这个互动的时候，女儿已经从画画书、音乐书里认识了牧场。2027 年元旦，带她去了趟鸡舍，她自己抓了米去喂小鸡。这个事情也一并记在牧场那次更新里了。", "With the chicks, things happened in a different order. She already knew farms from her drawing book and musical books when I added feeding the chicks. On New Year’s Day 2027, she went into a chicken coop and fed the chicks rice herself. I’ve added that later memory to the farm update.", "ひよこの餌やりは順番が逆でした。ゲームを作ったとき、娘はお絵描きの本や音の出る本で牧場を知っていました。そのあと、2027年の元日に鶏小屋で自分でお米をつかんでひよこにあげました。これも牧場の更新のところに書き足しました。")}</p>
+    <p class="closing">${t("这么看，或许我两岁的女儿也是最早用上 Vibe Coding 的那一批人之一。她只要许个愿，说希望这个游戏怎么改会更好玩，我跟 AI 说一下，不一会儿，AI 就把它做出来了。", "Come to think of it, maybe my two-year-old daughter is one of the earliest people to try vibe coding. She makes a wish about what would make the game more fun. I tell AI what she wants and before long it’s there in the game.", "そう考えると、二歳の娘も早くからバイブコーディングを使い始めた一人かもしれません。娘がこんなふうにしたらもっと楽しいと希望を言い、僕がそれを AI に伝えます。しばらくすると、AI が作ってくれます。")}</p>
     </details>
   </section>
   ${storyAlbum(language.lang)}

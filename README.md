@@ -2,9 +2,7 @@
 
 **English** · [中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-**What would an open world for a two-year-old look like?**
-
-My daughter was still learning to hold a mouse, but she could bring the sun back with the space bar. Lights in the park became fireflies in the game. Then she held a toy up to the screen, and a little girl joined the animal kingdom.
+I started this game because my daughter loves animals and likes moving my mouse around and clicking on things. Even a small change on the screen makes her happy. I thought I could put the animals she likes into a game she could play that way.
 
 I made this free animal game for **children around age two** and their grown-ups. No ads, accounts or installation. No scores or levels to beat.
 
@@ -14,17 +12,15 @@ I made this free animal game for **children around age two** and their grown-ups
 
 [Pick an animal on the map](https://marquis-chan.github.io/spring-garden/map/) · [Offline · My Turn!](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [Offline · Free Explore](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
 
-[Read the stories behind the updates](https://marquis-chan.github.io/spring-garden/map/#memories)
+[Why I added these features](https://marquis-chan.github.io/spring-garden/map/#memories)
 
 [![Tap to play. A panoramic view of Animal Kingdom from the pond and farm to the ice and ocean.](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
-## “I made it nighttime!”
+## How we ended up using the space bar
 
-At two, “By myself!” can be half the fun. That’s why I saved the longest key on the keyboard for little hands.
+I originally made the game for her to use the mouse. But she’s two and still getting the hang of it. What she really enjoys is pressing Space to switch between day and night.
 
-On the map, let your child press **Space**. The sun sets. One more press brings it back.
-
-Now tap a bubble at the pond, then let your child press **Space** to make the frog jump again. Start the panda seesaw and the same key tips the board. You can put the mouse down and let them take the lead.
+So I changed a few games. I can tap a bubble at the pond and she can press Space to make the frog jump again. Once a panda cub is on the seesaw, she can use the same key to play with it.
 
 ## Who shall we visit first?
 
@@ -64,40 +60,22 @@ The outputs are `animal-kingdom/轮到我啦！.html` (My Turn!) and `animal-kin
 Original code and art are [MIT licensed](LICENSE). Recordings have separate licenses. Check the credits for the edition you’re using before reusing audio from [Animal Kingdom](animal-kingdom/THIRD_PARTY_NOTICES.md) or the [classic game](THIRD_PARTY_NOTICES.md).
 
 <details>
-<summary><strong>A dad’s note · I built my daughter an animal playground with code</strong></summary>
+<summary><strong>Making an animal game for my daughter</strong></summary>
 
-All I wanted to do at first was plant a few flowers for my daughter.
+I started with a little garden for my daughter. That’s why the project is still called Spring Garden. I kept adding animals and it gradually became Animal Kingdom.
 
-Who knew an elephant would move in?
+While going through the updates, I tried to remember why I’d added each of these activities.
 
-Back then, she loved flowers and plants. So I made her a little garden she could explore with a tap of her finger. That’s where the game got its first name, Spring Garden.
+The Christmas she was two, a projector at a shopping mall cast stars all over the floor. She had a great time hopping on them like a rabbit. I made a game with three rabbits hopping behind her. When I saw them in a row, they looked a bit stiff, so I swapped the last two for a cat and a dog.
 
-Then she learned about elephants, and soon she was getting to know all sorts of animals. With each new friend, I found myself wondering, “Could we invite this one into the garden, too?”
+The fireflies also came from a projector, this time in the park near home. She likes running over and jumping among those lights.
 
-As more animals moved in, the garden grew. Soon there were forests, grasslands and even an ocean.
+One thing I found particularly interesting was that she’d sometimes hold a toy up to the computer screen and say, “Let’s play together.” That’s part of why I added a little girl who can take turns with the monkey on the slide and join the panda on the seesaw.
 
-Some of the things you can do here have little stories of their own.
+With the chicks, things happened in a different order. She already knew farms from her drawing book and musical books when I added feeding the chicks. On New Year’s Day 2027, she went into a chicken coop and fed the chicks rice herself. I’ve added that later memory to the farm update.
 
-One day at the zoo, we happened to catch a keeper brushing a hippo’s teeth. My daughter was fascinated. She stood there watching for the longest time.
+Come to think of it, maybe my two-year-old daughter is one of the earliest people to try vibe coding. She makes a wish about what would make the game more fun. I tell AI what she wants and before long it’s there in the game.
 
-Back home, whenever she didn’t want to brush her teeth, we’d ask, “Shall we do it like the hippo?”
-
-She’d grin and open wide.
-
-And that’s how the hippo in this game got a toothbrush.
-
-The seesaw, the slide… so much of what you can play with here comes from the little things that make her happy every day.
-
-I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.
-
-At two, she might be one of the youngest people to try vibe coding. She makes a wish and I tell AI about it. Sometimes she says nothing at all. She just keeps hopping from star to star.
-
-When you grow up, you might not remember that Christmas. That’s all right. I made those lights into a path you can always come back to.
-
-[Read the stories behind the updates](https://marquis-chan.github.io/spring-garden/map/#memories)
-
-**Little by little, she discovers the world. And little by little, I turn it into a place she can play.**
-
-— A first-time dad
+[Why I added these features](https://marquis-chan.github.io/spring-garden/map/#memories)
 
 </details>

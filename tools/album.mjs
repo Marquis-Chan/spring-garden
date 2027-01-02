@@ -6,12 +6,8 @@ const escape = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAl
 
 export function storyAlbum(language) {
   const lang = language.split('-')[0];
-  const title = {zh:'陪她长大的更新记录', en:'Growing up, one update at a time', ja:'娘と育つ、更新の記録'}[lang];
-  const intro = {
-    zh:'她在公园里追过的光、举给长颈鹿的那根树枝，都在这里。点开一个标题，看看游戏更新以前发生的小事。',
-    en:'A patch of light in the park. A branch held up to a giraffe. Open a title to read the memory behind an update.',
-    ja:'公園で追いかけた光。キリンに差し出した枝。見出しを開くと、ゲームになる前の小さな出来事が読めます。'
-  }[lang];
+  const title = {"zh":"游戏更新随记","en":"Notes on the updates","ja":"更新の覚え書き"}[lang];
+  const intro = {"zh":"把当时为什么会做这些玩法，按版本记了一下。点标题可以展开。","en":"I’ve put my reasons for adding these features under the corresponding versions. Open a title to read more.","ja":"それぞれの遊びを作ったきっかけを、バージョンごとにまとめました。見出しを押すと読めます。"}[lang];
   const entries = memories.slice().reverse().map(({id,version,...texts}, index) => {
     const [heading, body] = texts[lang];
     return `<details id="memory-${id}"${index === 0 ? ' open' : ''}>

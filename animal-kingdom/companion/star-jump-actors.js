@@ -30,24 +30,33 @@ function dress(body){
    return [x*k,y,z*k,C(yellow).multiplyScalar(1-.108*seam-.21*smoothstep(v,.65,1))];
  },68,80);
  egg(body,'蓬蓬领',trim,0,1.241,-.023,.383,.112,.324);
- const zipper=Array.from({length:13},(_,i)=>{
-   const y=.617+.049*i;
-   return [0,y,profile(rows,y)[1]+.004];
- });
- cord(body,'拉链',trim,.018,zipper,28,8);
- // 黄棉衣上的软鸭子。双层嘴和绣线都缝在鸭头上，共用衣襟的支点。
- const tab=group(body,'小鸭胸饰',0,1.098,.342);
- egg(tab,'绒布鸭头','#ffdf76',0,-.112,.011,.132,.149,.079,32);
- for(const s of [-1,1]){
-   egg(tab,'小鸭眼睛','#292334',s*.035,-.066,.085,.023,.025,.012);
-   egg(tab,'眼睛亮点','#fff8df',s*.035-.006,-.058,.096,.005);
+ // 贴着衣襟的长挡风片。拉链藏在里面，门襟跟着上身弯曲，不单独摆动。
+ const tab=group(body,'小鸭胸饰');
+ const flap=[
+   [.57,.005,.009],[.59,.105,.033],[.63,.143,.044],[.75,.149,.046],
+   [.818,.145,.04],[.83,.143,.036],[.846,.15,.046],[.94,.16,.055],
+   [1.059,.157,.051],[1.157,.152,.047],[1.213,.136,.037],[1.247,.01,.01]
+ ];
+ function front(x,y){
+   const [w,d]=profile(rows,y);
+   return d*Math.sqrt(1-(x/w)**2);
  }
- egg(tab,'下嘴瓣','#f45b2b',0,-.183,.128,.114,.046,.069,28);
- egg(tab,'上嘴瓣','#ff622a',0,-.135,.124,.12,.055,.077,28);
- cord(tab,'绣线微笑','#3a2121',.009,[
-   [-.037,-.143,.197],[-.022,-.159,.196],[0,-.165,.195],[.022,-.159,.196],[.037,-.143,.197]
- ],18,8);
- return tab;
+ lathe(tab,'绗缝门襟','#ffe486',flap,([x,y,z])=>[x,y,front(x,y)+z],40,52);
+ // 正看衣服，两粒黑圆点并排印在右侧，双瓣嘴从另一侧探出。
+ for(const x of [.029,.087]){
+   const y=1.058,[w,d]=profile(flap,y);
+   const z=front(x,y)+d*Math.sqrt(1-(x/w)**2);
+   egg(tab,'小鸭眼睛','#211d33',x,y,z,.026,.026,.007,24).rotation.set(-.31,3.7*x,0,'YXZ');
+ }
+ egg(tab,'下嘴瓣','#ed4925',-.133,.914,.391,.137,.058,.061,32).rotation.z=.06;
+ egg(tab,'上嘴瓣','#ff5328',-.111,.981,.39,.121,.062,.064,32);
+ // 在上嘴瓣的绒布表面绣一小弯，针脚跟随嘴瓣弧度。
+ const smile=Array.from({length:11},(_,i)=>{
+   const x=(i-5)*.007,y=-.011+.029*(i/5-1)**2;
+   const z=.064*Math.sqrt(1-(x/.121)**2-(y/.062)**2);
+   return [x-.111,y+.981,z+.39];
+ });
+ cord(tab,'绣线微笑','#301d25',.01,smile,20,8);
 }
 
 // 裤腰随上身降低，膝盖前屈，裤脚和鞋留在地面。腾空后才绕髋收脚。
@@ -106,7 +115,7 @@ export function makeStarChild(){
  const child=makeChild('knit'),{body,head}=child;
  root.add(child.root);
  child.root.getObjectByName('掌心花').visible=false;
- const tab=dress(body);
+ dress(body);
  const arms=[0,1].map(i=>bindArm(body,i));
  const legs=child.root.children.filter(c=>c.name==='裤腿').map((leg,i)=>bindLeg(leg,i?1:-1));
  const pin=head.getObjectByName('发卡');
@@ -122,7 +131,6 @@ export function makeStarChild(){
    head.position.y=1.921+.008*breath+.015*smile;
    head.rotation.set(-.08+.102*squat-.08*arc-.073*turn,-.103-.91*turn+.03*breath,
       -.075+.135*turn-.072*arc,'YXZ');
-   tab.rotation.z=-.09+.075*arc-.05*land;
    pin.rotation.z=.077*arc-.042*land;
    const reach=Math.pow(arc,.82);
    for(let i=0;i<2;i++){
