@@ -12,7 +12,7 @@ export function storyAlbum(language) {
     const [heading, body] = texts[lang];
     return `<details id="memory-${id}"${index === 0 ? ' open' : ''}>
       <summary><span>${version}</span> ${escape(heading)}</summary>
-      <p>${escape(body)}</p>
+      ${body.split('\n\n').map(text => `<p>${escape(text)}</p>`).join('')}
     </details>`;
   });
   return `<section id="memories" class="note" aria-labelledby="album-title">

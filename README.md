@@ -74,7 +74,7 @@ One thing I found particularly interesting was that she’d sometimes hold a toy
 
 With the chicks, things happened in a different order. She already knew farms from her drawing book and musical books when I added feeding the chicks. On New Year’s Day 2027, she went into a chicken coop and fed the chicks rice herself. I’ve added that later memory to the farm update.
 
-Come to think of it, maybe my two-year-old daughter is one of the earliest people to try vibe coding. She makes a wish about what would make the game more fun. I tell AI what she wants and before long it’s there in the game.
+I had pictured my daughter playing on the seesaw with a panda. She wanted the two pandas to play together. She tells me what she’d like, I pass it on to AI, and before long it’s in the game. I suppose she got her start with vibe coding at two.
 
 [Why I added these features](https://marquis-chan.github.io/spring-garden/map/#memories)
 

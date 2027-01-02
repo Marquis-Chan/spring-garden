@@ -1,5 +1,9 @@
 # 更新记录 · Changelog
 
+## 2027-01-02 · 竹林里的两段补记
+
+在 [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4) 补上翻跟头和喂竹子的来历，在 [v0.5.8](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.8) 记下女儿提的玩法。简介末尾用跷跷板举了个例子。只改随记、简介和排版，游戏仍是 v0.7.4。
+
 ## [v0.7.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.7.4) · 小鸭子的眼睛与游戏更新随记
 
 **黄棉衣上的小鸭子**
@@ -148,9 +152,9 @@ She’s been getting into kicking a ball lately, so I made a game where she can 
 
 **和熊猫玩跷跷板**
 
-做跷跷板的时候，最早的想法是让一只小熊猫坐上去，另外一边留给女儿按。后来又觉得，两只小熊猫也可以一起玩。于是两种玩法就都保留了下来。
+做跷跷板的时候，最早的想法是让一只小熊猫坐上去，另外一边留给女儿按。后来女儿说，要两个熊猫一起玩。于是就让另外一只小熊猫也可以坐上去。两种玩法就都保留了下来。
 
-My first idea was to put a panda cub at one end and let my daughter press the other. Later I thought the two cubs could play together as well. We kept both ways to play.
+My first idea was to put a panda cub at one end of the seesaw and let my daughter press down on the other. Then she said she wanted the two pandas to play together. So I made it possible for the other cub to climb on, too. We kept both ways to play.
 
 ### [v0.5.7](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.7)
 
@@ -178,11 +182,19 @@ At the zoo she got to hold a branch and feed the leaves to a giraffe. That made 
 
 ### [v0.5.4](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.4)
 
-**看熊猫睡觉**
+**“妈妈喂小熊猫”**
 
 熊猫除了在书上看，去动物园的时候也会看。有意思的是，熊猫在里面吃竹子，她很激动。熊猫在里面睡觉，她也很激动。
 
+女儿去玩大动作的时候，学会了翻跟头。于是，游戏里的熊猫也跟着学会了翻跟头。
+
+还有一次，她看到熊猫妈妈拿竹子喂小熊猫，想起了在家里大人给她喂饭的情形，就说了句“妈妈喂小熊猫”。于是竹林里又多了这么个场景。
+
 She knew pandas from books and we’d go see them at the zoo, too. What I found funny was how excited she got watching a panda eat bamboo. She got just as excited watching it sleep.
+
+My daughter learned to do a somersault in her movement class. So the pandas in the game learned to do somersaults, too.
+
+Watching a mother panda feed her cub bamboo reminded her of being fed at home. “Mama’s feeding the baby panda,” she said. That gave me another scene for the bamboo grove.
 
 ### [v0.5.3](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.3)
 
