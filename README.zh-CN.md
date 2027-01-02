@@ -2,9 +2,11 @@
 
 [English](README.md) · **中文** · [日本語](README.ja.md)
 
-**“宝宝，你猜，点一下泡泡，谁会跳起来？”**
+**如果两岁的小朋友也能拥有一个开放世界，它会是什么样子？**
 
-这是一个给 **2 岁左右、喜欢动物的宝宝** 和家长一起玩的免费小游戏。点一下池塘里的彩色泡泡，小青蛙就会跳起来把它顶破。还想看？那就再来一次。
+女儿还握不稳鼠标，却会用空格把太阳叫回来。她在公园里追过的光，成了游戏里的萤火虫。她递给屏幕的玩具，让这座动物王国里多了一个小女孩。
+
+这是一个给 **2 岁左右、喜欢动物的孩子** 和家长一起玩的免费小游戏。
 
 **[▶ 轮到我啦！](https://marquis-chan.github.io/spring-garden/)**　点地图左下角的小女孩，或按住空格，跟着星星去找动物。轻按空格依旧切换昼夜。点左上角的小书可以换玩法。
 
@@ -13,6 +15,8 @@
 [在全景地图上选动物](https://marquis-chan.github.io/spring-garden/map/zh/)　·　[离线下载 · 轮到我啦！](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [离线下载 · 自在探索](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
 
 无广告，不用注册或安装。没有分数，也不用闯关。
+
+[读爸爸的版本故事](https://marquis-chan.github.io/spring-garden/map/zh/#memories)
 
 [![动物王国全景图，点图开始玩。从左边的小池塘和牧场，一直逛到右边的冰岸和海底。](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
@@ -87,6 +91,12 @@ npm run build
 还有跷跷板、滑滑梯……许多这样的玩法，都来自她平日里的小小快乐。
 
 说起来，我也不知道这座动物王国最后会有多大。大概还得看她接下来，又会喜欢上什么。
+
+也许，两岁的她已经是最早用上 Vibe Coding 的小朋友之一。她负责许愿，我负责把愿望说给 AI 听。有时她一句也没说，只是在一片星光里跳了又跳。
+
+等有一天你长大了，要是已经忘记那个圣诞节，没关系。爸爸把那天的星光，做成了一条随时可以回来的小路。
+
+[读爸爸的版本故事](https://marquis-chan.github.io/spring-garden/map/zh/#memories)
 
 **她在一点点认识这个世界，而我，在一点点把这个世界做给她玩。**
 

@@ -2,9 +2,9 @@
 
 **English** · [中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-**“What do you think will happen if we tap that bubble?”**
+**What would an open world for a two-year-old look like?**
 
-A little frog jumps up and pops it. And if your toddler says “Again!”, there’s another bubble waiting.
+My daughter was still learning to hold a mouse, but she could bring the sun back with the space bar. Lights in the park became fireflies in the game. Then she held a toy up to the screen, and a little girl joined the animal kingdom.
 
 I made this free animal game for **children around age two** and their grown-ups. No ads, accounts or installation. No scores or levels to beat.
 
@@ -13,6 +13,8 @@ I made this free animal game for **children around age two** and their grown-ups
 **[▶ Free Explore](https://marquis-chan.github.io/spring-garden/explore/)**　Just you and the animals, starting on the world map.
 
 [Pick an animal on the map](https://marquis-chan.github.io/spring-garden/map/) · [Offline · My Turn!](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [Offline · Free Explore](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
+
+[Read the stories behind the updates](https://marquis-chan.github.io/spring-garden/map/#memories)
 
 [![Tap to play. A panoramic view of Animal Kingdom from the pond and farm to the ice and ocean.](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
@@ -87,6 +89,12 @@ And that’s how the hippo in this game got a toothbrush.
 The seesaw, the slide… so much of what you can play with here comes from the little things that make her happy every day.
 
 I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.
+
+At two, she might be one of the youngest people to try vibe coding. She makes a wish and I tell AI about it. Sometimes she says nothing at all. She just keeps hopping from star to star.
+
+When you grow up, you might not remember that Christmas. That’s all right. I made those lights into a path you can always come back to.
+
+[Read the stories behind the updates](https://marquis-chan.github.io/spring-garden/map/#memories)
 
 **Little by little, she discovers the world. And little by little, I turn it into a place she can play.**
 

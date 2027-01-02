@@ -2,9 +2,9 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · **日本語**
 
-**「ねえ、このシャボン玉にさわったら、どうなるかな？」**
+**二歳の子のためのオープンワールドって、どんな世界だろう？**
 
-カエルがぴょーんと飛び上がって、シャボン玉がぱちん！ 「もういっかい！」の声が聞こえたら、次のシャボン玉をタップしてみてください。
+マウスをまだうまく握れない娘も、スペースキーでお日さまを呼び戻せました。公園で追いかけた光はゲームのホタルに。画面におもちゃを差し出した日、動物たちの世界に女の子が仲間入りしました。
 
 動物が大好きな **2歳ごろのお子さん** と一緒に遊べる、無料の動物ゲームです。広告はありません。登録もインストールも不要です。
 
@@ -13,6 +13,8 @@
 **[▶ 自由に探検](https://marquis-chan.github.io/spring-garden/explore/)**　地図から動物たちだけの世界へ。
 
 [地図で動物を選ぶ](https://marquis-chan.github.io/spring-garden/map/ja/) · [ダウンロード · わたしの番！](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden.html) · [ダウンロード · 自由に探検](https://github.com/Marquis-Chan/spring-garden/releases/latest/download/spring-garden-explore.html)
+
+[更新にまつわる父の小さな話](https://marquis-chan.github.io/spring-garden/map/ja/#memories)
 
 [![池や牧場から氷の海まで広がる、どうぶつ王国の全体地図。タップして遊ぶ](docs/map/atlas.jpg)](https://marquis-chan.github.io/spring-garden/)
 
@@ -87,6 +89,12 @@ npm run build
 シーソーも、すべり台も。娘が毎日の暮らしの中で見つけた小さな楽しみが、こうしてゲームの中の遊びになっています。
 
 このどうぶつ王国がどこまで大きくなるのか、僕にもわかりません。きっと、娘が次に何を好きになるか次第です。
+
+二歳の娘は、もしかしたら世界でも指折りの小さなバイブコーディング仲間かもしれません。娘が願いごとをして、僕が AI に伝えます。何も言わず、星の上で何度も跳ねているだけの日もあります。
+
+大きくなって、あのクリスマスを忘れていても大丈夫。あの日の光を、いつでも帰ってこられる小道にしておいたよ。
+
+[更新にまつわる父の小さな話](https://marquis-chan.github.io/spring-garden/map/ja/#memories)
 
 **娘が少しずつ世界を知っていく。その世界を、僕も少しずつ、娘の遊び場にしています。**
 

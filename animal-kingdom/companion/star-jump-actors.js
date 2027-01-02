@@ -35,11 +35,18 @@ function dress(body){
    return [0,y,profile(rows,y)[1]+.004];
  });
  cord(body,'拉链',trim,.018,zipper,28,8);
- cord(body,'拉链提环','#ffbd56',.013,[[0,1.09,.303],[0,1.095,.336],[0,1.064,.345]],10,7);
- const tab=group(body,'胡萝卜拉链头',0,1.052,.344);
- tab.rotation.z=-.29;
- lathe(tab,'小胡萝卜','#ff822e',[[-.093,0,0],[-.065,.022,.021],[.018,.049,.034],[.046,.035,.022],[.052,0,0]],null,20,16);
- for(const s of [-1,1])egg(tab,'叶子','#79b887',s*.017,.065,0,.015,.032,.013).rotation.z=-s*.43;
+ // 黄棉衣上的软鸭子。双层嘴和绣线都缝在鸭头上，共用衣襟的支点。
+ const tab=group(body,'小鸭胸饰',0,1.098,.342);
+ egg(tab,'绒布鸭头','#ffdf76',0,-.112,.011,.132,.149,.079,32);
+ for(const s of [-1,1]){
+   egg(tab,'小鸭眼睛','#292334',s*.035,-.066,.085,.023,.025,.012);
+   egg(tab,'眼睛亮点','#fff8df',s*.035-.006,-.058,.096,.005);
+ }
+ egg(tab,'下嘴瓣','#f45b2b',0,-.183,.128,.114,.046,.069,28);
+ egg(tab,'上嘴瓣','#ff622a',0,-.135,.124,.12,.055,.077,28);
+ cord(tab,'绣线微笑','#3a2121',.009,[
+   [-.037,-.143,.197],[-.022,-.159,.196],[0,-.165,.195],[.022,-.159,.196],[.037,-.143,.197]
+ ],18,8);
  return tab;
 }
 
@@ -115,7 +122,7 @@ export function makeStarChild(){
    head.position.y=1.921+.008*breath+.015*smile;
    head.rotation.set(-.08+.102*squat-.08*arc-.073*turn,-.103-.91*turn+.03*breath,
       -.075+.135*turn-.072*arc,'YXZ');
-   tab.rotation.z=-.29+.19*arc-.18*land;
+   tab.rotation.z=-.09+.075*arc-.05*land;
    pin.rotation.z=.077*arc-.042*land;
    const reach=Math.pow(arc,.82);
    for(let i=0;i<2;i++){

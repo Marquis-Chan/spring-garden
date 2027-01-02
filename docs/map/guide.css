@@ -122,3 +122,14 @@ footer { gap: 14px; margin: 50px auto 30px; font-size: 14px; color: var(--soft) 
   .instructions { font-size: 12px; margin-inline: 0; gap: 4px; flex-wrap: wrap }
   .pin[href$="-bamboo"] { margin-left: -12px }
 }
+
+/* 版本故事沿用导览里的纸张和墨色。短标题和版本号在窄屏也能分开看。 */
+#memories { margin: 3rem auto; scroll-margin-top: 1.2rem }
+#memories h2 { font-size: clamp(1.3rem, 4vw, 1.8rem); margin: 0 }
+#memories details { margin: 0; border: 0; border-bottom: 1px dashed #b6be9d }
+#memories summary { line-height: 1.6; padding: 14px 6px }
+#memories summary span { display:inline-block; font: bold .8rem/1.7 system-ui; letter-spacing: .02em; border-radius: 12px; padding: 0 9px; color: #285640; background: #e3eed4; margin-right: 6px; vertical-align: middle }
+#memories details[open] { background: #fff5d9; border-radius: 16px }
+#memories details[open] summary { padding-inline: 14px }
+#memories details p { padding: 0 20px 18px; margin: 0; color: var(--ink) }
+#memories details + details { margin-top: 3px }

@@ -1,3 +1,4 @@
+import {storyAlbum} from './album.mjs';
 import {addEditions} from './editions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -165,6 +166,7 @@ ${alternates}
     <details><summary>${t('没网也能玩吗？','Can we play offline?', 'オフラインでも遊べますか？')}</summary>
     <p><a href="${download}">${t('下载《轮到我啦！》','Download My Turn!','「わたしの番！」をダウンロード')}</a> · <a href="${repo}/releases/latest/download/spring-garden-explore.html">${t('下载自在探索版','Download Free Explore','自由に探検をダウンロード')}</a></p>
     <p>${t('可以。提前','Yes. ', 'はい。インターネットにつながっているうちに')}${t('下载离线版','Download the game', 'ゲームをダウンロード')}${t('，用支持 WebGL 2 的浏览器打开下载的 HTML 文件。若设备无法启动 3D，可以联网试试',' while online. Open the saved HTML file in a browser with WebGL 2. If 3D won’t start, try the online ', 'しておき、保存した HTML ファイルを WebGL 2 対応のブラウザで開いてください。3D 版が起動しない場合は、オンラインの')}<a href="${play}classic/">${t('经典 2D 版','2D edition', 'クラシック版（2D）')}</a>${t('。','.', 'もお試しください。')}</p></details>
+    <p><a href="#memories">${t("读爸爸的版本故事", "Read the stories behind the updates", "更新にまつわる父の小さな話")} ↓</a></p>
     <details id="dad-note">
       <summary>${t(
         '写在最后 · 我用代码，给女儿建了一座动物游乐园',
@@ -218,6 +220,8 @@ ${alternates}
         '说起来，我也不知道这座动物王国最后会有多大。大概还得看她接下来，又会喜欢上什么。',
         'I have no idea how big this little kingdom will get. I suppose that depends on what she falls in love with next.',
         'このどうぶつ王国がどこまで大きくなるのか、僕にもわかりません。きっと、娘が次に何を好きになるか次第です。')}</p>
+      <p>${t("也许，两岁的她已经是最早用上 Vibe Coding 的小朋友之一。她负责许愿，我负责把愿望说给 AI 听。有时她一句也没说，只是在一片星光里跳了又跳。", "At two, she might be one of the youngest people to try vibe coding. She makes a wish and I tell AI about it. Sometimes she says nothing at all. She just keeps hopping from star to star.", "二歳の娘は、もしかしたら世界でも指折りの小さなバイブコーディング仲間かもしれません。娘が願いごとをして、僕が AI に伝えます。何も言わず、星の上で何度も跳ねているだけの日もあります。")}</p>
+      <p>${t("等有一天你长大了，要是已经忘记那个圣诞节，没关系。爸爸把那天的星光，做成了一条随时可以回来的小路。", "When you grow up, you might not remember that Christmas. That’s all right. I made those lights into a path you can always come back to.", "大きくなって、あのクリスマスを忘れていても大丈夫。あの日の光を、いつでも帰ってこられる小道にしておいたよ。")}</p>
       <p class="closing">${t(
         '她在一点点认识这个世界，而我，在一点点把这个世界做给她玩。',
         'Little by little, she discovers the world. And little by little, I turn it into a place she can play.',
@@ -228,6 +232,7 @@ ${alternates}
         '新米パパより')}</p>
     </details>
   </section>
+  ${storyAlbum(language.lang)}
 </main>
 <footer><span>${name}</span><a href="${repo}${language.readme}">${t('在 GitHub 查看源码','Source on GitHub', 'GitHub で見る')} ↗</a></footer>
 </body>
