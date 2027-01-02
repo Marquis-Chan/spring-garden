@@ -180,9 +180,9 @@ We had a big book we could spread out on the floor. Little patches of fur invite
 
 **从书的这一页，游到冰岸那一页**
 
-企鹅和北极熊都是她在书里认识的朋友。现在一张大地图把它们各自的家连起来了。去海岸学企鹅摇摇摆摆地走，再到冰洞边看看北极熊。
+企鹅和北极熊都是她用宝宝巴士点读笔听“九九”的书时认识的朋友。现在一张大地图把它们各自的家连起来了。去海岸学企鹅摇摇摆摆地走，再到冰洞边看看北极熊。
 
-Books introduced her to penguins and polar bears. Now we can visit their separate homes on one map, waddling with a penguin on the coast before heading over to the bear’s ice cave.
+She met penguins and polar bears in the “Jiujiu” books through her BabyBus reading pen. Now we can visit their separate homes on one map, waddling with a penguin on the coast before heading over to the bear’s ice cave.
 
 ### [v0.5.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.5.1)
 
@@ -196,17 +196,17 @@ She watched a keeper brush a hippo’s teeth for ages. Back home, “Shall we do
 
 **她知道小蝌蚪要去找谁**
 
-一起读过《小蝌蚪找妈妈》，她已经知道故事的结局了。做池塘时，我让小蝌蚪自己游向青蛙。书翻到最后一页，故事还可以在水里接着演。
+她用宝宝巴士点读笔听“九九”的书，听过《小蝌蚪找妈妈》，已经知道故事的结局了。做池塘时，我让小蝌蚪自己游向青蛙。书翻到最后一页，故事还可以在水里接着演。
 
-We had read the story of the little tadpoles looking for their mother. She knew the ending, so I let the tadpoles swim over to the frog on their own. Here the story goes on after the last page.
+She knew the story of the tadpoles looking for their mother from the “Jiujiu” books she listens to with her BabyBus reading pen. I let the tadpoles swim over to the frog on their own. Here the story goes on after the last page.
 
 ### [v0.2.1](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.1)
 
 **唱得最早的歌里，有一首唱的是树懒**
 
-《树懒之歌》是她很快就学会的几首歌之一，藏在一本会唱歌的书里。难怪她这么喜欢树懒。至于熊站起来伸手够树叶吃的动作，我们在动物园真的见过。
+宝宝巴士点读笔里，“九九”的一本书会唱《树懒之歌》。这是她学得最快的几首歌之一，所以她对树懒特别有感情。至于熊站起来伸手够树叶吃的动作，我们在动物园真的见过。
 
-One of the first songs she picked up quickly was about a sloth, from a musical book. That sloth has had a special place in her heart ever since. The bear standing up to reach for leaves came from a different place. We saw one do just that at the zoo.
+One of the first songs she picked up quickly was about a sloth, from one of the “Jiujiu” books she listens to with her BabyBus reading pen. That sloth has had a special place in her heart ever since. The bear standing up to reach for leaves came from a different place. We saw one do just that at the zoo.
 
 ### [v0.2.0](https://github.com/Marquis-Chan/spring-garden/releases/tag/v0.2.0)
 
